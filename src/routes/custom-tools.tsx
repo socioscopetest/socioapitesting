@@ -122,7 +122,7 @@ function CustomToolsPage() {
     setLoading(false);
   }
 
-  useEffect(() => { if (userId) void loadWorkspace(userId); else { setTools([]); setSources([]); } }, [userId]);
+  useEffect(() => { if (userId) void loadWorkspace(userId); else { setTools([]); setSources([]); setRuns([]); } }, [userId]);
 
   const selectedSourcesData = useMemo(() => sources.filter(source => selectedSources.includes(source.id)), [sources, selectedSources]);
   const sourceStats = useMemo(() => {
@@ -184,8 +184,9 @@ function CustomToolsPage() {
     if (!platforms.length) { toast.error('Pilih minimal satu platform di Edit Custom Tool sebelum menjalankan pencarian.'); return; }
     if (!window.confirm(`Jalankan pencarian SocioAPI untuk ${platforms.length} platform? Setiap endpoint dapat menggunakan kredit SocioAPI.`)) return;
     setRunLoading(true);
-    const startDate = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const endDate = new Date().toISOString().slice(0, 10);
+    const dateInJakarta = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+    const startDate = dateInJakarta(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
+    const endDate = dateInJakarta(new Date());
     const runInsert = await supabase.from('custom_tool_runs').insert({
       custom_tool_id: tool.id,
       user_id: userId,
@@ -199,7 +200,7 @@ function CustomToolsPage() {
       return;
     }
     const sourceIds: string[] = [];
-    const results: Array<{ platform: string; http_status: number; result_count: number; credits_used: number; message: string | null }> = [];
+    const results: Array<{ platform: string; http_status: number; result_count: number; credits_used: number; message: string | null; saved: boolean }> = [];
     const errors: string[] = [];
     let totalResults = 0;
     let totalCredits = 0;
@@ -224,20 +225,20 @@ function CustomToolsPage() {
         const count = Array.isArray(payload.data) ? payload.data.length : 0;
         const credits = Number(billing.credit_used ?? billing.credits_used ?? 0) || 0;
         const message = typeof payload.message === 'string' ? payload.message : null;
-        const success = response.http_status >= 200 && response.http_status < 400 && payload.status !== 'error';
+        const success = response.http_status >= 200 && response.http_status < 400 && payload.status !== 'error' && Boolean(response.synced_search_id) && !response.sync_error;
         if (success && response.synced_search_id) sourceIds.push(response.synced_search_id);
         else errors.push(`${platform}: ${message || `HTTP ${response.http_status}`}${response.sync_error ? ' (gagal menyimpan hasil)' : ''}`);
         totalResults += success ? count : 0;
         totalCredits += credits;
-        results.push({ platform, http_status: response.http_status, result_count: success ? count : 0, credits_used: credits, message });
+        results.push({ platform, http_status: response.http_status, result_count: success ? count : 0, credits_used: credits, message, saved: success });
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Request gagal';
         errors.push(`${platform}: ${message.slice(0, 180)}`);
-        results.push({ platform, http_status: 0, result_count: 0, credits_used: 0, message: message.slice(0, 180) });
+        results.push({ platform, http_status: 0, result_count: 0, credits_used: 0, message: message.slice(0, 180), saved: false });
       }
     }
     const allIds = [...new Set([...tool.source_search_ids, ...sourceIds])];
-    const succeeded = results.filter(result => result.http_status >= 200 && result.http_status < 400).length;
+    const succeeded = results.filter(result => result.saved).length;
     const status = succeeded === platforms.length ? 'succeeded' : succeeded > 0 ? 'partial' : 'failed';
     const finishedAt = new Date().toISOString();
     const toolUpdate = await supabase.from('custom_tools').update({

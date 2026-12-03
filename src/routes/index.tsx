@@ -79,19 +79,21 @@ function Index() {
     } finally { setCheckingConnection(false); }
   }
   const syncBilling = useCallback(async (silent = false) => {
-    if (!userId || billingLoading) return;
+    if (!userId) return;
     setBillingLoading(true);
     try {
       const response = await fetchBilling();
       if (!response.ok) { setBillingError(response.message); if (!silent) toast.error('Saldo SocioAPI gagal diperbarui: ' + response.message); return; }
       setCredits(response.billing.remaining_credits); setBillingDetails(response.billing); setBillingSyncedAt(response.synced_at); setBillingError('');
-      const nextPreferences = { ...profilePreferences, socioapi_billing_snapshot: { ...response.billing, synced_at: response.synced_at } as unknown as Json };
+      const current = await supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle();
+      const existing = current.data?.preferences && typeof current.data.preferences === 'object' && !Array.isArray(current.data.preferences) ? current.data.preferences as Record<string, Json> : {};
+      const nextPreferences = { ...existing, socioapi_billing_snapshot: { ...response.billing, synced_at: response.synced_at } as unknown as Json };
       const saved = await supabase.from('profiles').update({ preferences: nextPreferences, updated_at: new Date().toISOString() }).eq('id', userId);
-      if (saved.error) console.error('Unable to cache SocioAPI billing snapshot:', saved.error.message); else setProfilePreferences(nextPreferences);
+      if (current.error || saved.error) console.error('Unable to cache SocioAPI billing snapshot:', current.error?.message || saved.error?.message); else setProfilePreferences(nextPreferences);
       if (!silent) toast.success('Saldo SocioAPI berhasil disinkronkan.');
     } catch (cause) { const message = cause instanceof Error ? cause.message : 'Gagal mengambil saldo SocioAPI.'; setBillingError(message); if (!silent) toast.error(message); }
     finally { setBillingLoading(false); }
-  }, [userId, billingLoading, fetchBilling, profilePreferences]);
+  }, [userId, fetchBilling]);
   useEffect(() => {
     if (!userId) { setCredits(null); setBillingDetails(null); setBillingSyncedAt(null); setBillingError(''); return; }
     const cached = profilePreferences['socioapi_billing_snapshot'];

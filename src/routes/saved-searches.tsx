@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowLeft, Database, Loader2, RefreshCw, Search, Clock3, Coins, Trash2, ChevronLeft, ChevronRight, CircleCheck, CircleAlert, Zap, Globe2, Layers, FileText, UserRound, Radio } from 'lucide-react';
+import { Activity, ArrowLeft, Bookmark, Database, Loader2, RefreshCw, Search, Clock3, Coins, Trash2, ChevronLeft, ChevronRight, CircleCheck, CircleAlert, Zap, Globe2, Layers, FileText, UserRound, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';
 import { getSocioAPIBilling } from '@/features/monitoring/search.functions';

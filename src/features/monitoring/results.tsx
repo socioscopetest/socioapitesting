@@ -24,6 +24,10 @@ export function ResultCard({ item, index, platform, action, onInspect }: { item:
   const candidate = typeof item['url'] === 'string' ? item['url'] : typeof item['sender_url'] === 'string' ? item['sender_url'] : fallback;
   const url = candidate && /^https:\/\//.test(candidate) ? candidate : undefined;
   const newsDomain = asRecord(item['domain'])['domain_name'];
+  const tiktokVideoId = platform === 'tiktok' && !profile
+    ? (typeof item['original_id'] === 'string' && /^\\d+$/.test(item['original_id']) ? item['original_id'] : candidate?.match(/\\/video\\/(\\d+)/)?.[1])
+    : undefined;
+  const tiktokEmbedUrl = tiktokVideoId ? `https://www.tiktok.com/player/v1/${tiktokVideoId}?music_info=1&description=1` : undefined;
   const broadcastDate = typeof item['time_start'] === 'number' ? item['time_start'] * 1000 : item['date'];
   const mediaPath = typeof item['file_path'] === 'string' && /^https:\/\//.test(item['file_path']) ? item['file_path'] : undefined;
   return <article className="post-card">
@@ -42,6 +46,7 @@ export function ResultCard({ item, index, platform, action, onInspect }: { item:
       {broadcast && <p className="mt-2 text-[10px] text-muted-foreground">Durasi: {display(item['file_len'])} detik · Status: {display(item['status'])} · Topik: {display(item['topic'])}</p>}
       {!profile && platform === 'news' && typeof item['text'] === 'string' && Boolean(item['title']) && <p className="mt-2 line-clamp-4 whitespace-pre-line text-[11px] leading-6 text-muted-foreground">{display(item['text'])}</p>}
       {!profile && platform === 'news' && typeof newsDomain === 'string' && <p className="mt-2 text-[10px] font-medium text-primary">{newsDomain}</p>}
+      {!profile && tiktokEmbedUrl && <div className="tiktok-embed-shell mt-4"><iframe key={tiktokVideoId} src={tiktokEmbedUrl} title={`TikTok video ${tiktokVideoId}`} loading="lazy" allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>}
       {!profile && images.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2">{images.slice(0, 4).map((media, i) => <img key={String(media['id'] ?? i)} src={String(media['original_url'])} alt={String(media['caption'] ?? `Post image ${i + 1}`)} loading="lazy" className="max-h-64 w-full rounded-md border border-border object-cover" />)}</div>}
       {!profile && videos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{videos.map((media, i) => <a key={String(media['id'] ?? i)} href={String(media['original_url'])} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded border border-border px-3 py-2 text-[10px] text-primary"><ExternalLink size={12} />Buka video {i + 1}</a>)}</div>}
       {tags.length > 0 && <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">{tags.map((tag, i) => <span key={`${tag}-${i}`} className="hashtag">#{tag.replace(/^#/, '')}</span>)}</div>}

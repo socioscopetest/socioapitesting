@@ -222,33 +222,39 @@ export const checkSocioAPIRequestStatus = createServerFn({ method: 'POST' })
       const reader = response.body?.getReader();
       if (!reader) return { ok: false as const, http_status: 502, message: 'SocioAPI tidak mengirim stream response.', events };
       const decoder = new TextDecoder();
-      let buffer = '';
+      let lineBuffer = '';
+      let dataLines: string[] = [];
       let eventName = 'message';
       let eventId: string | null = null;
       const dispatch = () => {
-        const lineData = buffer.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n');
+        const lineData = dataLines.join('\n');
         if (lineData) {
           let parsed: unknown = lineData;
           try { parsed = JSON.parse(lineData); } catch { /* SSE data may be plain text */ }
           events.push({ event: eventName, data: parsed, id: eventId });
         }
-        buffer = ''; eventName = 'message'; eventId = null;
+        dataLines = []; eventName = 'message'; eventId = null;
       };
       try {
         while (events.length < 100) {
           const { value, done } = await reader.read();
           if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = (buffer + chunk).split('\n');
-          buffer = lines.pop() ?? '';
-          for (const line of lines) {
-            if (!line.trim()) dispatch();
+          const lines = (lineBuffer + decoder.decode(value, { stream: true })).split('\n');
+          lineBuffer = lines.pop() ?? '';
+          for (const rawLine of lines) {
+            const line = rawLine.replace(/\r$/, '');
+            if (!line) dispatch();
+            else if (line.startsWith(':')) continue;
             else if (line.startsWith('event:')) eventName = line.slice(6).trim();
             else if (line.startsWith('id:')) eventId = line.slice(3).trim();
-            else if (line.startsWith('data:')) buffer += (buffer ? '\n' : '') + line;
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
           }
         }
-        if (buffer.trim()) dispatch();
+        if (dataLines.length) dispatch();
+      } catch (cause) {
+        if (!(cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError'))) throw cause;
+      } finally { await reader.cancel().catch(() => undefined); }
+      return { ok: true as const, http_status: response.status, message: events.length ? 'Event stream berhasil dibaca.' : 'Stream terhubung, belum ada event baru dalam 12 detik.', events };
       } catch (cause) {
         if (!(cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError'))) throw cause;
       } finally { await reader.cancel().catch(() => undefined); }

@@ -161,11 +161,12 @@ function CustomToolsPage() {
   const availableSources = sources.filter(source => platformFilter === 'all' || source.platform === platformFilter);
   const activeTool = selectedTool && !creating ? selectedTool : null;
   const dashboardSources = activeTool ? sources.filter(source => activeTool.source_search_ids.includes(source.id)) : selectedSourcesData;
-  const dashboardItems = dashboardSources.flatMap(source => getItems(asRecord(source.response_json)).map(item => ({ ...item, __platform: source.platform, __created_at: source.created_at })));
+  const dashboardItems = dashboardSources.flatMap(source => getItems(asRecord(source.response_json)).map(item => ({ ...item, __platform: source.platform, __created_at: source.created_at, __source_query: [asRecord(source.params_json).keyword, asRecord(source.params_json).username, asRecord(source.params_json).name].filter(value => typeof value === 'string').join(' ').toLowerCase() })));
   const dashboardTotal = dashboardSources.reduce((sum, source) => sum + (source.result_count || 0), 0);
   const platformSummary = Object.entries(dashboardSources.reduce<Record<string, number>>((acc, source) => { acc[source.platform] = (acc[source.platform] ?? 0) + source.result_count; return acc; }, {}));
-  const brandItems = dashboardItems.filter(item => !activeTool?.analysis_config?.competitor_name || !recordText(item).includes(String(activeTool.analysis_config.competitor_name).toLowerCase()));
-  const competitorItems = dashboardItems.filter(item => !!activeTool?.analysis_config?.competitor_name && recordText(item).includes(String(activeTool.analysis_config.competitor_name).toLowerCase()));
+  const competitorQuery = String(activeTool?.analysis_config?.competitor_name ?? '').toLowerCase();
+  const brandItems = dashboardItems.filter(item => !competitorQuery || !String(item.__source_query ?? '').includes(competitorQuery));
+  const competitorItems = dashboardItems.filter(item => !!competitorQuery && String(item.__source_query ?? '').includes(competitorQuery));
   const brandAnalysis = intelligence(brandItems);
   const competitorAnalysis = intelligence(competitorItems);
   const trendMax = Math.max(1,...brandAnalysis.days.map(([,count])=>count));

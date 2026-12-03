@@ -112,6 +112,45 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_tools: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          description: string
+          subject_type: string
+          subject: string
+          platforms: Json
+          source_search_ids: string[]
+          analysis_config: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          description?: string
+          subject_type: string
+          subject: string
+          platforms?: Json
+          source_search_ids?: string[]
+          analysis_config?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          description?: string
+          subject_type?: string
+          subject?: string
+          platforms?: Json
+          source_search_ids?: string[]
+          analysis_config?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null

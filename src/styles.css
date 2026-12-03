@@ -173,7 +173,8 @@
   }
 }
 
-.app-rail { width: 236px; position: fixed; inset: 0 auto 0 0; border-right: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; align-items: stretch; padding: 22px 13px 16px; gap: 22px; z-index: 20; overflow-y: auto; }
+.app-rail { width: 236px; position: fixed; inset: 0 auto 0 0; height: 100dvh; border-right: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; align-items: stretch; padding: 22px 13px 16px; gap: 18px; z-index: 20; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.brand-symbol, .sidebar-primary-nav, .sidebar-platforms, .sidebar-bottom { flex-shrink: 0; }
 .brand-symbol { display: grid; place-items: center; width: 38px; height: 38px; margin-left: 5px; background: var(--primary); color: var(--primary-foreground); border-radius: 10px; flex-shrink: 0; }
 .sidebar-primary-nav, .sidebar-bottom { display: flex; flex-direction: column; gap: 5px; }
 .sidebar-nav-item, .sidebar-platform-item { width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 10px; border-radius: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 550; text-decoration: none; white-space: nowrap; }
@@ -182,7 +183,11 @@
 .sidebar-platforms { min-height: 0; display: flex; flex-direction: column; gap: 3px; }
 .sidebar-section-heading { display: flex; align-items: center; gap: 7px; padding: 0 9px; margin: 4px 0 0; color: var(--muted-foreground); font-size: 9px; font-weight: 800; letter-spacing: .07em; }
 .sidebar-source-count { padding: 0 9px 7px; color: var(--muted-foreground); font-size: 10px; }
-.sidebar-platform-item { min-height: 34px; font-size: 11px; }
+.sidebar-platform-item { min-height: 34px; height: auto; font-size: 11px; flex-shrink: 0; }
+.sidebar-status-item { min-height: 42px; justify-content: flex-start; align-items: center; white-space: normal; text-align: left; line-height: 1.25; padding-top: 7px; padding-bottom: 7px; }
+.sidebar-status-item span { min-width: 0; flex: 1; white-space: normal; overflow-wrap: anywhere; }
+.sidebar-status-item svg { flex: 0 0 16px; }
+.sidebar-bottom { margin-top: auto; flex-shrink: 0; }
 .sidebar-platform-item svg { flex-shrink: 0; }
 .sidebar-supported { margin-left: auto; color: var(--success); font-size: 9px; }
 .sidebar-core-heading { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 9px; }

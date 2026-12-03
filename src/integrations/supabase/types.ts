@@ -10,10 +10,113 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
+      custom_tool_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          credits_used: number
+          custom_tool_id: string
+          error_message: string | null
+          id: string
+          platforms: string[]
+          request_config: NonNullable<Json>
+          result_summary: NonNullable<Json>
+          source_search_ids: string[]
+          started_at: string
+          status: string
+          total_results: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          credits_used?: number
+          custom_tool_id: string
+          error_message?: string | null
+          id?: string
+          platforms?: string[]
+          request_config?: NonNullable<Json>
+          result_summary?: NonNullable<Json>
+          source_search_ids?: string[]
+          started_at?: string
+          status?: string
+          total_results?: number
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          credits_used?: number
+          custom_tool_id?: string
+          error_message?: string | null
+          id?: string
+          platforms?: string[]
+          request_config?: NonNullable<Json>
+          result_summary?: NonNullable<Json>
+          source_search_ids?: string[]
+          started_at?: string
+          status?: string
+          total_results?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_tool_runs_custom_tool_id_fkey"
+            columns: ["custom_tool_id"]
+            isOneToOne: false
+            referencedRelation: "custom_tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      custom_tools: {
+        Row: {
+          analysis_config: NonNullable<Json>
+          created_at: string
+          description: string
+          id: string
+          name: string
+          platforms: NonNullable<Json>
+          source_search_ids: string[]
+          subject: string
+          subject_type: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis_config?: NonNullable<Json>
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          platforms?: NonNullable<Json>
+          source_search_ids?: string[]
+          subject: string
+          subject_type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis_config?: NonNullable<Json>
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          platforms?: NonNullable<Json>
+          source_search_ids?: string[]
+          subject?: string
+          subject_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       instagram_searches: {
         Row: {
           action: string
@@ -111,104 +214,6 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
-      }
-      custom_tools: {
-        Row: {
-          id: string
-          user_id: string
-          name: string
-          description: string
-          subject_type: string
-          subject: string
-          platforms: Json
-          source_search_ids: string[]
-          analysis_config: Json
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          user_id: string
-          name: string
-          description?: string
-          subject_type: string
-          subject: string
-          platforms?: Json
-          source_search_ids?: string[]
-          analysis_config?: Json
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          name?: string
-          description?: string
-          subject_type?: string
-          subject?: string
-          platforms?: Json
-          source_search_ids?: string[]
-          analysis_config?: Json
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      custom_tool_runs: {
-        Row: {
-          id: string
-          custom_tool_id: string
-          user_id: string
-          platforms: string[]
-          status: string
-          request_config: Json
-          source_search_ids: string[]
-          total_results: number
-          credits_used: number
-          result_summary: Json
-          error_message: string | null
-          started_at: string
-          completed_at: string | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          custom_tool_id: string
-          user_id: string
-          platforms?: string[]
-          status?: string
-          request_config?: Json
-          source_search_ids?: string[]
-          total_results?: number
-          credits_used?: number
-          result_summary?: Json
-          error_message?: string | null
-          started_at?: string
-          completed_at?: string | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          custom_tool_id?: string
-          user_id?: string
-          platforms?: string[]
-          status?: string
-          request_config?: Json
-          source_search_ids?: string[]
-          total_results?: number
-          credits_used?: number
-          result_summary?: Json
-          error_message?: string | null
-          started_at?: string
-          completed_at?: string | null
-          created_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "custom_tool_runs_custom_tool_id_fkey"
-            columns: ["custom_tool_id"]
-            isOneToOne: false
-            referencedRelation: "custom_tools"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       profiles: {
         Row: {

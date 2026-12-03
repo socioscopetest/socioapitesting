@@ -43,6 +43,13 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     if (data.action.startsWith('request_') && !['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter'].includes(data.platform)) throw new Error('Endpoint Request hanya tersedia untuk platform media sosial.');
     if (data.action === 'request_post' && !data.params['keyword']?.trim()) throw new Error('Keyword wajib diisi untuk Request Search Post.');
     if (data.action === 'request_reply' && !data.params['url']?.trim()) throw new Error('URL postingan wajib diisi untuk Request Search Reply.');
+    if (data.action === 'request_reply' && data.platform === 'twitter') {
+      let replyUrl: URL;
+      try { replyUrl = new URL(data.params['url']!.trim()); } catch { throw new Error('Masukkan URL postingan X/Twitter yang valid.'); }
+      if (replyUrl.protocol !== 'https:' || !['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com'].includes(replyUrl.hostname.toLowerCase()) || !/\/status\/\d+/.test(replyUrl.pathname)) {
+        throw new Error('Request Search Reply Twitter hanya menerima URL postingan X/Twitter, contoh: https://x.com/username/status/1234567890.');
+      }
+    }
     if (data.action === 'request_profile' && !data.params['username']?.trim()) throw new Error('Username wajib diisi untuk Request Search Profile.');
     if (data.platform === 'news' && data.action !== 'search_post') throw new Error('News hanya mendukung Search Articles.');
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');

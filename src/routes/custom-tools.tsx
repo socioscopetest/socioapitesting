@@ -36,9 +36,12 @@ function classifySentiment(text: string): { sentiment: Sentiment; score: number;
 function intelligence(items: Array<Record<string, unknown>>) {
   const sentiments = { positive: 0, negative: 0, neutral: 0 };
   const daily: Record<string, number> = {};
-  const crisis: Array<{ text: string; hits: string[]; platform: string }> = [];
+  const crisis: Array<{ text: string; hits: string[]; platform: string; date: string }> = [];
   const terms: Record<string, number> = {};
+  const hashtagCounts: Record<string, number> = {};
+  const datedTexts: Array<{ date: string; text: string; tokens: string[]; platform: string }> = [];
   let engagement = 0;
+  const stopWords = new Set(['yang','dengan','untuk','dari','pada','dalam','karena','adalah','atau','akan','bisa','sudah','tidak','juga','agar','oleh','lebih','saat','kami','kita','mereka','this','that','with','from','have','your','about','there','their','what','when','where','which','were','been','being','into','over','under','https','http','www','com']);
   for (const item of items) {
     const text = recordText(item);
     const result = classifySentiment(text);
@@ -48,24 +51,58 @@ function intelligence(items: Array<Record<string, unknown>>) {
     const day = Number.isNaN(date.getTime()) ? 'Unknown' : date.toISOString().slice(0,10);
     daily[day] = (daily[day] ?? 0) + 1;
     const hits = crisisWords.filter(word => text.includes(word));
-    if (hits.length) crisis.push({ text: text.slice(0,240), hits, platform: String(item.__platform ?? item.platform ?? 'unknown') });
-    const hashtags = Array.isArray(item.hashtags) ? item.hashtags : [];
-    for (const tag of hashtags) if (typeof tag === 'string') terms[tag.replace(/^#/,'').toLowerCase()] = (terms[tag.replace(/^#/,'').toLowerCase()] ?? 0) + 1;
+    if (hits.length) crisis.push({ text: text.slice(0,240), hits, platform: String(item.__platform ?? item.platform ?? 'unknown'), date: day });
+    const rawTags = Array.isArray(item.hashtags) ? item.hashtags : [];
+    const textTags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+    for (const raw of [...rawTags, ...textTags]) if (typeof raw === 'string') {
+      const tag = raw.replace(/^#/,'').trim().toLowerCase();
+      if (tag) hashtagCounts[tag] = (hashtagCounts[tag] ?? 0) + 1;
+    }
     const engagementValue = Number(item.engagement ?? 0) || (Number(item.likes ?? item.like_count ?? 0) + Number(item.comments ?? item.comment_count ?? 0) + Number(item.shares ?? item.share_count ?? 0));
     engagement += engagementValue;
-    for (const word of text.match(/[a-z0-9_]{4,}/g) ?? []) if (!['yang','dengan','untuk','dari','pada','dalam','karena','this','that','with','from','have','your','about','yang'].includes(word)) terms[word] = (terms[word] ?? 0) + 1;
+    const tokens = [...new Set((text.match(/[\p{L}\p{N}_]{4,}/gu) ?? []).filter(word => !stopWords.has(word) && !/^\d+$/.test(word)))];
+    for (const word of tokens) terms[word] = (terms[word] ?? 0) + 1;
+    datedTexts.push({ date: day, text: text.slice(0,240), tokens, platform: String(item.__platform ?? item.platform ?? 'unknown') });
   }
   const total = items.length;
   const positivePct = total ? sentiments.positive / total * 100 : 0;
   const negativePct = total ? sentiments.negative / total * 100 : 0;
   const neutralPct = total ? sentiments.neutral / total * 100 : 0;
   const reputation = total ? Math.max(0,Math.min(100,Math.round(50 + positivePct * .5 - negativePct * .7))) : null;
-  const days = Object.entries(daily).sort(([a],[b]) => a.localeCompare(b));
+  const days = Object.entries(daily).filter(([day]) => day !== 'Unknown').sort(([a],[b]) => a.localeCompare(b));
   const last = days.slice(-7).reduce((n,[,v]) => n+v,0);
   const previous = days.slice(-14,-7).reduce((n,[,v]) => n+v,0);
   const trend = previous ? Math.round((last-previous)/previous*100) : null;
   const crisisScore = total ? Math.min(100,Math.round(negativePct * .55 + Math.min(30,crisis.length / total * 300) + (trend && trend > 50 ? 15 : 0))) : 0;
-  return { total, sentiments, positivePct, negativePct, neutralPct, reputation, days, trend, crisis, crisisScore, engagement, topTerms: Object.entries(terms).sort((a,b)=>b[1]-a[1]).slice(0,8) };
+  const topTerms = Object.entries(terms).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  const topHashtags = Object.entries(hashtagCounts).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  const topicClusters = topTerms.slice(0,6).map(([seed]) => {
+    const matched = datedTexts.filter(entry => entry.tokens.includes(seed));
+    return { name: seed, count: matched.length, platforms: [...new Set(matched.map(entry => entry.platform))], examples: matched.slice(0,2).map(entry => entry.text) };
+  }).filter(cluster => cluster.count > 1);
+  const validDays = days.map(([day]) => day);
+  const latestDay = validDays.length ? new Date(validDays[validDays.length-1] + 'T00:00:00Z') : null;
+  const recentStart = latestDay ? new Date(latestDay.getTime() - 2*86400000).toISOString().slice(0,10) : '';
+  const previousStart = latestDay ? new Date(latestDay.getTime() - 5*86400000).toISOString().slice(0,10) : '';
+  const recentTerms: Record<string,number> = {}, previousTerms: Record<string,number> = {};
+  for (const entry of datedTexts) {
+    if (!entry.date || entry.date === 'Unknown') continue;
+    const target = entry.date >= recentStart ? recentTerms : entry.date >= previousStart ? previousTerms : null;
+    if (target) for (const token of entry.tokens) target[token] = (target[token] ?? 0) + 1;
+  }
+  const risingTopics = Object.entries(recentTerms).map(([term,count]) => {
+    const baseline = previousTerms[term] ?? 0;
+    return { term, recent: count, previous: baseline, growth: baseline ? Math.round((count-baseline)/baseline*100) : count >= 2 ? 100 : 0 };
+  }).filter(item => item.recent >= 2 && (item.previous === 0 || item.growth >= 50))
+    .sort((a,b) => (b.recent-b.previous) - (a.recent-a.previous)).slice(0,8);
+  const recentIssues: Record<string,number> = {}, previousIssues: Record<string,number> = {};
+  for (const signal of crisis) for (const hit of signal.hits) {
+    if (signal.date >= recentStart) recentIssues[hit] = (recentIssues[hit] ?? 0) + 1;
+    else if (signal.date >= previousStart) previousIssues[hit] = (previousIssues[hit] ?? 0) + 1;
+  }
+  const emergingIssues = Object.entries(recentIssues).map(([issue,count]) => ({ issue, count, previous: previousIssues[issue] ?? 0 }))
+    .filter(issue => issue.count >= 2 && issue.count > issue.previous).sort((a,b)=>b.count-a.count).slice(0,8);
+  return { total, sentiments, positivePct, negativePct, neutralPct, reputation, days, trend, crisis, crisisScore, engagement, topTerms, topHashtags, topicClusters, risingTopics, emergingIssues };
 }
 
 export const Route = createFileRoute('/custom-tools')({
@@ -359,6 +396,18 @@ function CustomToolsPage() {
               </article>;
             })}</div> : <div className="mt-5 rounded-lg border border-dashed border-border py-12 text-center"><Database className="mx-auto text-muted-foreground" size={24}/><p className="mt-3 text-sm font-medium">Belum ada postingan tersimpan untuk ditampilkan</p><p className="mt-1 text-xs text-muted-foreground">Jalankan pencarian live SocioAPI dan pastikan hasil berhasil disimpan ke database.</p></div>}
             {visibleDashboardItems.length > 50 && <p className="mt-3 text-center text-xs text-muted-foreground">Menampilkan 50 postingan terbaru dari {visibleDashboardItems.length} hasil.</p>}
+          </section>
+          <section className="mt-6 rounded-xl border border-border bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 text-lg font-bold"><Sparkles size={18}/>Topic Intelligence</h3><p className="mt-1 text-xs text-muted-foreground">Klaster, tren, hashtag, dan isu dihitung dari {brandAnalysis.total} postingan tersimpan. Tidak ada request SocioAPI tambahan.</p></div><span className="rounded-full border border-border px-3 py-1 text-[10px]">Saved posts only</span></div>
+            {!brandAnalysis.total ? <p className="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Belum ada postingan tersimpan untuk dianalisis.</p> : <>
+              <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                <div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Klaster percakapan</h4><p className="mt-1 text-[10px] text-muted-foreground">Pengelompokan heuristik berdasarkan kata dominan pada postingan.</p><div className="mt-3 space-y-3">{brandAnalysis.topicClusters.length ? brandAnalysis.topicClusters.map(cluster=><div key={cluster.name} className="rounded-md bg-secondary/50 p-3"><div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">#{cluster.name}</span><span className="text-[10px] text-muted-foreground">{cluster.count} posting · {cluster.platforms.map(p=>platformLabels[p]??p).join(', ')}</span></div>{cluster.examples.map((example,i)=><p key={i} className="mt-2 line-clamp-2 text-[11px] text-muted-foreground">“{example}”</p>)}</div>) : <p className="text-xs text-muted-foreground">Belum cukup pengulangan kata untuk membentuk klaster.</p>}</div></div>
+                <div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Hashtag populer</h4><p className="mt-1 text-[10px] text-muted-foreground">Dihitung dari field hashtags dan hashtag dalam teks postingan.</p><div className="mt-3 flex flex-wrap gap-2">{brandAnalysis.topHashtags.length ? brandAnalysis.topHashtags.map(([tag,count])=><span key={tag} className="rounded-full bg-secondary px-3 py-1.5 text-xs">#{tag} <span className="ml-1 text-muted-foreground">{count}</span></span>) : <p className="text-xs text-muted-foreground">Tidak ada hashtag pada postingan tersimpan.</p>}</div></div>
+                <div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Topik yang meningkat</h4><p className="mt-1 text-[10px] text-muted-foreground">Membandingkan 3 hari terbaru dengan 3 hari sebelumnya berdasarkan tanggal posting.</p><div className="mt-3 space-y-2">{brandAnalysis.risingTopics.length ? brandAnalysis.risingTopics.map(item=><div key={item.term} className="flex items-center justify-between rounded-md bg-secondary/50 p-2"><span className="text-xs font-medium">#{item.term}</span><span className="text-[10px] text-muted-foreground">{item.previous} → {item.recent} · {item.previous ? '+'+item.growth+'%' : 'baru terdeteksi'}</span></div>) : <p className="text-xs text-muted-foreground">Belum ada kenaikan yang memenuhi ambang minimal.</p>}</div></div>
+                <div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Isu yang meningkat</h4><p className="mt-1 text-[10px] text-muted-foreground">Sinyal kata pemicu, bukan konfirmasi insiden.</p><div className="mt-3 space-y-2">{brandAnalysis.emergingIssues.length ? brandAnalysis.emergingIssues.map(item=><div key={item.issue} className="flex items-center justify-between rounded-md bg-secondary/50 p-2"><span className="text-xs font-medium">{item.issue}</span><span className="text-[10px] text-muted-foreground">{item.previous} → {item.count} sinyal</span></div>) : <p className="text-xs text-muted-foreground">Belum ada isu pemicu yang meningkat.</p>}</div></div>
+              </div>
+              <p className="mt-4 border-t border-border pt-3 text-[10px] text-muted-foreground">Analisis bersifat heuristik dan dipengaruhi kelengkapan tanggal, bahasa, duplikasi, serta ukuran sampel. Sentimen leksikal adalah estimasi; verifikasi manusia tetap diperlukan.</p>
+            </>}
           </section>
           <div className="mt-6"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-bold">AI Brand Intelligence</h3><p className="text-xs text-muted-foreground">Analisis lokal dan Gemini menggunakan data monitoring yang benar-benar tersimpan dari endpoint SocioAPI.</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground">Gemini analysis does not call SocioAPI</span><Button size="sm" onClick={() => void runAiAnalysis(activeTool.id)} disabled={aiLoading || dashboardItems.length === 0}>{aiLoading ? <Loader2 className="animate-spin" size={14}/> : <Sparkles size={14}/>}Analisis dengan Gemini</Button></div></div><p className="mb-4 text-[10px] text-muted-foreground">Saat dijalankan, hingga 60 cuplikan postingan dikirim ke Google Gemini Free Tier untuk diproses. Pada tier gratis, Google dapat menggunakan konten yang dikirim untuk meningkatkan produk Google. Jangan gunakan untuk data rahasia atau sensitif.</p>{aiResult && <div className="mb-5 rounded-lg border border-primary/30 bg-primary/5 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Hasil analisis Gemini</h4><span className="text-[10px] text-muted-foreground">{aiResult.model} · {aiResult.analyzed_records} records · {new Date(aiResult.analyzed_at).toLocaleString("id-ID")}</span></div><p className="mt-3 text-sm leading-relaxed">{aiResult.summary}</p><div className="mt-4 grid gap-2 sm:grid-cols-3"><div className="rounded-md bg-background p-3"><p className="text-[10px] text-muted-foreground">Positif</p><p className="text-xl font-bold">{aiResult.sentiment.positive_pct.toFixed(1)}%</p></div><div className="rounded-md bg-background p-3"><p className="text-[10px] text-muted-foreground">Netral</p><p className="text-xl font-bold">{aiResult.sentiment.neutral_pct.toFixed(1)}%</p></div><div className="rounded-md bg-background p-3"><p className="text-[10px] text-muted-foreground">Negatif</p><p className="text-xl font-bold">{aiResult.sentiment.negative_pct.toFixed(1)}%</p></div></div><div className="mt-4 grid gap-4 md:grid-cols-2"><div><h5 className="text-xs font-semibold">Temuan utama</h5><ul className="mt-2 list-disc space-y-1 pl-4 text-xs">{aiResult.key_findings.map((item,index)=><li key={index}>{item}</li>)}</ul></div><div><h5 className="text-xs font-semibold">Topik yang muncul</h5><ul className="mt-2 list-disc space-y-1 pl-4 text-xs">{aiResult.emerging_topics.map((item,index)=><li key={index}>{item}</li>)}</ul></div><div><h5 className="text-xs font-semibold">Risiko / sinyal isu</h5><ul className="mt-2 space-y-2 text-xs">{aiResult.risks.map((risk,index)=><li key={index} className="rounded-md bg-background p-2"><span className="font-semibold uppercase">{risk.level}</span> · {risk.issue}<p className="mt-1 text-muted-foreground">{risk.evidence}</p></li>)}</ul>{aiResult.risks.length===0 && <p className="mt-2 text-xs text-muted-foreground">Tidak ada risiko yang teridentifikasi dari sampel.</p>}</div><div><h5 className="text-xs font-semibold">Rekomendasi</h5><ul className="mt-2 list-disc space-y-1 pl-4 text-xs">{aiResult.recommendations.map((item,index)=><li key={index}>{item}</li>)}</ul></div></div><p className="mt-4 border-t border-border pt-3 text-[10px] text-muted-foreground">{aiResult.confidence_note}</p></div>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div className="kpi-card"><span className="text-xs text-muted-foreground">Brand reputation score</span><div className="kpi-number">{brandAnalysis.reputation ?? '—'}<span className="ml-1 text-xs font-normal text-muted-foreground">/100</span></div><p className="text-[10px] text-muted-foreground">Indicative sentiment index</p></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Positive sentiment</span><div className="kpi-number">{brandAnalysis.positivePct.toFixed(1)}%</div><p className="text-[10px] text-muted-foreground">{brandAnalysis.sentiments.positive} records</p></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Negative sentiment</span><div className="kpi-number">{brandAnalysis.negativePct.toFixed(1)}%</div><p className="text-[10px] text-muted-foreground">{brandAnalysis.sentiments.negative} records</p></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Crisis signal score</span><div className="kpi-number">{brandAnalysis.crisisScore}<span className="ml-1 text-xs font-normal text-muted-foreground">/100</span></div><p className="text-[10px] text-muted-foreground">{brandAnalysis.crisis.length} flagged records</p></div></div>

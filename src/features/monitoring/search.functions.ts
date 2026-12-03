@@ -258,3 +258,83 @@ export const checkSocioAPIRequestStatus = createServerFn({ method: 'POST' })
       return { ok: false as const, http_status: timedOut ? 504 : 502, message: timedOut ? 'Koneksi stream timeout.' : 'Tidak dapat terhubung ke stream SocioAPI.', events };
     } finally { clearTimeout(timeout); }
   });
+
+
+/** Reads the SSE stream for one specific SocioAPI job. The secret remains server-side. */
+export const checkSocioAPIJobStream = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ job_id: z.string().trim().min(1).max(200) }).parse(input))
+  .handler(async ({ data }) => {
+    const key = process.env['SOCIOAPI_API_KEY']?.trim();
+    const emptyEvents: Array<{ event: string; data: Json; id: string | null }> = [];
+    if (!key) return { ok: false as const, http_status: 503, message: 'SOCIOAPI_API_KEY belum dikonfigurasi di server.', events: emptyEvents };
+    const base = (process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com').replace(/\\/+$/, '');
+    const url = new URL(`/api/v1/social-media/job/${encodeURIComponent(data.job_id)}/stream`, base);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const events: Array<{ event: string; data: Json; id: string | null }> = [];
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${key}`, Accept: 'text/event-stream' },
+        signal: controller.signal,
+        redirect: 'manual',
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        const body = await response.text().catch(() => '');
+        let message = body.slice(0, 500);
+        try {
+          const parsed = JSON.parse(body) as Record<string, unknown>;
+          if (typeof parsed['message'] === 'string') message = parsed['message'];
+          else if (typeof parsed['detail'] === 'string') message = parsed['detail'];
+        } catch { /* keep bounded response text */ }
+        return { ok: false as const, http_status: response.status, message: message || `SocioAPI HTTP ${response.status}`, events };
+      }
+      const reader = response.body?.getReader();
+      if (!reader) return { ok: false as const, http_status: 502, message: 'SocioAPI tidak mengirim SSE stream.', events };
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let dataLines: string[] = [];
+      let eventName = 'message';
+      let eventId: string | null = null;
+      const dispatch = () => {
+        if (dataLines.length) {
+          const raw = dataLines.join('\\n');
+          let parsed: unknown = raw;
+          try { parsed = JSON.parse(raw); } catch { /* preserve text payload */ }
+          events.push({ event: eventName, data: redactSensitive(parsed), id: eventId });
+        }
+        dataLines = [];
+        eventName = 'message';
+        eventId = null;
+      };
+      try {
+        while (events.length < 100) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const lines = (buffer + decoder.decode(value, { stream: true })).split('\\n');
+          buffer = lines.pop() ?? '';
+          for (const rawLine of lines) {
+            const line = rawLine.replace(/\\r$/, '');
+            if (!line) dispatch();
+            else if (line.startsWith(':')) continue;
+            else if (line.startsWith('event:')) eventName = line.slice(6).trim() || 'message';
+            else if (line.startsWith('id:')) eventId = line.slice(3).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).replace(/^ /, ''));
+          }
+        }
+        if (dataLines.length) dispatch();
+      } catch (cause) {
+        if (!(cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError'))) throw cause;
+      } finally {
+        await reader.cancel().catch(() => undefined);
+      }
+      return { ok: true as const, http_status: response.status, message: events.length ? 'Stream detail job berhasil dibaca.' : 'Stream terhubung, belum ada event dalam 15 detik.', events };
+    } catch (cause) {
+      const timedOut = cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError');
+      return { ok: false as const, http_status: timedOut ? 504 : 502, message: timedOut ? 'Stream detail job timeout setelah 15 detik.' : 'Tidak dapat terhubung ke stream detail job SocioAPI.', events };
+    } finally {
+      clearTimeout(timeout);
+    }
+  });

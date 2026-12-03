@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowLeft, Plus, Wrench, Search, Trash2, Database, BarChart3, Hash, Building2, MessagesSquare, Loader2, Sparkles, CalendarDays, Globe2 } from 'lucide-react';
+import { Activity, ArrowLeft, Plus, Wrench, Trash2, Database, BarChart3, MessagesSquare, Loader2, Sparkles, Globe2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
@@ -50,7 +50,7 @@ function CustomToolsPage() {
     setLoading(true);
     const [toolResult, sourceResult] = await Promise.all([
       supabase.from('custom_tools').select('id,name,description,subject_type,subject,platforms,source_search_ids,created_at').eq('user_id', id).order('updated_at', { ascending: false }),
-      supabase.from('monitoring_searches').select('id,platform,action,params_json,response_json,result_count,created_at').eq('user_id', id).in('sync_status', ['success','synced']).order('created_at', { ascending: false }).limit(100),
+      supabase.from('monitoring_searches').select('id,platform,action,params_json,response_json,result_count,created_at').eq('user_id', id).gte('http_status', 200).lt('http_status', 400).order('created_at', { ascending: false }).limit(100),
     ]);
     if (toolResult.error) toast.error('Custom Tools gagal dimuat: ' + toolResult.error.message);
     else setTools((toolResult.data ?? []).map(row => ({ ...row, platforms: Array.isArray(row.platforms) ? row.platforms as string[] : [], source_search_ids: row.source_search_ids ?? [] })));

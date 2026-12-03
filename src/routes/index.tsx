@@ -10,7 +10,7 @@ import { toast, Toaster } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { lovable } from '@/integrations/lovable';
-import { checkSocioAPIHost, searchSocioAPI } from '@/features/monitoring/search.functions';
+import { checkSocioAPIHost, getSocioAPIBilling, searchSocioAPI } from '@/features/monitoring/search.functions';
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
 import { ResultCard } from '@/features/monitoring/results';
 import { AuthDialog } from '@/features/auth/auth-dialog';
@@ -50,12 +50,17 @@ function Index() {
   const [help, setHelp] = useState(false); const [notifications, setNotifications] = useState(false);
   const [user, setUser] = useState<string | null>(null); const [authLoading, setAuthLoading] = useState(true); const [authOpen, setAuthOpen] = useState(false); const [userId, setUserId] = useState<string | null>(null); const [theme, setTheme] = useState<'light' | 'dark'>('light'); const [themeLoading, setThemeLoading] = useState(true); const [profilePreferences, setProfilePreferences] = useState<Record<string, Json>>({});
   const [credits, setCredits] = useState<number | null>(null);
+  const [billingDetails, setBillingDetails] = useState<{monthly_limit:number;current_usage:number;remaining_credits:number;package_id:number|null;package_name:string|null;subscription:Record<string,unknown>|null}|null>(null);
+  const [billingSyncedAt, setBillingSyncedAt] = useState<string | null>(null);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingError, setBillingError] = useState('');
   const [savedSearches, setSavedSearches] = useState<SavedInstagramSearch[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [syncedSearchId, setSyncedSearchId] = useState<string | null>(null);
   const [viewingSaved, setViewingSaved] = useState(false);
   const searchAPI = useServerFn(searchSocioAPI);
+  const fetchBilling = useServerFn(getSocioAPIBilling);
   const checkAPIHost = useServerFn(checkSocioAPIHost);
   const [connectionCheck, setConnectionCheck] = useState<{reachable:boolean;key_configured:boolean;host_status:number|null;outbound_ip:string|null;message:string}|null>(null);
   const [checkingConnection, setCheckingConnection] = useState(false);
@@ -73,6 +78,29 @@ function Index() {
       toast.error('Pemeriksaan koneksi gagal. Periksa sesi login dan konfigurasi server.');
     } finally { setCheckingConnection(false); }
   }
+  const syncBilling = useCallback(async (silent = false) => {
+    if (!userId || billingLoading) return;
+    setBillingLoading(true);
+    try {
+      const response = await fetchBilling();
+      if (!response.ok) { setBillingError(response.message); if (!silent) toast.error('Saldo SocioAPI gagal diperbarui: ' + response.message); return; }
+      setCredits(response.billing.remaining_credits); setBillingDetails(response.billing); setBillingSyncedAt(response.synced_at); setBillingError('');
+      const nextPreferences = { ...profilePreferences, socioapi_billing_snapshot: { ...response.billing, synced_at: response.synced_at } as unknown as Json };
+      const saved = await supabase.from('profiles').update({ preferences: nextPreferences, updated_at: new Date().toISOString() }).eq('id', userId);
+      if (saved.error) console.error('Unable to cache SocioAPI billing snapshot:', saved.error.message); else setProfilePreferences(nextPreferences);
+      if (!silent) toast.success('Saldo SocioAPI berhasil disinkronkan.');
+    } catch (cause) { const message = cause instanceof Error ? cause.message : 'Gagal mengambil saldo SocioAPI.'; setBillingError(message); if (!silent) toast.error(message); }
+    finally { setBillingLoading(false); }
+  }, [userId, billingLoading, fetchBilling, profilePreferences]);
+  useEffect(() => {
+    if (!userId) { setCredits(null); setBillingDetails(null); setBillingSyncedAt(null); setBillingError(''); return; }
+    const cached = profilePreferences['socioapi_billing_snapshot'];
+    if (cached && typeof cached === 'object' && !Array.isArray(cached)) {
+      const snapshot = cached as Record<string, Json>; const remaining = numberValue(snapshot['remaining_credits']);
+      if (remaining !== null) { setCredits(remaining); setBillingDetails({ monthly_limit: numberValue(snapshot['monthly_limit']) ?? 0, current_usage: numberValue(snapshot['current_usage']) ?? 0, remaining_credits: remaining, package_id: numberValue(snapshot['package_id']), package_name: typeof snapshot['package_name'] === 'string' ? snapshot['package_name'] : null, subscription: snapshot['subscription'] && typeof snapshot['subscription'] === 'object' && !Array.isArray(snapshot['subscription']) ? snapshot['subscription'] as Record<string, unknown> : null }); setBillingSyncedAt(typeof snapshot['synced_at'] === 'string' ? snapshot['synced_at'] : null); }
+    }
+    void syncBilling(true); const timer = window.setInterval(() => void syncBilling(true), 60000); return () => window.clearInterval(timer);
+  }, [userId, profilePreferences, syncBilling]);
   const listSavedSearches = useServerFn(listMonitoringSearches);
   const refreshHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -246,7 +274,7 @@ function Index() {
     <div className="app-main">
       <header className="topbar"><div className="flex items-center gap-2.5 text-[11px]"><span className="text-muted-foreground">Workspace</span><ChevronRight size={12} className="text-muted-foreground" /><span className="font-semibold">Social Monitoring</span></div><div className="flex items-center gap-4"><span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><ShieldCheck size={13} className="text-primary" /> Secure connection</span><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} title={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} onClick={() => void updateTheme(theme === 'light' ? 'dark' : 'light')}><span className="sr-only">{theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'}</span>{theme === 'light' ? <Moon /> : <Sun />}</Button><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Notifikasi" title="Notifikasi" onClick={() => setNotifications(true)}><Bell /></Button><div className="h-5 border-l border-border" /><Button variant="ghost" size="icon" className="rounded-full bg-secondary text-[10px]" aria-label="Akun workspace" onClick={() => setAuthOpen(true)}>{user ? user.slice(0, 2).toUpperCase() : 'SC'}</Button></div></header>
       <main className="dashboard" id="dashboard">
-        <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="mb-1.5 flex items-center gap-2"><h1 className="page-heading">SocioScope</h1><span className="mt-1 rounded border border-border bg-card px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">MONITORING</span></div><h2 className="text-[12px] text-muted-foreground">Social Media Monitoring <span className="px-1.5 text-border">/</span> Multi-platform intelligence</h2></div><div className="flex flex-wrap items-center gap-2"><div className="credit-badge"><Coins size={17} /><span className="text-[11px]">Credits:</span><strong className="font-mono text-[17px]">{credits === null ? 'N/A' : credits.toLocaleString('en-US')}</strong><span className="ml-2 border-l border-primary/20 pl-3"><Zap size={13} /></span></div><Button variant="outline" size="sm" onClick={runConnectionCheck} disabled={checkingConnection || loading} className="h-9 gap-2 text-[10px]"><Activity size={14} />{checkingConnection ? 'Memeriksa…' : 'Uji koneksi'}</Button>{connectionCheck && <span className="max-w-[260px] text-[10px] text-muted-foreground" title={connectionCheck.outbound_ip ? `Outbound IP: ${connectionCheck.outbound_ip}` : undefined}>{connectionCheck.message}{connectionCheck.host_status !== null ? ` (HTTP ${connectionCheck.host_status})` : ''}{!connectionCheck.key_configured ? ' · API key belum ada' : ' · API key terdeteksi'} · Outbound IP: {connectionCheck.outbound_ip ?? 'tidak terdeteksi'}</span>}</div></div>
+        <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="mb-1.5 flex items-center gap-2"><h1 className="page-heading">SocioScope</h1><span className="mt-1 rounded border border-border bg-card px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">MONITORING</span></div><h2 className="text-[12px] text-muted-foreground">Social Media Monitoring <span className="px-1.5 text-border">/</span> Multi-platform intelligence</h2></div><div className="flex flex-wrap items-center gap-2"><div className="credit-badge" title={billingError || [billingDetails?.package_name, billingDetails ? "Used " + billingDetails.current_usage.toLocaleString("en-US") + " / " + billingDetails.monthly_limit.toLocaleString("en-US") : "", billingSyncedAt ? "Updated " + new Date(billingSyncedAt).toLocaleString() : "Not synchronized"].filter(Boolean).join(" · ")}><Coins size={17} /><span className="text-[11px]">Credits:</span><strong className="font-mono text-[17px]">{credits === null ? (billingLoading ? "…" : "N/A") : credits.toLocaleString("en-US", { maximumFractionDigits: 2 })}</strong><Button type="button" variant="ghost" size="icon" aria-label="Sinkronkan saldo SocioAPI" title={billingError || "Sinkronkan saldo SocioAPI"} onClick={() => void syncBilling(false)} disabled={billingLoading} className="ml-1 h-7 w-7"><RefreshCw size={13} className={billingLoading ? "animate-spin" : ""} /></Button><span className="ml-1 border-l border-primary/20 pl-2"><Zap size={13} /></span></div><Button variant="outline" size="sm" onClick={runConnectionCheck} disabled={checkingConnection || loading} className="h-9 gap-2 text-[10px]"><Activity size={14} />{checkingConnection ? 'Memeriksa…' : 'Uji koneksi'}</Button>{connectionCheck && <span className="max-w-[260px] text-[10px] text-muted-foreground" title={connectionCheck.outbound_ip ? `Outbound IP: ${connectionCheck.outbound_ip}` : undefined}>{connectionCheck.message}{connectionCheck.host_status !== null ? ` (HTTP ${connectionCheck.host_status})` : ''}{!connectionCheck.key_configured ? ' · API key belum ada' : ' · API key terdeteksi'} · Outbound IP: {connectionCheck.outbound_ip ?? 'tidak terdeteksi'}</span>}</div></div>
         <section className="mt-8" aria-label="Platform coverage"><div className="flex items-center gap-2"><Globe2 size={12} className="text-muted-foreground" /><h2 className="section-caption">Platform coverage</h2><span className="text-[9px] text-muted-foreground">9 supported sources</span></div><div className="platform-row">
           <Button variant="ghost" className={`platform-button ${platform === 'tiktok' ? 'selected' : ''}`} onClick={() => changeMode('tiktok', action)} disabled={loading}><Music2 /><span className="text-[12px] font-bold">TikTok</span><span className={`ml-2 flex items-center gap-1.5 text-[9px] ${platform === 'tiktok' ? 'text-primary' : 'text-muted-foreground'}`}><span className="status-dot" /> Supported</span></Button>
           <Button variant="ghost" className={`platform-button ${platform === 'instagram' ? 'selected' : ''}`} onClick={() => changeMode('instagram', action)} disabled={loading}><Instagram className="text-instagram" /><span className="text-[12px] font-bold">Instagram</span><span className={`ml-2 flex items-center gap-1.5 text-[9px] ${platform === 'instagram' ? 'text-primary' : 'text-muted-foreground'}`}><span className="status-dot" /> Supported</span></Button>

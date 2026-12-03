@@ -245,6 +245,16 @@ function Index() {
     if (isSocialRequest && !['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter'].includes(platform)) { setError('Endpoint Request hanya tersedia untuk platform media sosial.'); return; }
     if ((action === 'request_post' || action === 'request_search_groups') && !keyword.trim()) { setError('Keyword wajib diisi.'); return; }
     if (action === 'request_reply' && !/^https:\/\//i.test(requestUrl.trim())) { setError('Masukkan URL postingan yang valid (https://…).'); return; }
+    if (platform === 'youtube' && action === 'request_reply') {
+      let videoUrl: URL;
+      try { videoUrl = new URL(requestUrl.trim()); } catch { setError('Masukkan URL video YouTube yang valid.'); return; }
+      const host = videoUrl.hostname.toLowerCase();
+      const validHost = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'].includes(host);
+      const videoId = host === 'youtu.be' ? videoUrl.pathname.slice(1) : videoUrl.searchParams.get('v') ?? videoUrl.pathname.match(/^\/(?:shorts|live|embed)\/([^/?]+)/)?.[1];
+      if (videoUrl.protocol !== 'https:' || !validHost || !videoId || !/^[A-Za-z0-9_-]{6,}$/.test(videoId)) { setError('Request Search Reply YouTube hanya menerima URL video YouTube, bukan URL TikTok atau platform lain.'); return; }
+    }
+    if (isSocialRequest && (!Number.isInteger(requestCount) || requestCount < 1 || requestCount > 100)) { setError('Count harus berupa angka antara 1 dan 100.'); return; }
+
     if (action === 'request_profile' && !username.trim()) { setError('Username wajib diisi.'); return; }
     if (['request_timeline_group', 'request_members_group'].includes(action) && !targetId.trim()) { setError('Target ID atau URL grup Facebook wajib diisi.'); return; }
     if (post && (platform !== 'core' || coreBroadcastMode) && !keyword.trim()) { setError('Keyword / Hashtag wajib diisi.'); return; }

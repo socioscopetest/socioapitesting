@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Activity, ArrowUpRight, ArrowRight, ArrowLeft, Bell, ChevronRight, CircleHelp, Code2, Coins, Copy, Database, FileText, Globe2, History, Instagram, LayoutDashboard, Loader2, Music2, RefreshCw, Search, ShieldCheck, UserRound, Users, Zap, Clock3, Layers, Hash, Radio, Youtube, Facebook, AtSign, Newspaper, CheckCircle2, LogOut } from 'lucide-react';
+import { Activity, ArrowUpRight, ArrowRight, ArrowLeft, Bell, ChevronRight, CircleHelp, Code2, Coins, Copy, Database, FileText, Globe2, History, Instagram, LayoutDashboard, Loader2, Music2, RefreshCw, Search, ShieldCheck, UserRound, Users, Zap, Clock3, Layers, Hash, Radio, Youtube, Facebook, AtSign, Newspaper, CheckCircle2, LogOut, Sun, Moon } from 'lucide-react';
 import { LovableMark } from '@lovable.dev/cloud-auth-js/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { toast } from 'sonner';
+import { toast, Toaster } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable';
 import { checkSocioAPIHost, searchSocioAPI } from '@/features/monitoring/search.functions';
@@ -47,7 +47,7 @@ function Index() {
   const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const [inspect, setInspect] = useState<Item | null>(null);
   const [help, setHelp] = useState(false); const [notifications, setNotifications] = useState(false);
-  const [user, setUser] = useState<string | null>(null); const [authLoading, setAuthLoading] = useState(true); const [authOpen, setAuthOpen] = useState(false);
+  const [user, setUser] = useState<string | null>(null); const [authLoading, setAuthLoading] = useState(true); const [authOpen, setAuthOpen] = useState(false); const [userId, setUserId] = useState<string | null>(null); const [theme, setTheme] = useState<'light' | 'dark'>('light'); const [themeLoading, setThemeLoading] = useState(true); const [profilePreferences, setProfilePreferences] = useState<Record<string, unknown>>({});
   const [credits, setCredits] = useState<number | null>(null);
   const [savedSearches, setSavedSearches] = useState<SavedInstagramSearch[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -82,11 +82,35 @@ function Index() {
   useEffect(() => {
     let mounted = true;
     supabase.auth.getSession().then(({ data, error }) => {
-      if (mounted) { setUser(data.session?.user.email ?? data.session?.user.id ?? null); setAuthLoading(false); if (error) console.error('Unable to restore Supabase session:', error); }
+      if (mounted) { setUser(data.session?.user.email ?? data.session?.user.id ?? null); setUserId(data.session?.user.id ?? null); setAuthLoading(false); if (error) console.error('Unable to restore Supabase session:', error); }
     }).catch(error => { console.error('Unable to restore Supabase session:', error); if (mounted) setAuthLoading(false); });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => { setUser(session?.user.email ?? session?.user.id ?? null); setAuthLoading(false); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => { setUser(session?.user.email ?? session?.user.id ?? null); setUserId(session?.user.id ?? null); setAuthLoading(false); });
     return () => { mounted = false; data.subscription.unsubscribe(); };
   }, []);
+  useEffect(() => {
+    let active = true;
+    if (!userId) {
+      setTheme('light'); setProfilePreferences({});
+      document.documentElement.classList.remove('dark');
+      setThemeLoading(false);
+      return () => { active = false; };
+    }
+    setThemeLoading(true);
+    supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error) console.error('Unable to load saved appearance preference:', error);
+      const prefs = data?.preferences && typeof data.preferences === 'object' && !Array.isArray(data.preferences) ? data.preferences as Record<string, unknown> : {};
+      const savedTheme = prefs.theme === 'dark' ? 'dark' : 'light';
+      setProfilePreferences(prefs);
+      setTheme(savedTheme);
+      document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+      setThemeLoading(false);
+    }).catch(error => {
+      console.error('Unable to load saved appearance preference:', error);
+      if (active) { setTheme('light'); document.documentElement.classList.remove('dark'); setThemeLoading(false); }
+    });
+    return () => { active = false; };
+  }, [userId]);
   useEffect(() => {
     if (user) void refreshHistory();
     if (!user) setSavedSearches([]);
@@ -104,6 +128,23 @@ function Index() {
     const nextAction = p === 'news' || p === 'tv' || p === 'radio' ? 'search_post' : a;
     setPlatform(p); setAction(nextAction); setPage(1); setCursor(''); setFilter(''); setError(''); setRaw(false);
     setPreview(true); setResult(previewResult(p, nextAction)); setSyncedSearchId(null); setViewingSaved(false);
+  }
+  async function updateTheme(nextTheme: 'light' | 'dark') {
+    const previousTheme = theme;
+    setTheme(nextTheme);
+    document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+    if (!userId) return;
+    const nextPreferences = { ...profilePreferences, theme: nextTheme };
+    const { error } = await supabase.from('profiles').update({ preferences: nextPreferences, updated_at: new Date().toISOString() }).eq('id', userId);
+    if (error) {
+      console.error('Unable to save appearance preference:', error);
+      setTheme(previousTheme);
+      document.documentElement.classList.toggle('dark', previousTheme === 'dark');
+      toast.error('Preferensi tampilan gagal disimpan ke database.');
+      return;
+    }
+    setProfilePreferences(nextPreferences);
+    toast.success(nextTheme === 'light' ? 'Light mode tersimpan di akun Anda.' : 'Dark mode tersimpan di akun Anda.');
   }
   async function signIn() {
     const response = await lovable.auth.signInWithOAuth('lovable', { redirect_uri: window.location.origin });
@@ -168,7 +209,7 @@ function Index() {
     try { await navigator.clipboard.writeText(JSON.stringify(value, null, 2)); toast.success('JSON berhasil disalin'); }
     catch { toast.error('Tidak dapat menyalin JSON. Periksa izin clipboard browser.'); }
   }
-  if (authLoading) return <div className="flex min-h-screen items-center justify-center bg-background"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="animate-spin text-primary" size={28} /><p className="text-sm">Memeriksa sesi akun…</p></div></div>;
+  if (authLoading || (userId !== null && themeLoading)) return <div className="flex min-h-screen items-center justify-center bg-background"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="animate-spin text-primary" size={28} /><p className="text-sm">Memeriksa sesi akun…</p></div></div>;
   if (!user) return <div className="relative flex min-h-screen flex-col overflow-hidden bg-background">
     <div className="pointer-events-none absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 15% 15%, hsl(var(--primary) / .22), transparent 32%), radial-gradient(circle at 85% 70%, hsl(var(--primary) / .12), transparent 30%)' }} />
     <header className="relative z-10 flex items-center justify-between border-b border-border/70 px-6 py-5 md:px-12">
@@ -195,7 +236,7 @@ function Index() {
       <div className="mt-auto flex flex-col items-center gap-5"><Button variant="ghost" size="icon" title="Bantuan" aria-label="Bantuan" className="text-muted-foreground" onClick={() => setHelp(true)}><CircleHelp /></Button><Button variant="ghost" size="icon" title={user ? 'Akun' : 'Masuk'} aria-label={user ? 'Akun' : 'Masuk'} className="rounded-full bg-secondary" onClick={() => setAuthOpen(true)}><UserRound /></Button></div>
     </aside>
     <div className="app-main">
-      <header className="topbar"><div className="flex items-center gap-2.5 text-[11px]"><span className="text-muted-foreground">Workspace</span><ChevronRight size={12} className="text-muted-foreground" /><span className="font-semibold">Social Monitoring</span></div><div className="flex items-center gap-4"><span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><ShieldCheck size={13} className="text-primary" /> Secure connection</span><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Notifikasi" title="Notifikasi" onClick={() => setNotifications(true)}><Bell /></Button><div className="h-5 border-l border-border" /><Button variant="ghost" size="icon" className="rounded-full bg-secondary text-[10px]" aria-label="Akun workspace" onClick={() => setAuthOpen(true)}>{user ? user.slice(0, 2).toUpperCase() : 'SC'}</Button></div></header>
+      <header className="topbar"><div className="flex items-center gap-2.5 text-[11px]"><span className="text-muted-foreground">Workspace</span><ChevronRight size={12} className="text-muted-foreground" /><span className="font-semibold">Social Monitoring</span></div><div className="flex items-center gap-4"><span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><ShieldCheck size={13} className="text-primary" /> Secure connection</span><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} title={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} onClick={() => void updateTheme(theme === 'light' ? 'dark' : 'light')}><span className="sr-only">{theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'}</span>{theme === 'light' ? <Moon /> : <Sun />}</Button><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Notifikasi" title="Notifikasi" onClick={() => setNotifications(true)}><Bell /></Button><div className="h-5 border-l border-border" /><Button variant="ghost" size="icon" className="rounded-full bg-secondary text-[10px]" aria-label="Akun workspace" onClick={() => setAuthOpen(true)}>{user ? user.slice(0, 2).toUpperCase() : 'SC'}</Button></div></header>
       <main className="dashboard" id="dashboard">
         <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="mb-1.5 flex items-center gap-2"><h1 className="page-heading">SocioScope</h1><span className="mt-1 rounded border border-border bg-card px-2 py-0.5 text-[9px] font-semibold text-muted-foreground">MONITORING</span></div><h2 className="text-[12px] text-muted-foreground">Social Media Monitoring <span className="px-1.5 text-border">/</span> Multi-platform intelligence</h2></div><div className="flex flex-wrap items-center gap-2"><div className="credit-badge"><Coins size={17} /><span className="text-[11px]">Credits:</span><strong className="font-mono text-[17px]">{credits === null ? 'N/A' : credits.toLocaleString('en-US')}</strong><span className="ml-2 border-l border-primary/20 pl-3"><Zap size={13} /></span></div><Button variant="outline" size="sm" onClick={runConnectionCheck} disabled={checkingConnection || loading} className="h-9 gap-2 text-[10px]"><Activity size={14} />{checkingConnection ? 'Memeriksa…' : 'Uji koneksi'}</Button>{connectionCheck && <span className="max-w-[260px] text-[10px] text-muted-foreground" title={connectionCheck.outbound_ip ? `Outbound IP: ${connectionCheck.outbound_ip}` : undefined}>{connectionCheck.message}{connectionCheck.host_status !== null ? ` (HTTP ${connectionCheck.host_status})` : ''}{!connectionCheck.key_configured ? ' · API key belum ada' : ' · API key terdeteksi'} · Outbound IP: {connectionCheck.outbound_ip ?? 'tidak terdeteksi'}</span>}</div></div>
         <section className="mt-8" aria-label="Platform coverage"><div className="flex items-center gap-2"><Globe2 size={12} className="text-muted-foreground" /><h2 className="section-caption">Platform coverage</h2><span className="text-[9px] text-muted-foreground">9 supported sources</span></div><div className="platform-row">
@@ -239,5 +280,6 @@ function Index() {
     <Dialog open={historyOpen} onOpenChange={setHistoryOpen}><DialogContent className="max-w-2xl"><DialogTitle>Saved monitoring searches</DialogTitle><DialogDescription>Buka hasil tersimpan tanpa memanggil SocioAPI atau menggunakan kredit baru.</DialogDescription><div className="flex justify-end"><Button variant="ghost" size="sm" className="text-[10px]" disabled={historyLoading} onClick={() => void refreshHistory()}><RefreshCw className={historyLoading ? 'animate-spin' : ''} />Refresh</Button></div>{historyLoading && savedSearches.length === 0 ? <div role="status" className="py-10 text-center text-xs text-muted-foreground"><Loader2 className="mx-auto mb-3 animate-spin text-primary" />Memuat riwayat tersimpan…</div> : savedSearches.length > 0 ? <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">{savedSearches.map(saved => <button type="button" key={saved.id} className="w-full rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-primary/50" onClick={() => openSavedSearch(saved)}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-[12px] font-semibold">{saved.platform.toUpperCase()} · {saved.action === 'search_post' ? 'Pencarian' : 'Profil'} · {savedQuery(saved)}</p><p className="mt-1.5 text-[10px] text-muted-foreground">{dateWIB(saved.created_at)} · {saved.result_count} hasil</p></div><span className="shrink-0 rounded border border-primary/20 bg-success-soft px-2 py-1 font-mono text-[9px] text-primary">{display(saved.credits_used)} kredit</span></div></button>)}</div> : <div className="rounded-md border border-dashed border-border py-10 text-center"><Database className="mx-auto mb-3 text-muted-foreground" /><p className="text-xs font-semibold">Belum ada pencarian tersimpan</p><p className="mt-2 text-[11px] text-muted-foreground">Pencarian berhasil dari semua platform akan tersimpan di riwayat akun Anda.</p></div>}</DialogContent></Dialog>
     <Dialog open={help} onOpenChange={setHelp}><DialogContent><DialogTitle>Bantuan SocioScope</DialogTitle><DialogDescription>Informasi pencarian dan data</DialogDescription><div className="space-y-4 text-sm text-muted-foreground"><p>Pilih TikTok, Instagram, Facebook, YouTube, Threads, X / Twitter, News, TV Broadcast, atau Radio Broadcast. News mendukung pencarian artikel berdasarkan keyword; platform sosial mengikuti dukungan Search Post dan Search Profile masing-masing; TV dan Radio memakai Broadcast Search.</p><p>Data contoh tidak menggunakan kredit. Pencarian nyata memerlukan akun dan menggunakan saldo SocioAPI.</p><p>N/A berarti data tidak tersedia. Engagement, views, dan reach ditampilkan secara terpisah. Waktu posting menggunakan WIB.</p></div></DialogContent></Dialog>
     <Dialog open={notifications} onOpenChange={setNotifications}><DialogContent><DialogTitle>Notifikasi</DialogTitle><DialogDescription>Aktivitas pencarian saat ini</DialogDescription><p className="py-5 text-sm text-muted-foreground">{error || (preview ? 'Belum ada aktivitas pencarian. Dashboard menampilkan data contoh.' : `Pencarian ${platformName} selesai dengan status HTTP ${result.http_status}.`)}</p></DialogContent></Dialog>
+    <Toaster theme={theme} />
   </div>;
 }

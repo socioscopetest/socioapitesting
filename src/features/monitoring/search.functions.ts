@@ -125,7 +125,7 @@ export const getSocioAPIBilling = createServerFn({ method: 'GET' })
   .handler(async () => {
     const key = process.env['SOCIOAPI_API_KEY']?.trim();
     if (!key) return { ok: false as const, http_status: 503, message: 'SOCIOAPI_API_KEY belum dikonfigurasi di server.' };
-    const base = (process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com').replace(/\\/+$/, '');
+    const base = (process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com').replace(/\/+$/, '');
     try {
       const response = await fetch(new URL('/api/v1/auth/me/billing', base), {
         method: 'GET',

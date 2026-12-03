@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { toast, Toaster } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/types';
 import { lovable } from '@/integrations/lovable';
 import { checkSocioAPIHost, searchSocioAPI } from '@/features/monitoring/search.functions';
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
@@ -47,7 +48,7 @@ function Index() {
   const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const [inspect, setInspect] = useState<Item | null>(null);
   const [help, setHelp] = useState(false); const [notifications, setNotifications] = useState(false);
-  const [user, setUser] = useState<string | null>(null); const [authLoading, setAuthLoading] = useState(true); const [authOpen, setAuthOpen] = useState(false); const [userId, setUserId] = useState<string | null>(null); const [theme, setTheme] = useState<'light' | 'dark'>('light'); const [themeLoading, setThemeLoading] = useState(true); const [profilePreferences, setProfilePreferences] = useState<Record<string, unknown>>({});
+  const [user, setUser] = useState<string | null>(null); const [authLoading, setAuthLoading] = useState(true); const [authOpen, setAuthOpen] = useState(false); const [userId, setUserId] = useState<string | null>(null); const [theme, setTheme] = useState<'light' | 'dark'>('light'); const [themeLoading, setThemeLoading] = useState(true); const [profilePreferences, setProfilePreferences] = useState<Record<string, Json>>({});
   const [credits, setCredits] = useState<number | null>(null);
   const [savedSearches, setSavedSearches] = useState<SavedInstagramSearch[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -99,7 +100,7 @@ function Index() {
     supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle().then(({ data, error }) => {
       if (!active) return;
       if (error) console.error('Unable to load saved appearance preference:', error);
-      const prefs = data?.preferences && typeof data.preferences === 'object' && !Array.isArray(data.preferences) ? data.preferences as Record<string, unknown> : {};
+      const prefs = data?.preferences && typeof data.preferences === 'object' && !Array.isArray(data.preferences) ? data.preferences as Record<string, Json> : {};
       const savedTheme = prefs.theme === 'dark' ? 'dark' : 'light';
       setProfilePreferences(prefs);
       setTheme(savedTheme);

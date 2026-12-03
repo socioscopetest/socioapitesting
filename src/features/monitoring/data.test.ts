@@ -102,3 +102,5 @@ describe('All nine SocioAPI platform request contracts', () => {
 
 it('routes SOCIOAPI Core Profile Omnichannel without a platform filter for cross-platform search', () => { expect(buildSearchUrl('https://api.socioapi.com', 'core', 'search_profile', { username: 'NasDem', name: '', page: '1', size: '10' }).href).toBe('https://api.socioapi.com/api/v1/senders/search?username=NasDem&page=1&size=10'); });
 it('routes SOCIOAPI Core Profile Omnichannel with an optional platform filter', () => { expect(buildSearchUrl('https://api.socioapi.com', 'core', 'search_profile', { username: 'NasDem', platform: 'twitter', page: '1', size: '10' }).href).toBe('https://api.socioapi.com/api/v1/senders/search?username=NasDem&platform=twitter&page=1&size=10'); });
+
+it('keeps SOCIOAPI Core initial state empty instead of showing unrelated coffee-shop demo results', () => { const preview = previewResult('core', 'search_profile'); expect(getItems(preview.payload)).toEqual([]); expect(asRecord(preview.payload)['status']).toBe('idle'); expect(asRecord(preview.payload)['message']).toContain('siap'); });

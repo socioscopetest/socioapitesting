@@ -63,8 +63,8 @@ export const responseError = (result: ApiResult): string => {
 export function buildSearchUrl(base: string, platform: Platform, action: Action, params: Record<string, string>): URL {
   const broadcast = platform === 'tv' || platform === 'radio';
   const core = platform === 'core';
-  const url = new URL(broadcast ? '/api/v1/transcribe/search' : core ? '/api/v1/events/search' : action === 'search_post' ? `/api/v1/events/${platform}/search` : '/api/v1/senders/search', base);
-  const allowed = broadcast ? ['keyword', 'source_name', 'source_type', 'start_date', 'end_date', 'page', 'size', 'sort_by', 'sort_order', 'status'] : core ? ['keyword', 'platform', 'event_type', 'start_date', 'end_date', 'page', 'size', 'sort_by', 'sort_order'] : action === 'search_post' ? ['keyword', 'event_type', 'start_date', 'end_date', 'sort_by', 'sort_order', 'page', 'cursor'] : ['username', 'name', 'page', 'size'];
+  const url = new URL(broadcast ? '/api/v1/transcribe/search' : core && action === 'search_profile' ? '/api/v1/senders/search' : core ? '/api/v1/events/search' : action === 'search_post' ? `/api/v1/events/${platform}/search` : '/api/v1/senders/search', base);
+  const allowed = broadcast ? ['keyword', 'source_name', 'source_type', 'start_date', 'end_date', 'page', 'size', 'sort_by', 'sort_order', 'status'] : core && action === 'search_profile' ? ['platform', 'username', 'name', 'page', 'size'] : core ? ['keyword', 'platform', 'event_type', 'start_date', 'end_date', 'page', 'size', 'sort_by', 'sort_order'] : action === 'search_post' ? ['keyword', 'event_type', 'start_date', 'end_date', 'sort_by', 'sort_order', 'page', 'cursor'] : ['username', 'name', 'page', 'size'];
   for (const key of allowed) { const value = params[key]; if (value?.trim()) url.searchParams.set(key, value.trim()); }
   if (broadcast) url.searchParams.set('source_type', platform);
   if (action === 'search_profile' && platform !== 'core' && params['platform'] === undefined) url.searchParams.set('platform', platform);

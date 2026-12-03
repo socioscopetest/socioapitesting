@@ -26,6 +26,7 @@ export type Database = {
           result_count: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -50,36 +51,6 @@ export type Database = {
         }
         Relationships: []
       }
-      profiles: {
-        Row: {
-          id: string
-          email: string | null
-          full_name: string | null
-          avatar_url: string | null
-          preferences: Json
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id: string
-          email?: string | null
-          full_name?: string | null
-          avatar_url?: string | null
-          preferences?: Json
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          email?: string | null
-          full_name?: string | null
-          avatar_url?: string | null
-          preferences?: Json
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       monitoring_searches: {
         Row: {
           action: string
@@ -87,21 +58,22 @@ export type Database = {
           credits_used: number | null
           http_status: number
           id: string
-          params_json: Json
+          params_json: NonNullable<Json>
           platform: string
-          response_json: Json
+          response_json: NonNullable<Json>
           result_count: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
           credits_used?: number | null
           http_status: number
           id?: string
-          params_json?: Json
+          params_json?: NonNullable<Json>
           platform: string
-          response_json: Json
+          response_json: NonNullable<Json>
           result_count?: number
           user_id: string
         }
@@ -111,9 +83,9 @@ export type Database = {
           credits_used?: number | null
           http_status?: number
           id?: string
-          params_json?: Json
+          params_json?: NonNullable<Json>
           platform?: string
-          response_json?: Json
+          response_json?: NonNullable<Json>
           result_count?: number
           user_id?: string
         }

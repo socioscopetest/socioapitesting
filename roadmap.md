@@ -1,4 +1,5 @@
 # SocioScope
+- [ ] Restore publishing by correcting monitoring syntax and serializable response types, matching history access to existing columns, and validating tests and the automatic build.
 - [ ] Review the main-branch monitoring history integration, generated types, dashboard JSX, and TV/Radio request contracts.
 - [ ] Fix only verified type, JSX, lint, or build failures without changing platform integrations.
 - [ ] Run lint, unit tests, typecheck/build validation, verify dynamic endpoint labels, and commit the fixes.

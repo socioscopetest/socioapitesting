@@ -10,7 +10,17 @@ import { AuthDialog } from '@/features/auth/auth-dialog';
 import { lovable } from '@/integrations/lovable';
 import { toast } from 'sonner';
 
-export const Route = createFileRoute('/saved-searches')({ component: SavedSearchesPage });
+export const Route = createFileRoute('/saved-searches')({
+  head: () => ({ meta: [
+    { title: 'Saved Searches — SocioScope' },
+    { name: 'description', content: 'Buka kembali riwayat pencarian monitoring pribadi di SocioScope tanpa permintaan SocioAPI baru.' },
+    { property: 'og:title', content: 'Saved Searches — SocioScope' },
+    { property: 'og:description', content: 'Riwayat pencarian monitoring pribadi lintas platform di SocioScope.' },
+    { property: 'og:type', content: 'website' },
+    { name: 'twitter:card', content: 'summary_large_image' },
+  ] }),
+  component: SavedSearchesPage,
+});
 const PAGE_SIZE = 20;
 
 function queryLabel(saved: SavedInstagramSearch) {

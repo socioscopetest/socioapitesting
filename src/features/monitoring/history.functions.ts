@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { SavedInstagramSearch } from './data';
+import { asRecord } from './data';
 
 const filtersSchema = z.object({
   page: z.number().int().min(1).default(1),
@@ -20,7 +21,7 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
     const from = (data.page - 1) * data.pageSize;
     let query = context.supabase
       .from('monitoring_searches')
-      .select('id, platform, action, params_json, response_json, http_status, credits_used, result_count, created_at, sync_status, error_message, synced_at, updated_at', { count: 'exact' })
+      .select('id, platform, action, params_json, response_json, http_status, credits_used, result_count, created_at', { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(from, from + data.pageSize - 1);
     if (data.platform) query = query.eq('platform', data.platform);
@@ -37,7 +38,12 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
       throw new Error('Riwayat pencarian belum dapat dimuat. Silakan coba lagi.');
     }
     return {
-      items: (rows ?? []).map(row => ({
+      items: (rows ?? []).map((row): SavedInstagramSearch => {
+        const payload = asRecord(row.response_json);
+        const apiStatus = typeof payload['status_code'] === 'number' ? payload['status_code'] : row.http_status;
+        const failed = row.http_status >= 400 || apiStatus >= 400 || payload['status'] === 'error';
+        const detail = payload['message'] ?? payload['detail'];
+        return {
         id: row.id,
         platform: row.platform as SavedInstagramSearch['platform'],
         action: row.action === 'search_profile' ? 'search_profile' : 'search_post',
@@ -47,11 +53,11 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
         credits_used: row.credits_used,
         result_count: row.result_count,
         created_at: row.created_at,
-        sync_status: row.sync_status,
-        error_message: row.error_message,
-        synced_at: row.synced_at,
-        updated_at: row.updated_at,
-      })),
+        sync_status: failed ? 'failed' : 'success',
+        error_message: failed ? (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : `HTTP ${apiStatus}`).slice(0, 500) : null,
+        synced_at: row.created_at,
+        updated_at: row.created_at,
+      }; }),
       total: count ?? 0,
       page: data.page,
       pageSize: data.pageSize,

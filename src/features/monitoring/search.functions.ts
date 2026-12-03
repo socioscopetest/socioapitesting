@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import type { Json } from '@/integrations/supabase/types';
 import { asRecord, buildSearchUrl, creditsUsed, getItems } from './data';
 
 /** One server-only auth header builder shared by billing and every search endpoint. */
@@ -17,10 +18,11 @@ function upstreamMessage(body: unknown, status: number): string {
   return `SocioAPI merespons HTTP ${status}.`;
 }
 
-function redactSensitive(value: unknown): unknown {
+function redactSensitive(value: unknown): Json {
   if (Array.isArray(value)) return value.map(redactSensitive);
-  if (!value || typeof value !== 'object') return value;
-  const output: Record<string, unknown> = {};
+  if (value === null || typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number') return value;
+  if (typeof value !== 'object') return null;
+  const output: Record<string, Json> = {};
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     if (/authorization|api.?key|access.?token|refresh.?token|password|secret/i.test(key)) output[key] = '[REDACTED]';
     else output[key] = redactSensitive(child);
@@ -43,7 +45,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     const { detectOutboundIP } = await import('./outbound.server');
     const outbound_ip = await detectOutboundIP();
     const persist = async (status: number, rawPayload: Record<string, unknown>) => {
-      const payload = asRecord(redactSensitive(rawPayload));
+      const payload = redactSensitive(rawPayload) as Record<string, Json>;
       const apiStatus = typeof payload['status_code'] === 'number' ? payload['status_code'] : status;
       const failed = status >= 400 || apiStatus >= 400 || payload['status'] === 'error';
       const { data: saved, error } = await context.supabase.from('monitoring_searches').insert({
@@ -55,10 +57,6 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
         http_status: status,
         credits_used: creditsUsed({ http_status: status, payload }),
         result_count: failed ? 0 : getItems(payload).length,
-        sync_status: failed ? 'failed' : 'success',
-        error_message: failed ? safeErrorMessage(payload, apiStatus) : null,
-        synced_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
       }).select('id').single();
       if (error) {
         console.error('Unable to save monitoring search history:', error.message);
@@ -153,7 +151,7 @@ export interface SocioAPIBilling {
   remaining_credits: number;
   package_id: number | null;
   package_name: string | null;
-  subscription: Record<string, unknown> | null;
+  subscription: Record<string, Json> | null;
 }
 
 /** Fetches the authenticated SocioAPI account billing snapshot; this endpoint does not run a search. */
@@ -187,7 +185,7 @@ export const getSocioAPIBilling = createServerFn({ method: 'GET' })
         remaining_credits: value['remaining_credits'] as number,
         package_id: finite(value['package_id']) ? value['package_id'] as number : null,
         package_name: typeof value['package_name'] === 'string' ? value['package_name'] : null,
-        subscription: value['subscription'] && typeof value['subscription'] === 'object' && !Array.isArray(value['subscription']) ? value['subscription'] as Record<string, unknown> : null,
+        subscription: value['subscription'] && typeof value['subscription'] === 'object' && !Array.isArray(value['subscription']) ? redactSensitive(value['subscription']) as Record<string, Json> : null,
       }, synced_at: new Date().toISOString() };
     } catch (cause) {
       const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
@@ -204,11 +202,11 @@ export const checkSocioAPIRequestStatus = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => z.object({ last_event_id: z.string().max(500).optional().default('') }).parse(input))
   .handler(async ({ data }) => {
     const key = process.env['SOCIOAPI_API_KEY']?.trim();
-    if (!key) return { ok: false as const, http_status: 503, message: 'SOCIOAPI_API_KEY belum dikonfigurasi di server.', events: [] as Array<{event:string;data:unknown;id:string|null}> };
+    if (!key) return { ok: false as const, http_status: 503, message: 'SOCIOAPI_API_KEY belum dikonfigurasi di server.', events: [] as Array<{event:string;data:Json;id:string|null}> };
     const base = (process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com').replace(/\/+$/, '');
     const url = new URL('/api/v1/social-media/stream', base);
     if (data.last_event_id.trim()) url.searchParams.set('last_event_id', data.last_event_id.trim());
-    const events: Array<{event:string;data:unknown;id:string|null}> = [];
+    const events: Array<{event:string;data:Json;id:string|null}> = [];
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
@@ -216,7 +214,7 @@ export const checkSocioAPIRequestStatus = createServerFn({ method: 'POST' })
       if (!response.ok) {
         const body = await response.text().catch(() => '');
         let message = body.slice(0, 500);
-        try { const parsed = JSON.parse(body) as Record<string, unknown>; if (typeof parsed.message === 'string') message = parsed.message; else if (typeof parsed.detail === 'string') message = parsed.detail; } catch { /* retain bounded response text */ }
+        try { const parsed = JSON.parse(body) as Record<string, unknown>; if (typeof parsed['message'] === 'string') message = parsed['message']; else if (typeof parsed['detail'] === 'string') message = parsed['detail']; } catch { /* retain bounded response text */ }
         return { ok: false as const, http_status: response.status, message: message || `SocioAPI HTTP ${response.status}`, events };
       }
       const reader = response.body?.getReader();
@@ -229,9 +227,9 @@ export const checkSocioAPIRequestStatus = createServerFn({ method: 'POST' })
       const dispatch = () => {
         const lineData = dataLines.join('\n');
         if (lineData) {
-          let parsed: unknown = lineData;
+          let parsed: Json = lineData;
           try { parsed = JSON.parse(lineData); } catch { /* SSE data may be plain text */ }
-          events.push({ event: eventName, data: parsed, id: eventId });
+          events.push({ event: eventName, data: redactSensitive(parsed), id: eventId });
         }
         dataLines = []; eventName = 'message'; eventId = null;
       };

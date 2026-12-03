@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Application architecture
+- Derive monitoring history sync metadata from stored response JSON, HTTP status, and creation time; the existing table has no separate sync columns, so reads and inserts must use its actual schema.
 - Keep monitoring types and null-preserving display helpers in a browser-safe module; preserve upstream JSON separately from presentation.
 - Proxy SocioAPI through an authenticated TanStack server function using server-only secrets, not new Edge Functions, to match the project's runtime and protect API credits.
 - Keep illustrative preview data explicitly labeled and separate from live results and billing; never charge or imply a live request for previews.

@@ -71,6 +71,8 @@ export function buildSearchUrl(base: string, platform: Platform, action: Action,
   return url;
 }
 export function previewResult(platform: Platform, action: Action): ApiResult {
+  // Core uses live omnichannel records only; never seed its initial UI with unrelated demo content.
+  if (platform === 'core') return { http_status: 200, payload: { status: 'idle', message: 'Siap untuk pencarian Profile atau Post Omnichannel.', data: [], pagination: { total_items: 0, total_pages: 0, current_page: 1, page_size: 10 }, billing: { remaining_credits: null, credit_used: null }, time: { value: null } } };
   if (platform === 'tv' || platform === 'radio') {
     const isRadio = platform === 'radio';
     const sample: Item = {

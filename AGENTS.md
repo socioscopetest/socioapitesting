@@ -19,8 +19,7 @@ use the editor.
   Ask Lovable to change the schema.
 - **Generated files.** Do not edit a file whose header says it is automatically
   generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
+- **AI provider.** This project intentionally uses Google Gemini Developer API Free Tier for Custom Tools analysis instead of Lovable AI Gateway. Keep all Gemini calls in authenticated TanStack server functions; keep `GEMINI_API_KEY` server-side in Vercel Environment Variables and never expose it to browser code. `GEMINI_MODEL` may select the model. Do not add Lovable AI Gateway dependencies or require Lovable credits for this feature.
 - **Connectors.** Lovable provides native connectors. `list_connectors` shows
   which are enabled; `add_connector` only returns the dashboard link. When a
   connector is enabled, calls go through the connector gateway and need

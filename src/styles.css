@@ -80,6 +80,46 @@
 
 :root {
   --radius: 0.5rem;
+  color-scheme: light;
+  --background: oklch(0.985 0.006 255);
+  --foreground: oklch(0.22 0.025 264);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.58 0.14 175);
+  --primary-foreground: oklch(0.99 0.005 175);
+  --secondary: oklch(0.95 0.012 255);
+  --secondary-foreground: oklch(0.28 0.025 264);
+  --muted: oklch(0.96 0.01 255);
+  --muted-foreground: oklch(0.51 0.025 255);
+  --accent: oklch(0.94 0.025 175);
+  --accent-foreground: oklch(0.28 0.06 175);
+  --success: oklch(0.58 0.14 175);
+  --success-soft: oklch(0.94 0.04 175);
+  --instagram: oklch(0.65 0.19 355);
+  --overlay: oklch(0.1 0.02 264 / 75%);
+  --destructive: oklch(0.58 0.22 27);
+  --destructive-foreground: oklch(0.99 0.003 247);
+  --border: oklch(0.89 0.014 255);
+  --input: oklch(0.88 0.014 255);
+  --ring: var(--primary);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.97 0.008 255);
+  --sidebar-foreground: oklch(0.22 0.025 264);
+  --sidebar-primary: oklch(0.58 0.14 175);
+  --sidebar-primary-foreground: oklch(0.99 0.005 175);
+  --sidebar-accent: oklch(0.94 0.025 175);
+  --sidebar-accent-foreground: oklch(0.28 0.06 175);
+  --sidebar-border: oklch(0.89 0.014 255);
+  --sidebar-ring: oklch(0.65 0.04 175);
+}
+
+.dark {
   color-scheme: dark;
   --background: oklch(0.145 0.025 264);
   --foreground: oklch(0.94 0.012 255);
@@ -109,50 +149,14 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
-}
-
-.dark {
-  color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --sidebar: oklch(0.19 0.025 264);
+  --sidebar-foreground: oklch(0.94 0.012 255);
+  --sidebar-primary: oklch(0.8 0.14 175);
+  --sidebar-primary-foreground: oklch(0.18 0.035 175);
+  --sidebar-accent: oklch(0.27 0.03 264);
+  --sidebar-accent-foreground: oklch(0.94 0.012 255);
+  --sidebar-border: oklch(0.29 0.028 264);
+  --sidebar-ring: oklch(0.64 0.04 175);
 }
 
 @layer base {

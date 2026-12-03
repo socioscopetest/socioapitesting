@@ -245,6 +245,14 @@ function Index() {
     if (isSocialRequest && !['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter'].includes(platform)) { setError('Endpoint Request hanya tersedia untuk platform media sosial.'); return; }
     if ((action === 'request_post' || action === 'request_search_groups') && !keyword.trim()) { setError('Keyword wajib diisi.'); return; }
     if (action === 'request_reply' && !/^https:\/\//i.test(requestUrl.trim())) { setError('Masukkan URL postingan yang valid (https://…).'); return; }
+    if (platform === 'threads' && action === 'request_reply') {
+      let threadUrl: URL;
+      try { threadUrl = new URL(requestUrl.trim()); } catch { setError('Masukkan URL postingan Threads yang valid.'); return; }
+      const host = threadUrl.hostname.toLowerCase();
+      const validHost = ['threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'].includes(host);
+      const validPath = /^\/@[A-Za-z0-9._]+\/post\/[A-Za-z0-9_-]+\/?$/.test(threadUrl.pathname) || /^\/t\/[A-Za-z0-9_-]+\/?$/.test(threadUrl.pathname);
+      if (threadUrl.protocol !== 'https:' || !validHost || !validPath) { setError('Request Search Reply Threads hanya menerima URL postingan Threads, bukan URL TikTok atau platform lain.'); return; }
+    }
     if (platform === 'youtube' && action === 'request_reply') {
       let videoUrl: URL;
       try { videoUrl = new URL(requestUrl.trim()); } catch { setError('Masukkan URL video YouTube yang valid.'); return; }

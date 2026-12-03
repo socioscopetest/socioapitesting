@@ -26,7 +26,7 @@ const PAGE_SIZE = 20;
 function queryLabel(saved: SavedInstagramSearch) {
   try {
     const params = asRecord(JSON.parse(saved.params_json));
-    return display(params['keyword'] ?? params['username'] ?? params['name'] ?? params['source_name']);
+    return display(params['keyword'] ?? params['username'] ?? params['name'] ?? params['url'] ?? params['source_name']);
   } catch { return 'Pencarian'; }
 }
 

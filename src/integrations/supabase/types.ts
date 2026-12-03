@@ -208,13 +208,6 @@ export type Database = {
             referencedRelation: "custom_tools"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "custom_tool_runs_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          }
         ]
       }
       profiles: {

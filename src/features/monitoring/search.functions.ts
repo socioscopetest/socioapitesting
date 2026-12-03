@@ -268,7 +268,7 @@ export const checkSocioAPIJobStream = createServerFn({ method: 'POST' })
     const key = process.env['SOCIOAPI_API_KEY']?.trim();
     const emptyEvents: Array<{ event: string; data: Json; id: string | null }> = [];
     if (!key) return { ok: false as const, http_status: 503, message: 'SOCIOAPI_API_KEY belum dikonfigurasi di server.', events: emptyEvents };
-    const base = (process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com').replace(/\\/+$/, '');
+    const base = (process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com').replace(/\/+$/, '');
     const url = new URL(`/api/v1/social-media/job/${encodeURIComponent(data.job_id)}/stream`, base);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -300,7 +300,7 @@ export const checkSocioAPIJobStream = createServerFn({ method: 'POST' })
       let eventId: string | null = null;
       const dispatch = () => {
         if (dataLines.length) {
-          const raw = dataLines.join('\\n');
+          const raw = dataLines.join('\n');
           let parsed: unknown = raw;
           try { parsed = JSON.parse(raw); } catch { /* preserve text payload */ }
           events.push({ event: eventName, data: redactSensitive(parsed), id: eventId });
@@ -313,10 +313,10 @@ export const checkSocioAPIJobStream = createServerFn({ method: 'POST' })
         while (events.length < 100) {
           const { value, done } = await reader.read();
           if (done) break;
-          const lines = (buffer + decoder.decode(value, { stream: true })).split('\\n');
+          const lines = (buffer + decoder.decode(value, { stream: true })).split('\n');
           buffer = lines.pop() ?? '';
           for (const rawLine of lines) {
-            const line = rawLine.replace(/\\r$/, '');
+            const line = rawLine.replace(/\r$/, '');
             if (!line) dispatch();
             else if (line.startsWith(':')) continue;
             else if (line.startsWith('event:')) eventName = line.slice(6).trim() || 'message';

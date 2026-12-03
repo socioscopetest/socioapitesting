@@ -154,7 +154,25 @@ function CustomToolsPage() {
     if (sourceResult.error) {
       console.error('Unable to load monitoring sources:', sourceResult.error.message);
       toast.error('Sumber monitoring gagal dimuat. Periksa akses database.');
-    } else setSources((sourceResult.data ?? []) as SourceRecord[]);
+    } else {
+      const recentSources = (sourceResult.data ?? []) as SourceRecord[];
+      const referencedIds = [...new Set((toolResult.data ?? []).flatMap(row => Array.isArray(row.source_search_ids) ? row.source_search_ids.filter((id): id is string => typeof id === 'string') : []))];
+      const loadedIds = new Set(recentSources.map(source => source.id));
+      const missingIds = referencedIds.filter(id => !loadedIds.has(id));
+      if (missingIds.length) {
+        const referencedResult = await supabase.from('monitoring_searches')
+          .select('id,platform,action,params_json,response_json,result_count,created_at,credits_used,http_status')
+          .eq('user_id', id).in('id', missingIds)
+          .gte('http_status', 200).lt('http_status', 400);
+        if (referencedResult.error) {
+          console.error('Unable to load referenced monitoring sources:', referencedResult.error.message);
+          toast.error('Sebagian sumber lama pada dashboard topik gagal dimuat.');
+        } else {
+          const merged = [...recentSources, ...((referencedResult.data ?? []) as SourceRecord[])];
+          setSources(merged);
+        }
+      } else setSources(recentSources);
+    }
     if (runResult.error) toast.error('Riwayat eksekusi Custom Tools gagal dimuat.');
     else setRuns((runResult.data ?? []) as RunRecord[]);
     setLoading(false);

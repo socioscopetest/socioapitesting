@@ -17,6 +17,9 @@ export interface SavedInstagramSearch {
   error_message?: string | null;
   synced_at?: string | null;
   updated_at?: string;
+  job_id?: string | null;
+  upstream_platform?: string | null;
+  upstream_username?: string | null;
 }
 export const shouldSyncInstagramResult = (platform: Platform, status: number): boolean => platform === 'instagram' && status === 200;
 export const asRecord = (value: unknown): Item => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Item : {};

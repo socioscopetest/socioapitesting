@@ -9,12 +9,14 @@ import { lovable } from '@/integrations/lovable';
 import { toast } from 'sonner';
 import { asRecord, getItems, display } from '@/features/monitoring/data';
 import { analyzeCustomToolWithGemini, type GeminiAnalysisResult } from '@/features/monitoring/custom-tools-ai.functions';
+import { searchSocioAPI } from '@/features/monitoring/search.functions';
 
 type ToolRecord = {
   id: string; name: string; description: string; subject_type: 'brand' | 'topic' | 'keyword';
   subject: string; platforms: string[]; source_search_ids: string[]; analysis_config?: Record<string, unknown>; created_at: string;
 };
-type SourceRecord = { id: string; platform: string; action: string; params_json: unknown; response_json: unknown; result_count: number; created_at: string };
+type SourceRecord = { id: string; platform: string; action: string; params_json: unknown; response_json: unknown; result_count: number; created_at: string; credits_used?: number | null; http_status?: number };
+type RunRecord = { id: string; custom_tool_id: string; status: 'running' | 'succeeded' | 'partial' | 'failed'; platforms: string[]; total_results: number; credits_used: number; source_search_ids: string[]; error_message: string | null; created_at: string; completed_at: string | null };
 const platformLabels: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', twitter: 'X / Twitter', facebook: 'Facebook', youtube: 'YouTube', threads: 'Threads', news: 'News', tv: 'TV Broadcast', radio: 'Radio Broadcast', core: 'SOCIOAPI Core' };
 
 
@@ -77,6 +79,9 @@ function CustomToolsPage() {
   const [authOpen, setAuthOpen] = useState(false);
   const [tools, setTools] = useState<ToolRecord[]>([]);
   const [sources, setSources] = useState<SourceRecord[]>([]);
+  const [runs, setRuns] = useState<RunRecord[]>([]);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [runLoading, setRunLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -101,9 +106,10 @@ function CustomToolsPage() {
   async function loadWorkspace(id = userId) {
     if (!id) return;
     setLoading(true);
-    const [toolResult, sourceResult] = await Promise.all([
+    const [toolResult, sourceResult, runResult] = await Promise.all([
       supabase.from('custom_tools').select('id,name,description,subject_type,subject,platforms,source_search_ids,analysis_config,created_at').eq('user_id', id).order('updated_at', { ascending: false }),
-      supabase.from('monitoring_searches').select('id,platform,action,params_json,response_json,result_count,created_at').eq('user_id', id).gte('http_status', 200).lt('http_status', 400).order('created_at', { ascending: false }).limit(100),
+      supabase.from('monitoring_searches').select('id,platform,action,params_json,response_json,result_count,created_at,credits_used,http_status').eq('user_id', id).gte('http_status', 200).lt('http_status', 400).order('created_at', { ascending: false }).limit(100),
+      supabase.from('custom_tool_runs').select('id,custom_tool_id,status,platforms,total_results,credits_used,source_search_ids,error_message,created_at,completed_at').eq('user_id', id).order('created_at', { ascending: false }).limit(50),
     ]);
     if (toolResult.error) toast.error('Custom Tools gagal dimuat: ' + toolResult.error.message);
     else setTools((toolResult.data ?? []).map(row => ({ ...row, platforms: Array.isArray(row.platforms) ? row.platforms as string[] : [], source_search_ids: row.source_search_ids ?? [] })));
@@ -111,6 +117,8 @@ function CustomToolsPage() {
       console.error('Unable to load monitoring sources:', sourceResult.error.message);
       toast.error('Sumber monitoring gagal dimuat. Periksa akses database.');
     } else setSources((sourceResult.data ?? []) as SourceRecord[]);
+    if (runResult.error) toast.error('Riwayat eksekusi Custom Tools gagal dimuat.');
+    else setRuns((runResult.data ?? []) as RunRecord[]);
     setLoading(false);
   }
 
@@ -131,14 +139,15 @@ function CustomToolsPage() {
   }, [selectedSourcesData]);
 
   function resetForm() {
-    setName(''); setDescription(''); setSubjectType('brand'); setSubject(''); setCompetitorName(''); setSelectedSources([]); setCreating(true); setSelectedTool(null);
+    setName(''); setDescription(''); setSubjectType('brand'); setSubject(''); setCompetitorName(''); setSelectedSources([]); setSelectedPlatforms([]); setCreating(true); setSelectedTool(null);
   }
   async function saveTool() {
     if (!userId) { setAuthOpen(true); return; }
     if (name.trim().length < 2 || !subject.trim()) { toast.error('Nama tool dan brand/topic/keyword wajib diisi.'); return; }
     setSaving(true);
-    const platforms = [...new Set(selectedSourcesData.map(source => source.platform))];
-    const payload = { name: name.trim(), description: description.trim(), subject_type: subjectType, subject: subject.trim(), platforms, source_search_ids: selectedSources, analysis_config: { source: 'saved_monitoring_searches', version: 2, competitor_name: competitorName.trim() || null, analysis_method: 'transparent_lexicon_heuristics' }, updated_at: new Date().toISOString() };
+    if (!selectedPlatforms.length && !selectedSources.length) { toast.error('Pilih minimal satu platform untuk pencarian live atau satu sumber monitoring tersimpan.'); return; }
+    const platforms = [...new Set([...selectedPlatforms, ...selectedSourcesData.map(source => source.platform)])];
+    const payload = { name: name.trim(), description: description.trim(), subject_type: subjectType, subject: subject.trim(), platforms, source_search_ids: selectedSources, analysis_config: { source: 'socioapi_live_and_saved_monitoring', version: 3, competitor_name: competitorName.trim() || null, analysis_method: 'transparent_lexicon_heuristics' }, updated_at: new Date().toISOString() };
     const result = selectedTool
       ? await supabase.from('custom_tools').update(payload).eq('id', selectedTool.id).eq('user_id', userId).select('id').single()
       : await supabase.from('custom_tools').insert({ ...payload, user_id: userId }).select('id').single();
@@ -148,7 +157,7 @@ function CustomToolsPage() {
     setCreating(false); setSelectedTool(null); await loadWorkspace(userId);
   }
   function editTool(tool: ToolRecord) {
-    setSelectedTool(tool); setName(tool.name); setDescription(tool.description); setSubjectType(tool.subject_type); setSubject(tool.subject); setCompetitorName(String(tool.analysis_config?.competitor_name ?? '')); setSelectedSources(tool.source_search_ids); setCreating(true);
+    setSelectedTool(tool); setName(tool.name); setDescription(tool.description); setSubjectType(tool.subject_type); setSubject(tool.subject); setCompetitorName(String(tool.analysis_config?.competitor_name ?? '')); setSelectedSources(tool.source_search_ids); setSelectedPlatforms(tool.platforms); setCreating(true);
   }
   async function deleteTool(tool: ToolRecord) {
     if (!window.confirm('Hapus Custom Tool ini? Data monitoring sumber tidak akan dihapus.')) return;
@@ -168,6 +177,90 @@ function CustomToolsPage() {
     } finally {
       setAiLoading(false);
     }
+  }
+  async function runCustomTool(tool: ToolRecord) {
+    if (!userId) { setAuthOpen(true); return; }
+    const platforms = [...new Set(tool.platforms)].filter(platform => platformLabels[platform]);
+    if (!platforms.length) { toast.error('Pilih minimal satu platform di Edit Custom Tool sebelum menjalankan pencarian.'); return; }
+    if (!window.confirm(`Jalankan pencarian SocioAPI untuk ${platforms.length} platform? Setiap endpoint dapat menggunakan kredit SocioAPI.`)) return;
+    setRunLoading(true);
+    const startDate = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const endDate = new Date().toISOString().slice(0, 10);
+    const runInsert = await supabase.from('custom_tool_runs').insert({
+      custom_tool_id: tool.id,
+      user_id: userId,
+      platforms,
+      status: 'running',
+      request_config: { action: 'search_post', keyword: tool.subject, event_type: 'post', start_date: startDate, end_date: endDate, page: 1, source: 'custom_tools_live' },
+    }).select('id').single();
+    if (runInsert.error || !runInsert.data) {
+      setRunLoading(false);
+      toast.error('Riwayat eksekusi tidak dapat dibuat: ' + (runInsert.error?.message ?? 'database error'));
+      return;
+    }
+    const sourceIds: string[] = [];
+    const results: Array<{ platform: string; http_status: number; result_count: number; credits_used: number; message: string | null }> = [];
+    const errors: string[] = [];
+    let totalResults = 0;
+    let totalCredits = 0;
+    for (const platform of platforms) {
+      try {
+        const response = await searchSocioAPI({ data: {
+          platform: platform as 'tiktok' | 'instagram' | 'facebook' | 'youtube' | 'threads' | 'twitter' | 'news' | 'tv' | 'radio',
+          action: 'search_post',
+          params: {
+            keyword: tool.subject,
+            event_type: 'post',
+            start_date: startDate,
+            end_date: endDate,
+            page: '1',
+            sort_by: 'time',
+            sort_order: 'desc',
+            size: '10',
+          },
+        } });
+        const payload = asRecord(JSON.parse(response.payloadJSON || '{}'));
+        const billing = asRecord(payload.billing);
+        const count = Array.isArray(payload.data) ? payload.data.length : 0;
+        const credits = Number(billing.credit_used ?? billing.credits_used ?? 0) || 0;
+        const message = typeof payload.message === 'string' ? payload.message : null;
+        const success = response.http_status >= 200 && response.http_status < 400 && payload.status !== 'error';
+        if (success && response.synced_search_id) sourceIds.push(response.synced_search_id);
+        else errors.push(`${platform}: ${message || `HTTP ${response.http_status}`}${response.sync_error ? ' (gagal menyimpan hasil)' : ''}`);
+        totalResults += success ? count : 0;
+        totalCredits += credits;
+        results.push({ platform, http_status: response.http_status, result_count: success ? count : 0, credits_used: credits, message });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Request gagal';
+        errors.push(`${platform}: ${message.slice(0, 180)}`);
+        results.push({ platform, http_status: 0, result_count: 0, credits_used: 0, message: message.slice(0, 180) });
+      }
+    }
+    const allIds = [...new Set([...tool.source_search_ids, ...sourceIds])];
+    const succeeded = results.filter(result => result.http_status >= 200 && result.http_status < 400).length;
+    const status = succeeded === platforms.length ? 'succeeded' : succeeded > 0 ? 'partial' : 'failed';
+    const finishedAt = new Date().toISOString();
+    const toolUpdate = await supabase.from('custom_tools').update({
+      platforms,
+      source_search_ids: allIds,
+      updated_at: finishedAt,
+    }).eq('id', tool.id).eq('user_id', userId);
+    const runUpdate = await supabase.from('custom_tool_runs').update({
+      status,
+      source_search_ids: sourceIds,
+      total_results: totalResults,
+      credits_used: totalCredits,
+      result_summary: { platforms: results },
+      error_message: errors.length ? errors.join('\n').slice(0, 4000) : null,
+      completed_at: finishedAt,
+    }).eq('id', runInsert.data.id).eq('user_id', userId);
+    setRunLoading(false);
+    if (toolUpdate.error || runUpdate.error) toast.error('Pencarian selesai, tetapi metadata eksekusi gagal diperbarui. Refresh untuk memeriksa data tersimpan.');
+    else if (status === 'succeeded') toast.success(`Pencarian live selesai: ${totalResults} hasil dari ${platforms.length} platform.`);
+    else if (status === 'partial') toast.warning(`Pencarian selesai sebagian: ${succeeded}/${platforms.length} platform berhasil.`);
+    else toast.error('Semua pencarian gagal. Periksa status endpoint dan konfigurasi SocioAPI.');
+    setSelectedTool({ ...tool, platforms, source_search_ids: allIds });
+    await loadWorkspace(userId);
   }
   async function signIn() {
     const response = await lovable.auth.signInWithOAuth('lovable', { redirect_uri: window.location.origin });
@@ -212,13 +305,14 @@ function CustomToolsPage() {
         <div className="mt-7 grid gap-3 sm:grid-cols-3"><div className="kpi-card"><div className="flex items-center justify-between text-xs text-muted-foreground">Saved tools <Wrench size={14}/></div><div className="kpi-number">{tools.length}</div></div><div className="kpi-card"><div className="flex items-center justify-between text-xs text-muted-foreground">Data sources <Database size={14}/></div><div className="kpi-number">{sources.length}</div></div><div className="kpi-card"><div className="flex items-center justify-between text-xs text-muted-foreground">Platforms <Globe2 size={14}/></div><div className="kpi-number">{new Set(sources.map(source => source.platform)).size}</div></div></div>
         {creating && <section className="mt-7 rounded-xl border border-border bg-card p-5"><div className="flex items-center justify-between"><div><h2 className="text-lg font-bold">{selectedTool ? 'Edit Custom Tool' : 'Create Custom Tool'}</h2><p className="mt-1 text-xs text-muted-foreground">Konfigurasi tool dan pilih hasil monitoring sebagai sumber data.</p></div><Button size="sm" variant="ghost" onClick={() => { setCreating(false); setSelectedTool(null); }}>Cancel</Button></div>
           <div className="mt-5 grid gap-4 md:grid-cols-2"><label className="grid gap-1.5 text-xs font-medium">Tool name<Input value={name} onChange={e => setName(e.target.value)} placeholder="Contoh: Brand Reputation Monitor"/></label><label className="grid gap-1.5 text-xs font-medium">Brand / Topic / Keyword<Input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Contoh: SocioScope, kopi, pemilu"/></label><label className="grid gap-1.5 text-xs font-medium">Description<Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Tujuan analisis (opsional)"/></label><label className="grid gap-1.5 text-xs font-medium">Competitor name (optional)<Input value={competitorName} onChange={e => setCompetitorName(e.target.value)} placeholder="Nama kompetitor untuk perbandingan"/></label><label className="grid gap-1.5 text-xs font-medium">Subject type<select value={subjectType} onChange={e => setSubjectType(e.target.value as typeof subjectType)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="brand">My Brand</option><option value="topic">My Topic</option><option value="keyword">My Keyword</option></select></label></div>
+          <div className="mt-5"><h3 className="text-sm font-semibold">Live SocioAPI platforms</h3><p className="mt-1 text-xs text-muted-foreground">Pilih platform yang akan dipanggil saat tombol Run dijalankan. Pencarian memakai keyword Custom Tool dan rentang 7 hari terakhir.</p><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(platformLabels).filter(([key]) => key !== 'core').map(([key,label]) => <label key={key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3 text-xs"><input type="checkbox" checked={selectedPlatforms.includes(key)} onChange={e => setSelectedPlatforms(current => e.target.checked ? [...current,key] : current.filter(item => item !== key))} className="h-4 w-4 accent-primary"/><span>{label}</span></label>)}</div></div>
           <div className="mt-5"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Select saved data sources</h3><div className="flex gap-2"><select value={platformFilter} onChange={e => setPlatformFilter(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="all">All platforms</option>{Object.entries(platformLabels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select><span className="text-xs text-muted-foreground">{selectedSources.length} selected</span></div></div>
             <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{availableSources.length ? availableSources.map(source => <label key={source.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 hover:border-primary/50"><input type="checkbox" checked={selectedSources.includes(source.id)} onChange={e => setSelectedSources(current => e.target.checked ? [...current, source.id] : current.filter(id => id !== source.id))} className="h-4 w-4 accent-primary"/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{platformLabels[source.platform] ?? source.platform} · {source.action.replaceAll('_',' ')}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{display(asRecord(source.params_json).keyword ?? asRecord(source.params_json).username ?? asRecord(source.params_json).name)} · {new Date(source.created_at).toLocaleString('id-ID')}</span></span><span className="text-xs text-muted-foreground">{source.result_count} results</span></label>) : <p className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Belum ada data monitoring tersimpan yang dapat dipilih. Jalankan pencarian terlebih dahulu.</p>}</div>
           </div>
           <div className="mt-5 flex justify-end"><Button onClick={() => void saveTool()} disabled={saving}>{saving ? <Loader2 className="animate-spin"/> : <Sparkles size={15}/>}Save & Build Dashboard</Button></div>
         </section>}
-        {activeTool && <section className="mt-7 rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-primary">{activeTool.subject_type} intelligence</p><h2 className="mt-1 text-xl font-bold">{activeTool.name}</h2><p className="mt-1 text-sm text-muted-foreground">{activeTool.subject} · {activeTool.description}</p></div><Button variant="outline" size="sm" onClick={() => editTool(activeTool)}>Edit tool</Button></div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="kpi-card"><span className="text-xs text-muted-foreground">Collected results</span><div className="kpi-number">{dashboardTotal.toLocaleString('id-ID')}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Selected searches</span><div className="kpi-number">{dashboardSources.length}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Platforms</span><div className="kpi-number">{platformSummary.length}</div></div></div>
+        {activeTool && <section className="mt-7 rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-primary">{activeTool.subject_type} intelligence</p><h2 className="mt-1 text-xl font-bold">{activeTool.name}</h2><p className="mt-1 text-sm text-muted-foreground">{activeTool.subject} · {activeTool.description}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => void runCustomTool(activeTool)} disabled={runLoading}>{runLoading ? <Loader2 className="animate-spin" size={14}/> : <Activity size={14}/>}Run live SocioAPI</Button><Button variant="outline" size="sm" onClick={() => editTool(activeTool)}>Edit tool</Button></div></div>
+          {runs.filter(run => run.custom_tool_id === activeTool.id).slice(0,5).length > 0 && <div className="mt-5 rounded-lg border border-border p-4"><h3 className="text-sm font-semibold">Execution history</h3><div className="mt-3 space-y-2">{runs.filter(run => run.custom_tool_id === activeTool.id).slice(0,5).map(run => <div key={run.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 last:border-0"><div><p className="text-xs font-medium">{run.platforms.map(platform => platformLabels[platform] ?? platform).join(', ')}</p><p className="text-[10px] text-muted-foreground">{new Date(run.created_at).toLocaleString('id-ID')} · {run.total_results} hasil · {Number(run.credits_used || 0).toFixed(2)} kredit</p>{run.error_message && <p className="mt-1 text-[10px] text-destructive">{run.error_message}</p>}</div><span className="rounded-full border border-border px-2 py-1 text-[10px]">{run.status}</span></div>)}</div></div>}<div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="kpi-card"><span className="text-xs text-muted-foreground">Collected results</span><div className="kpi-number">{dashboardTotal.toLocaleString('id-ID')}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Selected searches</span><div className="kpi-number">{dashboardSources.length}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Platforms</span><div className="kpi-number">{platformSummary.length}</div></div></div>
           <div className="mt-6"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-bold">AI Brand Intelligence</h3><p className="text-xs text-muted-foreground">Analisis heuristik lokal dan analisis generatif Gemini dari data monitoring tersimpan.</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground">No new SocioAPI credits used</span><Button size="sm" onClick={() => void runAiAnalysis(activeTool.id)} disabled={aiLoading || dashboardItems.length === 0}>{aiLoading ? <Loader2 className="animate-spin" size={14}/> : <Sparkles size={14}/>}Analisis dengan Gemini</Button></div></div><p className="mb-4 text-[10px] text-muted-foreground">Saat dijalankan, hingga 60 cuplikan postingan dikirim ke Google Gemini Free Tier untuk diproses. Pada tier gratis, Google dapat menggunakan konten yang dikirim untuk meningkatkan produk Google. Jangan gunakan untuk data rahasia atau sensitif.</p>{aiResult && <div className="mb-5 rounded-lg border border-primary/30 bg-primary/5 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Hasil analisis Gemini</h4><span className="text-[10px] text-muted-foreground">{aiResult.model} · {aiResult.analyzed_records} records · {new Date(aiResult.analyzed_at).toLocaleString("id-ID")}</span></div><p className="mt-3 text-sm leading-relaxed">{aiResult.summary}</p><div className="mt-4 grid gap-2 sm:grid-cols-3"><div className="rounded-md bg-background p-3"><p className="text-[10px] text-muted-foreground">Positif</p><p className="text-xl font-bold">{aiResult.sentiment.positive_pct.toFixed(1)}%</p></div><div className="rounded-md bg-background p-3"><p className="text-[10px] text-muted-foreground">Netral</p><p className="text-xl font-bold">{aiResult.sentiment.neutral_pct.toFixed(1)}%</p></div><div className="rounded-md bg-background p-3"><p className="text-[10px] text-muted-foreground">Negatif</p><p className="text-xl font-bold">{aiResult.sentiment.negative_pct.toFixed(1)}%</p></div></div><div className="mt-4 grid gap-4 md:grid-cols-2"><div><h5 className="text-xs font-semibold">Temuan utama</h5><ul className="mt-2 list-disc space-y-1 pl-4 text-xs">{aiResult.key_findings.map((item,index)=><li key={index}>{item}</li>)}</ul></div><div><h5 className="text-xs font-semibold">Topik yang muncul</h5><ul className="mt-2 list-disc space-y-1 pl-4 text-xs">{aiResult.emerging_topics.map((item,index)=><li key={index}>{item}</li>)}</ul></div><div><h5 className="text-xs font-semibold">Risiko / sinyal isu</h5><ul className="mt-2 space-y-2 text-xs">{aiResult.risks.map((risk,index)=><li key={index} className="rounded-md bg-background p-2"><span className="font-semibold uppercase">{risk.level}</span> · {risk.issue}<p className="mt-1 text-muted-foreground">{risk.evidence}</p></li>)}</ul>{aiResult.risks.length===0 && <p className="mt-2 text-xs text-muted-foreground">Tidak ada risiko yang teridentifikasi dari sampel.</p>}</div><div><h5 className="text-xs font-semibold">Rekomendasi</h5><ul className="mt-2 list-disc space-y-1 pl-4 text-xs">{aiResult.recommendations.map((item,index)=><li key={index}>{item}</li>)}</ul></div></div><p className="mt-4 border-t border-border pt-3 text-[10px] text-muted-foreground">{aiResult.confidence_note}</p></div>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div className="kpi-card"><span className="text-xs text-muted-foreground">Brand reputation score</span><div className="kpi-number">{brandAnalysis.reputation ?? '—'}<span className="ml-1 text-xs font-normal text-muted-foreground">/100</span></div><p className="text-[10px] text-muted-foreground">Indicative sentiment index</p></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Positive sentiment</span><div className="kpi-number">{brandAnalysis.positivePct.toFixed(1)}%</div><p className="text-[10px] text-muted-foreground">{brandAnalysis.sentiments.positive} records</p></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Negative sentiment</span><div className="kpi-number">{brandAnalysis.negativePct.toFixed(1)}%</div><p className="text-[10px] text-muted-foreground">{brandAnalysis.sentiments.negative} records</p></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Crisis signal score</span><div className="kpi-number">{brandAnalysis.crisisScore}<span className="ml-1 text-xs font-normal text-muted-foreground">/100</span></div><p className="text-[10px] text-muted-foreground">{brandAnalysis.crisis.length} flagged records</p></div></div>
           <div className="mt-4 grid gap-4 lg:grid-cols-2"><div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Sentiment distribution</h4><div className="mt-4 space-y-3">{(['positive','neutral','negative'] as const).map(key=><div key={key}><div className="mb-1 flex justify-between text-xs capitalize"><span>{key}</span><span>{brandAnalysis.sentiments[key]} · {(key==='positive'?brandAnalysis.positivePct:key==='negative'?brandAnalysis.negativePct:brandAnalysis.neutralPct).toFixed(1)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${key==='positive'?brandAnalysis.positivePct:key==='negative'?brandAnalysis.negativePct:brandAnalysis.neutralPct}%`}}/></div></div>)}</div><p className="mt-3 text-[10px] text-muted-foreground">Klasifikasi menggunakan kata/frasa positif dan negatif Bahasa Indonesia & Inggris. Sarkasme, konteks, dan negasi kompleks perlu verifikasi manusia.</p></div>
@@ -227,7 +321,7 @@ function CustomToolsPage() {
           <div className="mt-4 rounded-lg border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-semibold">Competitor Analysis</h4><p className="text-xs text-muted-foreground">{activeTool.analysis_config?.competitor_name? `Perbandingan indikatif terhadap ${String(activeTool.analysis_config.competitor_name)}`:'Tambahkan nama kompetitor saat membuat atau mengedit tool.'}</p></div></div>{activeTool.analysis_config?.competitor_name?<div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-md bg-secondary/50 p-3"><p className="text-xs text-muted-foreground">{activeTool.subject}</p><p className="mt-1 text-2xl font-bold">{brandAnalysis.total}</p><p className="text-[10px] text-muted-foreground">records · reputation {brandAnalysis.reputation??'—'}/100</p><p className="mt-1 text-xs">Positive {brandAnalysis.positivePct.toFixed(1)}% · Negative {brandAnalysis.negativePct.toFixed(1)}%</p></div><div className="rounded-md bg-secondary/50 p-3"><p className="text-xs text-muted-foreground">{String(activeTool.analysis_config.competitor_name)}</p><p className="mt-1 text-2xl font-bold">{competitorAnalysis.total}</p><p className="text-[10px] text-muted-foreground">records · reputation {competitorAnalysis.reputation??'—'}/100</p><p className="mt-1 text-xs">Positive {competitorAnalysis.positivePct.toFixed(1)}% · Negative {competitorAnalysis.negativePct.toFixed(1)}%</p></div></div>:<p className="mt-3 text-xs text-muted-foreground">Untuk hasil kompetitor yang valid, pilih juga data monitoring yang memang dicari menggunakan keyword atau akun kompetitor.</p>}</div>
         </div><div className="mt-5 grid gap-5 lg:grid-cols-2"><div className="rounded-lg border border-border p-4"><h3 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 size={15}/>Data by platform</h3>{platformSummary.length ? <div className="mt-4 space-y-3">{platformSummary.map(([key,count]) => <div key={key}><div className="mb-1 flex justify-between text-xs"><span>{platformLabels[key] ?? key}</span><span>{count}</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${dashboardTotal ? Math.min(100,count/dashboardTotal*100) : 0}%`}}/></div></div>)}</div> : <p className="mt-4 text-xs text-muted-foreground">Belum ada sumber data dipilih.</p>}</div><div className="rounded-lg border border-border p-4"><h3 className="flex items-center gap-2 text-sm font-semibold"><MessagesSquare size={15}/>Collected posts / records</h3><div className="mt-3 max-h-64 space-y-2 overflow-y-auto">{dashboardItems.length ? dashboardItems.slice(0,30).map((item,index) => <article key={String(item.original_id ?? index)} className="rounded-md bg-secondary/50 p-3"><div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"><span>{platformLabels[String(item.__platform)] ?? item.__platform}</span><span>{new Date(String(item.__created_at)).toLocaleDateString('id-ID')}</span></div><p className="mt-1 line-clamp-3 text-xs">{display(item.text ?? item.caption ?? item.title ?? item.description ?? item.content ?? 'Konten tanpa teks')}</p></article>) : <p className="py-6 text-center text-xs text-muted-foreground">Tidak ada item pada sumber yang dipilih.</p>}</div></div></div>
         </section>}
-        {!creating && !activeTool && <section className="mt-7"><div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Wrench size={16}/>Your custom tools</div>{loading ? <div className="flex justify-center py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 animate-spin"/>Loading workspace…</div> : tools.length ? <div className="grid gap-3 md:grid-cols-2">{tools.map(tool => <article key={tool.id} className="rounded-xl border border-border bg-card p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-[10px] font-semibold uppercase tracking-wider text-primary">{tool.subject_type} intelligence</span><h2 className="mt-1 truncate text-base font-bold">{tool.name}</h2><p className="mt-1 text-xs text-muted-foreground">{tool.subject} · {tool.source_search_ids.length} data sources</p><p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{tool.description || 'Custom social intelligence dashboard'}</p></div><div className="flex gap-1"><Button size="icon" variant="ghost" onClick={() => editTool(tool)} aria-label="Edit tool">Edit</Button><Button size="icon" variant="ghost" className="text-destructive" onClick={() => void deleteTool(tool)} aria-label="Delete tool"><Trash2 size={14}/></Button></div></div><Button className="mt-4 w-full" variant="outline" onClick={() => { setAiResult(null); setSelectedTool(tool); setCreating(false); }}>Open dashboard</Button></article>)}</div> : <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center"><Wrench size={28} className="mx-auto text-muted-foreground"/><h2 className="mt-3 text-base font-bold">Start building your intelligence tools</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Create your first tool using existing monitoring searches. Your saved data is reused, so opening a dashboard does not spend new SocioAPI credits.</p><Button className="mt-5" onClick={resetForm}><Plus size={15}/>Create your first tool</Button></div>}</section>}
+        {!creating && !activeTool && <section className="mt-7"><div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Wrench size={16}/>Your custom tools</div>{loading ? <div className="flex justify-center py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 animate-spin"/>Loading workspace…</div> : tools.length ? <div className="grid gap-3 md:grid-cols-2">{tools.map(tool => <article key={tool.id} className="rounded-xl border border-border bg-card p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-[10px] font-semibold uppercase tracking-wider text-primary">{tool.subject_type} intelligence</span><h2 className="mt-1 truncate text-base font-bold">{tool.name}</h2><p className="mt-1 text-xs text-muted-foreground">{tool.subject} · {tool.platforms.length} platforms · {tool.source_search_ids.length} data sources</p><p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{tool.description || 'Custom social intelligence dashboard'}</p></div><div className="flex gap-1"><Button size="icon" variant="ghost" onClick={() => editTool(tool)} aria-label="Edit tool">Edit</Button><Button size="icon" variant="ghost" className="text-destructive" onClick={() => void deleteTool(tool)} aria-label="Delete tool"><Trash2 size={14}/></Button></div></div><Button className="mt-4 w-full" variant="outline" onClick={() => { setAiResult(null); setSelectedTool(tool); setCreating(false); }}>Open dashboard</Button></article>)}</div> : <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center"><Wrench size={28} className="mx-auto text-muted-foreground"/><h2 className="mt-3 text-base font-bold">Start building your intelligence tools</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Create your first tool using existing monitoring searches. Your saved data is reused, so opening a dashboard does not spend new SocioAPI credits.</p><Button className="mt-5" onClick={resetForm}><Plus size={15}/>Create your first tool</Button></div>}</section>}
       </main>
     </div>
   </div>;

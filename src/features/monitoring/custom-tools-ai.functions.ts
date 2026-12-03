@@ -141,7 +141,8 @@ export const analyzeCustomToolWithGemini = createServerFn({ method: 'POST' })
 
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) throw new Error(safeGeminiError(response.status, body));
-    const candidate = asRecord(asRecord(asRecord(body)['candidates'])['0']);
+    const candidates = asRecord(body)['candidates'];
+    const candidate = Array.isArray(candidates) ? asRecord(candidates[0]) : {};
     const content = asRecord(candidate['content']);
     const parts = Array.isArray(content['parts']) ? content['parts'] : [];
     const generatedText = parts.map(part => asRecord(part)['text']).find(value => typeof value === 'string');

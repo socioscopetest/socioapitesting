@@ -324,7 +324,7 @@ function Index() {
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${action === 'request_post' ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${action === 'request_reply' ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_reply')} disabled={loading}><Zap size={14}/><span>Request Search Reply</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${action === 'request_profile' ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
-        </div>
+        </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${platform === 'facebook' ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('facebook', 'search_post')} disabled={loading}><Facebook size={16}/><span>Facebook</span><span className="sidebar-supported">●</span></Button>
         {platform === 'facebook' && <div className="sidebar-platform-submenu" aria-label="Menu Facebook">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${action === 'search_post' ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>

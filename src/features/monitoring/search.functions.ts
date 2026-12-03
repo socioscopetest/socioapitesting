@@ -38,8 +38,12 @@ function safeErrorMessage(payload: Record<string, unknown>, status: number) {
 
 export const searchSocioAPI = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ platform: z.enum(['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter', 'news', 'tv', 'radio', 'core']), action: z.enum(['search_post', 'search_profile']), params: z.record(z.string(), z.string().max(500)) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ platform: z.enum(['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter', 'news', 'tv', 'radio', 'core']), action: z.enum(['search_post', 'search_profile', 'request_post', 'request_reply', 'request_profile']), params: z.record(z.string(), z.string().max(500)) }).parse(input))
   .handler(async ({ data, context }) => {
+    if (data.action.startsWith('request_') && data.platform !== 'tiktok') throw new Error('Endpoint Request ini hanya tersedia untuk TikTok.');
+    if (data.action === 'request_post' && !data.params['keyword']?.trim()) throw new Error('Keyword wajib diisi untuk Request Search Post.');
+    if (data.action === 'request_reply' && !data.params['url']?.trim()) throw new Error('URL video TikTok wajib diisi untuk Request Search Reply.');
+    if (data.action === 'request_profile' && !data.params['username']?.trim()) throw new Error('Username wajib diisi untuk Request Search Profile.');
     if (data.platform === 'news' && data.action !== 'search_post') throw new Error('News hanya mendukung Search Articles.');
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');
     const { detectOutboundIP } = await import('./outbound.server');

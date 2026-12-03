@@ -3,6 +3,20 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { asRecord, buildSearchUrl, creditsUsed, getItems } from './data';
 
+/** One server-only auth header builder shared by billing and every search endpoint. */
+function socioAPIHeaders(rawKey: string) {
+  const key = rawKey.trim();
+  return { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' };
+}
+
+function upstreamMessage(body: unknown, status: number): string {
+  const value = asRecord(body);
+  const detail = value['detail'] ?? value['message'];
+  if (typeof detail === 'string') return detail.slice(0, 500);
+  if (detail !== undefined) return JSON.stringify(detail).slice(0, 500);
+  return `SocioAPI merespons HTTP ${status}.`;
+}
+
 function redactSensitive(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactSensitive);
   if (!value || typeof value !== 'object') return value;
@@ -52,7 +66,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
       }
       return { id: saved.id as string | null, error: false };
     };
-    const key = process.env['SOCIOAPI_API_KEY'];
+    const key = process.env['SOCIOAPI_API_KEY']?.trim();
     if (!key) {
       const payload = { status: 'error', status_code: 503, message: 'SocioAPI belum dikonfigurasi di server.' };
       const saved = await persist(503, payload);
@@ -61,7 +75,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     const url = buildSearchUrl(process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com', data.platform, data.action, data.params);
     if (url.protocol !== 'https:') throw new Error('SocioAPI memerlukan HTTPS.');
     try {
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000), redirect: 'manual' });
+      const response = await fetch(url, { headers: socioAPIHeaders(key), signal: AbortSignal.timeout(30000), redirect: 'manual' });
       const raw = asRecord(await response.json().catch(() => ({ message: 'Respons SocioAPI bukan JSON.' })));
       const payload = asRecord(redactSensitive(raw));
       const payloadJSON = JSON.stringify(payload);
@@ -152,15 +166,14 @@ export const getSocioAPIBilling = createServerFn({ method: 'GET' })
     try {
       const response = await fetch(new URL('/api/v1/auth/me/billing', base), {
         method: 'GET',
-        headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: socioAPIHeaders(key),
         signal: AbortSignal.timeout(15000),
         redirect: 'manual',
         cache: 'no-store',
       });
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const detail = body && typeof body === 'object' ? (body as Record<string, unknown>)['detail'] ?? (body as Record<string, unknown>)['message'] : null;
-        return { ok: false as const, http_status: response.status, message: typeof detail === 'string' ? detail : `SocioAPI billing merespons HTTP ${response.status}.` };
+        return { ok: false as const, http_status: response.status, message: upstreamMessage(body, response.status) };
       }
       if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false as const, http_status: 502, message: 'Format respons billing SocioAPI tidak valid.' };
       const value = body as Record<string, unknown>;

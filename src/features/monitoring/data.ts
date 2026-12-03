@@ -52,8 +52,13 @@ export function profileMetricValues(item: Item, platform: Platform) {
 }
 export const httpError = (status: number): string => ({ 400: 'Parameter pencarian tidak valid. Periksa keyword, tanggal, dan halaman.', 401: 'Akses tidak terautentikasi. Periksa kunci SocioAPI atau masuk kembali.', 402: 'Kredit SocioAPI tidak mencukupi untuk pencarian ini.', 403: 'Akses ditolak. Akun Anda tidak memiliki izin untuk endpoint ini.', 429: 'Terlalu banyak permintaan. Silakan coba lagi sebentar lagi.', 502: 'Server tidak dapat menjangkau SocioAPI. Periksa DNS, TLS, jaringan, atau base URL.', 503: 'Kunci SocioAPI belum dikonfigurasi.', 504: 'SocioAPI tidak merespons dalam batas waktu 30 detik.' }[status] ?? `Layanan SocioAPI tidak tersedia (HTTP ${status}). Coba kembali.`);
 export const responseError = (result: ApiResult): string => {
-  const message = result.http_status === 403 && typeof result.payload['message'] === 'string' && /IP Whitelist|IP .*not whitelisted/i.test(result.payload['message']) ? 'SocioAPI menolak akses: IP belum diizinkan. Periksa whitelist IP pada akun SocioAPI Anda sebelum menjalankan pencarian.' : httpError(result.http_status);
-  return result.http_status === 403 ? `${message} Outbound IP: ${display(result.outbound_ip)}. IP ini terdeteksi oleh ipify dan dapat berbeda dari IP yang dilihat SocioAPI atau berubah setelah aplikasi dipublikasikan.` : message;
+  const upstreamMessage = typeof result.payload['message'] === 'string' ? result.payload['message'] : '';
+  if (result.http_status === 401) return 'SocioAPI menolak autentikasi (HTTP 401). Periksa apakah SOCIOAPI_API_KEY masih aktif dan benar; buat/ganti key di console SocioAPI bila sudah dicabut. Login SocioScope tidak terpengaruh.';
+  if (result.http_status === 403 && /IP Whitelist|IP .*not whitelisted/i.test(upstreamMessage)) {
+    return `SocioAPI menolak IP server (HTTP 403). Izinkan outbound IP ${display(result.outbound_ip)} pada pengaturan whitelist SocioAPI. IP egress Vercel dapat berubah.`;
+  }
+  if (result.http_status === 403) return 'SocioAPI menolak akses (HTTP 403). Periksa status API key, permission scope, dan hak akses endpoint pada console SocioAPI.';
+  return httpError(result.http_status);
 };
 export function buildSearchUrl(base: string, platform: Platform, action: Action, params: Record<string, string>): URL {
   const broadcast = platform === 'tv' || platform === 'radio';

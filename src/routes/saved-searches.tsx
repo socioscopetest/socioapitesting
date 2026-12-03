@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowLeft, Database, Loader2, RefreshCw, Search, Clock3, Coins, Trash2, ChevronLeft, ChevronRight, CircleCheck, CircleAlert } from 'lucide-react';
+import { Activity, ArrowLeft, Database, Loader2, RefreshCw, Search, Clock3, Coins, Trash2, ChevronLeft, ChevronRight, CircleCheck, CircleAlert, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';
+import { getSocioAPIBilling } from '@/features/monitoring/search.functions';
 import { asRecord, display, dateWIB, type SavedInstagramSearch, type Platform, type Action } from '@/features/monitoring/data';
 import { supabase } from '@/integrations/supabase/client';
 import { AuthDialog } from '@/features/auth/auth-dialog';
@@ -43,6 +44,10 @@ function SavedSearchesPage() {
   const [keyword, setKeyword] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [credits, setCredits] = useState<number | null>(null);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingError, setBillingError] = useState('');
+  const fetchBilling = useServerFn(getSocioAPIBilling);
   const load = useServerFn(listMonitoringSearches);
   const remove = useServerFn(deleteMonitoringSearch);
 
@@ -59,6 +64,25 @@ function SavedSearchesPage() {
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    if (!user) { setCredits(null); setBillingError(''); return; }
+    let active = true;
+    const sync = async () => {
+      setBillingLoading(true);
+      try {
+        const response = await fetchBilling();
+        if (!active) return;
+        if (response.ok) { setCredits(response.billing.remaining_credits); setBillingError(''); }
+        else setBillingError(response.message);
+      } catch (error) {
+        if (active) setBillingError(error instanceof Error ? error.message : 'Saldo SocioAPI tidak dapat dimuat.');
+      } finally { if (active) setBillingLoading(false); }
+    };
+    void sync();
+    const timer = window.setInterval(() => void sync(), 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [user, fetchBilling]);
 
   const refresh = useCallback(async () => {
     if (!user) return;
@@ -103,8 +127,11 @@ function SavedSearchesPage() {
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return <div className="min-h-screen bg-background">
-    <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-5 py-4 backdrop-blur md:px-10">
-      <div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary"><Activity size={20} /></div><div><p className="text-sm font-extrabold">SocioScope</p><p className="text-[10px] text-muted-foreground">MONITORING WORKSPACE</p></div></div>
+    <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/95 px-5 py-3 backdrop-blur md:px-10">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary"><Activity size={20} /></div><div><p className="text-sm font-extrabold">SocioScope</p><p className="text-[10px] text-muted-foreground">MONITORING WORKSPACE</p></div></div>
+        <div className="credit-badge" title={billingError || 'Saldo SocioAPI · sinkronisasi otomatis setiap 60 detik'}><Coins size={16} /><span className="text-[11px]">Credits:</span><strong className="font-mono text-[16px]">{credits === null ? (billingLoading ? '…' : 'N/A') : credits.toLocaleString('en-US', { maximumFractionDigits: 2 })}</strong><Button type="button" variant="ghost" size="icon" aria-label="Sinkronkan saldo SocioAPI" title={billingError || 'Sinkronkan saldo SocioAPI'} onClick={async () => { setBillingLoading(true); try { const response = await fetchBilling(); if (response.ok) { setCredits(response.billing.remaining_credits); setBillingError(''); toast.success('Saldo SocioAPI diperbarui.'); } else { setBillingError(response.message); toast.error(response.message); } } catch (error) { const message = error instanceof Error ? error.message : 'Saldo SocioAPI tidak dapat dimuat.'; setBillingError(message); toast.error(message); } finally { setBillingLoading(false); } }} disabled={billingLoading} className="ml-1 h-7 w-7"><RefreshCw size={13} className={billingLoading ? 'animate-spin' : ''} /></Button><span className="ml-1 border-l border-primary/20 pl-2"><Zap size={13} /></span></div>
+      </div>
       <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={16} />Dashboard</Link>
     </header>
     <main className="mx-auto w-full max-w-6xl px-5 py-9 md:px-8">

@@ -58,7 +58,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
       const videoId = host === 'youtu.be' ? replyUrl.pathname.slice(1) : replyUrl.searchParams.get('v') ?? replyUrl.pathname.match(/^\/(?:shorts|live|embed)\/([^/?]+)/)?.[1];
       if (replyUrl.protocol !== 'https:' || !validHost || !videoId || !/^[A-Za-z0-9_-]{6,}$/.test(videoId)) throw new Error('Request Search Reply YouTube hanya menerima URL video YouTube (watch, shorts, live, embed, atau youtu.be), bukan URL TikTok atau platform lain.');
     }
-    if (data.platform === 'youtube' && data.action.startsWith('request_') && !/^(?:[1-9]|[1-9]\\d|100)$/.test(data.params['count'] ?? '')) throw new Error('Count YouTube harus berupa angka antara 1 dan 100.');
+    if (data.platform === 'youtube' && data.action.startsWith('request_') && !/^(?:[1-9]|[1-9]\d|100)$/.test(data.params['count'] ?? '')) throw new Error('Count YouTube harus berupa angka antara 1 dan 100.');
     if (data.action === 'request_profile' && !data.params['username']?.trim()) throw new Error('Username wajib diisi untuk Request Search Profile.');
     if (data.platform === 'facebook' && data.action === 'request_reply') {
       let replyUrl: URL;

@@ -1,0 +1,156 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Activity, ArrowLeft, Plus, Wrench, Search, Trash2, Database, BarChart3, Hash, Building2, MessagesSquare, Loader2, Sparkles, CalendarDays, Globe2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { supabase } from '@/integrations/supabase/client';
+import { AuthDialog } from '@/features/auth/auth-dialog';
+import { lovable } from '@/integrations/lovable';
+import { toast } from 'sonner';
+import { asRecord, getItems, display } from '@/features/monitoring/data';
+
+type ToolRecord = {
+  id: string; name: string; description: string; subject_type: 'brand' | 'topic' | 'keyword';
+  subject: string; platforms: string[]; source_search_ids: string[]; created_at: string;
+};
+type SourceRecord = { id: string; platform: string; action: string; params_json: unknown; response_json: unknown; result_count: number; created_at: string };
+const platformLabels: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', twitter: 'X / Twitter', facebook: 'Facebook', youtube: 'YouTube', threads: 'Threads', news: 'News', tv: 'TV Broadcast', radio: 'Radio Broadcast', core: 'SOCIOAPI Core' };
+
+export const Route = createFileRoute('/custom-tools')({
+  head: () => ({ meta: [{ title: 'Custom Tools — SocioScope' }, { name: 'description', content: 'Build custom social intelligence tools from your saved monitoring data.' }] }),
+  component: CustomToolsPage,
+});
+
+function CustomToolsPage() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [tools, setTools] = useState<ToolRecord[]>([]);
+  const [sources, setSources] = useState<SourceRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [selectedTool, setSelectedTool] = useState<ToolRecord | null>(null);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [subjectType, setSubjectType] = useState<'brand' | 'topic' | 'keyword'>('brand');
+  const [subject, setSubject] = useState('');
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [platformFilter, setPlatformFilter] = useState('all');
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => { if (active) { setUserId(data.session?.user.id ?? null); setAuthLoading(false); } }).catch(() => { if (active) setAuthLoading(false); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id ?? null));
+    return () => { active = false; data.subscription.unsubscribe(); };
+  }, []);
+
+  async function loadWorkspace(id = userId) {
+    if (!id) return;
+    setLoading(true);
+    const [toolResult, sourceResult] = await Promise.all([
+      supabase.from('custom_tools').select('id,name,description,subject_type,subject,platforms,source_search_ids,created_at').eq('user_id', id).order('updated_at', { ascending: false }),
+      supabase.from('monitoring_searches').select('id,platform,action,params_json,response_json,result_count,created_at').eq('user_id', id).in('sync_status', ['success','synced']).order('created_at', { ascending: false }).limit(100),
+    ]);
+    if (toolResult.error) toast.error('Custom Tools gagal dimuat: ' + toolResult.error.message);
+    else setTools((toolResult.data ?? []).map(row => ({ ...row, platforms: Array.isArray(row.platforms) ? row.platforms as string[] : [], source_search_ids: row.source_search_ids ?? [] })));
+    if (sourceResult.error) {
+      console.error('Unable to load monitoring sources:', sourceResult.error.message);
+      toast.error('Sumber monitoring gagal dimuat. Periksa akses database.');
+    } else setSources((sourceResult.data ?? []) as SourceRecord[]);
+    setLoading(false);
+  }
+
+  useEffect(() => { if (userId) void loadWorkspace(userId); else { setTools([]); setSources([]); } }, [userId]);
+
+  const selectedSourcesData = useMemo(() => sources.filter(source => selectedSources.includes(source.id)), [sources, selectedSources]);
+  const sourceStats = useMemo(() => {
+    const platformCounts: Record<string, number> = {};
+    let total = 0;
+    const matchingItems: Array<{ platform: string; item: Record<string, unknown>; created_at: string }> = [];
+    for (const source of selectedSourcesData) {
+      platformCounts[source.platform] = (platformCounts[source.platform] ?? 0) + source.result_count;
+      const payload = asRecord(source.response_json);
+      for (const item of getItems(payload)) matchingItems.push({ platform: source.platform, item: item as Record<string, unknown>, created_at: source.created_at });
+      total += source.result_count;
+    }
+    return { platformCounts, total, matchingItems };
+  }, [selectedSourcesData]);
+
+  function resetForm() {
+    setName(''); setDescription(''); setSubjectType('brand'); setSubject(''); setSelectedSources([]); setCreating(true); setSelectedTool(null);
+  }
+  async function saveTool() {
+    if (!userId) { setAuthOpen(true); return; }
+    if (name.trim().length < 2 || !subject.trim()) { toast.error('Nama tool dan brand/topic/keyword wajib diisi.'); return; }
+    setSaving(true);
+    const platforms = [...new Set(selectedSourcesData.map(source => source.platform))];
+    const payload = { name: name.trim(), description: description.trim(), subject_type: subjectType, subject: subject.trim(), platforms, source_search_ids: selectedSources, analysis_config: { source: 'saved_monitoring_searches', version: 1 }, updated_at: new Date().toISOString() };
+    const result = selectedTool
+      ? await supabase.from('custom_tools').update(payload).eq('id', selectedTool.id).eq('user_id', userId).select('id').single()
+      : await supabase.from('custom_tools').insert({ ...payload, user_id: userId }).select('id').single();
+    setSaving(false);
+    if (result.error) { toast.error('Tool gagal disimpan: ' + result.error.message); return; }
+    toast.success(selectedTool ? 'Custom Tool diperbarui.' : 'Custom Tool berhasil dibuat.');
+    setCreating(false); setSelectedTool(null); await loadWorkspace(userId);
+  }
+  function editTool(tool: ToolRecord) {
+    setSelectedTool(tool); setName(tool.name); setDescription(tool.description); setSubjectType(tool.subject_type); setSubject(tool.subject); setSelectedSources(tool.source_search_ids); setCreating(true);
+  }
+  async function deleteTool(tool: ToolRecord) {
+    if (!window.confirm('Hapus Custom Tool ini? Data monitoring sumber tidak akan dihapus.')) return;
+    const { error } = await supabase.from('custom_tools').delete().eq('id', tool.id).eq('user_id', userId);
+    if (error) toast.error('Tool tidak dapat dihapus: ' + error.message);
+    else { toast.success('Custom Tool dihapus.'); if (selectedTool?.id === tool.id) { setSelectedTool(null); setCreating(false); } await loadWorkspace(userId); }
+  }
+  async function signIn() {
+    const response = await lovable.auth.signInWithOAuth('lovable', { redirect_uri: window.location.origin });
+    if (response.error) toast.error('Tidak dapat masuk. Silakan coba kembali.');
+    else if (!response.redirected) setAuthOpen(false);
+  }
+  const availableSources = sources.filter(source => platformFilter === 'all' || source.platform === platformFilter);
+  const activeTool = selectedTool && !creating ? selectedTool : null;
+  const dashboardSources = activeTool ? sources.filter(source => activeTool.source_search_ids.includes(source.id)) : selectedSourcesData;
+  const dashboardItems = dashboardSources.flatMap(source => getItems(asRecord(source.response_json)).map(item => ({ ...item, __platform: source.platform, __created_at: source.created_at })));
+  const dashboardTotal = dashboardSources.reduce((sum, source) => sum + (source.result_count || 0), 0);
+  const platformSummary = Object.entries(dashboardSources.reduce<Record<string, number>>((acc, source) => { acc[source.platform] = (acc[source.platform] ?? 0) + source.result_count; return acc; }, {}));
+
+  if (authLoading) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>;
+  if (!userId) return <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center"><Wrench size={32} className="text-primary" /><h1 className="mt-4 text-2xl font-bold">Custom Tools</h1><p className="mt-2 max-w-md text-sm text-muted-foreground">Masuk untuk membuat dashboard intelligence pribadi.</p><Button className="mt-5" onClick={() => setAuthOpen(true)}>Masuk</Button><Link to="/" className="mt-4 text-sm text-primary">Kembali ke Dashboard</Link><AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={userId} onLovableSignIn={signIn} /></div>;
+
+  return <div className="min-h-screen">
+    <aside className="app-rail" aria-label="Navigasi dashboard">
+      <div className="sidebar-brand-row"><Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5} /></Link></div>
+      <nav className="sidebar-primary-nav" aria-label="Menu utama">
+        <Link to="/" className="sidebar-nav-item"><Activity size={16}/><span>Dashboard</span></Link>
+        <Link to="/saved-searches" className="sidebar-nav-item"><Database size={16}/><span>Saved searches</span></Link>
+        <Link to="/custom-tools" aria-current="page" className="sidebar-nav-item sidebar-nav-active"><Wrench size={16}/><span>Custom Tools</span></Link>
+      </nav>
+      <div className="sidebar-platforms">
+        <div className="sidebar-section-heading"><Globe2 size={13}/><span>YOUR DATA SOURCES</span></div>
+        <div className="sidebar-source-count">{sources.length} saved monitoring sources</div>
+        {Object.entries(platformLabels).map(([key, label]) => <div key={key} className="sidebar-platform-item"><span>{label}</span><span className="sidebar-supported">{sources.filter(source => source.platform === key).length}</span></div>)}
+      </div>
+      <div className="sidebar-bottom"><Link to="/" className="sidebar-nav-item"><ArrowLeft size={16}/><span>Kembali ke Dashboard</span></Link></div>
+    </aside>
+    <div className="app-main">
+      <header className="topbar"><div className="flex items-center gap-2 text-[11px]"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><span className="font-semibold">Custom Tools</span></div><Button variant="outline" size="sm" onClick={() => void loadWorkspace()} disabled={loading}>Refresh data</Button></header>
+      <main className="dashboard mx-auto w-full max-w-6xl px-5 py-9 md:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Build your own intelligence</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">Custom Tools</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Build a custom feature using social media data collected for your brand, topic, or keyword. Pilih data monitoring tersimpan untuk membuat dashboard tanpa request SocioAPI baru.</p></div><Button onClick={resetForm}><Plus size={15}/>Create Custom Tool</Button></div>
+        <div className="mt-7 grid gap-3 sm:grid-cols-3"><div className="kpi-card"><div className="flex items-center justify-between text-xs text-muted-foreground">Saved tools <Wrench size={14}/></div><div className="kpi-number">{tools.length}</div></div><div className="kpi-card"><div className="flex items-center justify-between text-xs text-muted-foreground">Data sources <Database size={14}/></div><div className="kpi-number">{sources.length}</div></div><div className="kpi-card"><div className="flex items-center justify-between text-xs text-muted-foreground">Platforms <Globe2 size={14}/></div><div className="kpi-number">{new Set(sources.map(source => source.platform)).size}</div></div></div>
+        {creating && <section className="mt-7 rounded-xl border border-border bg-card p-5"><div className="flex items-center justify-between"><div><h2 className="text-lg font-bold">{selectedTool ? 'Edit Custom Tool' : 'Create Custom Tool'}</h2><p className="mt-1 text-xs text-muted-foreground">Konfigurasi tool dan pilih hasil monitoring sebagai sumber data.</p></div><Button size="sm" variant="ghost" onClick={() => { setCreating(false); setSelectedTool(null); }}>Cancel</Button></div>
+          <div className="mt-5 grid gap-4 md:grid-cols-2"><label className="grid gap-1.5 text-xs font-medium">Tool name<Input value={name} onChange={e => setName(e.target.value)} placeholder="Contoh: Brand Reputation Monitor"/></label><label className="grid gap-1.5 text-xs font-medium">Brand / Topic / Keyword<Input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Contoh: SocioScope, kopi, pemilu"/></label><label className="grid gap-1.5 text-xs font-medium">Description<Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Tujuan analisis (opsional)"/></label><label className="grid gap-1.5 text-xs font-medium">Subject type<select value={subjectType} onChange={e => setSubjectType(e.target.value as typeof subjectType)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="brand">My Brand</option><option value="topic">My Topic</option><option value="keyword">My Keyword</option></select></label></div>
+          <div className="mt-5"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Select saved data sources</h3><div className="flex gap-2"><select value={platformFilter} onChange={e => setPlatformFilter(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="all">All platforms</option>{Object.entries(platformLabels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select><span className="text-xs text-muted-foreground">{selectedSources.length} selected</span></div></div>
+            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{availableSources.length ? availableSources.map(source => <label key={source.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 hover:border-primary/50"><input type="checkbox" checked={selectedSources.includes(source.id)} onChange={e => setSelectedSources(current => e.target.checked ? [...current, source.id] : current.filter(id => id !== source.id))} className="h-4 w-4 accent-primary"/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{platformLabels[source.platform] ?? source.platform} · {source.action.replaceAll('_',' ')}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{display(asRecord(source.params_json).keyword ?? asRecord(source.params_json).username ?? asRecord(source.params_json).name)} · {new Date(source.created_at).toLocaleString('id-ID')}</span></span><span className="text-xs text-muted-foreground">{source.result_count} results</span></label>) : <p className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Belum ada data monitoring tersimpan yang dapat dipilih. Jalankan pencarian terlebih dahulu.</p>}</div>
+          </div>
+          <div className="mt-5 flex justify-end"><Button onClick={() => void saveTool()} disabled={saving}>{saving ? <Loader2 className="animate-spin"/> : <Sparkles size={15}/>}Save & Build Dashboard</Button></div>
+        </section>}
+        {activeTool && <section className="mt-7 rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-primary">{activeTool.subject_type} intelligence</p><h2 className="mt-1 text-xl font-bold">{activeTool.name}</h2><p className="mt-1 text-sm text-muted-foreground">{activeTool.subject} · {activeTool.description}</p></div><Button variant="outline" size="sm" onClick={() => editTool(activeTool)}>Edit tool</Button></div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="kpi-card"><span className="text-xs text-muted-foreground">Collected results</span><div className="kpi-number">{dashboardTotal.toLocaleString('id-ID')}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Selected searches</span><div className="kpi-number">{dashboardSources.length}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Platforms</span><div className="kpi-number">{platformSummary.length}</div></div></div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-2"><div className="rounded-lg border border-border p-4"><h3 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 size={15}/>Data by platform</h3>{platformSummary.length ? <div className="mt-4 space-y-3">{platformSummary.map(([key,count]) => <div key={key}><div className="mb-1 flex justify-between text-xs"><span>{platformLabels[key] ?? key}</span><span>{count}</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${dashboardTotal ? Math.min(100,count/dashboardTotal*100) : 0}%`}}/></div></div>)}</div> : <p className="mt-4 text-xs text-muted-foreground">Belum ada sumber data dipilih.</p>}</div><div className="rounded-lg border border-border p-4"><h3 className="flex items-center gap-2 text-sm font-semibold"><MessagesSquare size={15}/>Collected posts / records</h3><div className="mt-3 max-h-64 space-y-2 overflow-y-auto">{dashboardItems.length ? dashboardItems.slice(0,30).map((item,index) => <article key={String(item.original_id ?? index)} className="rounded-md bg-secondary/50 p-3"><div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"><span>{platformLabels[String(item.__platform)] ?? item.__platform}</span><span>{new Date(String(item.__created_at)).toLocaleDateString('id-ID')}</span></div><p className="mt-1 line-clamp-3 text-xs">{display(item.text ?? item.caption ?? item.title ?? item.description ?? item.content ?? 'Konten tanpa teks')}</p></article>) : <p className="py-6 text-center text-xs text-muted-foreground">Tidak ada item pada sumber yang dipilih.</p>}</div></div></div>
+        </section>}
+        {!creating && !activeTool && <section className="mt-7"><div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Wrench size={16}/>Your custom tools</div>{loading ? <div className="flex justify-center py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 animate-spin"/>Loading workspace…</div> : tools.length ? <div className="grid gap-3 md:grid-cols-2">{tools.map(tool => <article key={tool.id} className="rounded-xl border border-border bg-card p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-[10px] font-semibold uppercase tracking-wider text-primary">{tool.subject_type} intelligence</span><h2 className="mt-1 truncate text-base font-bold">{tool.name}</h2><p className="mt-1 text-xs text-muted-foreground">{tool.subject} · {tool.source_search_ids.length} data sources</p><p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{tool.description || 'Custom social intelligence dashboard'}</p></div><div className="flex gap-1"><Button size="icon" variant="ghost" onClick={() => editTool(tool)} aria-label="Edit tool">Edit</Button><Button size="icon" variant="ghost" className="text-destructive" onClick={() => void deleteTool(tool)} aria-label="Delete tool"><Trash2 size={14}/></Button></div></div><Button className="mt-4 w-full" variant="outline" onClick={() => { setSelectedTool(tool); setCreating(false); }}>Open dashboard</Button></article>)}</div> : <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center"><Wrench size={28} className="mx-auto text-muted-foreground"/><h2 className="mt-3 text-base font-bold">Start building your intelligence tools</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Create your first tool using existing monitoring searches. Your saved data is reused, so opening a dashboard does not spend new SocioAPI credits.</p><Button className="mt-5" onClick={resetForm}><Plus size={15}/>Create your first tool</Button></div>}</section>}
+      </main>
+    </div>
+  </div>;
+}

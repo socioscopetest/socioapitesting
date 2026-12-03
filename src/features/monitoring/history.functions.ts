@@ -8,7 +8,7 @@ const filtersSchema = z.object({
   page: z.number().int().min(1).default(1),
   pageSize: z.number().int().min(1).max(100).default(20),
   platform: z.string().optional(),
-  action: z.enum(['search_post','search_profile']).optional(),
+  action: z.enum(['search_post','search_profile','request_post','request_reply','request_profile']).optional(),
   keyword: z.string().max(200).optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
@@ -46,7 +46,7 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
         return {
         id: row.id,
         platform: row.platform as SavedInstagramSearch['platform'],
-        action: row.action === 'search_profile' ? 'search_profile' : 'search_post',
+        action: (['search_post','search_profile','request_post','request_reply','request_profile'].includes(row.action) ? row.action : 'search_post') as SavedInstagramSearch['action'],
         params_json: JSON.stringify(row.params_json),
         response_json: JSON.stringify(row.response_json),
         http_status: row.http_status,

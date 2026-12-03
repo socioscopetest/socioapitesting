@@ -151,6 +151,72 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_tool_runs: {
+        Row: {
+          id: string
+          custom_tool_id: string
+          user_id: string
+          platforms: string[]
+          status: string
+          request_config: Json
+          source_search_ids: string[]
+          total_results: number
+          credits_used: number
+          result_summary: Json
+          error_message: string | null
+          started_at: string
+          completed_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          custom_tool_id: string
+          user_id: string
+          platforms?: string[]
+          status?: string
+          request_config?: Json
+          source_search_ids?: string[]
+          total_results?: number
+          credits_used?: number
+          result_summary?: Json
+          error_message?: string | null
+          started_at?: string
+          completed_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          custom_tool_id?: string
+          user_id?: string
+          platforms?: string[]
+          status?: string
+          request_config?: Json
+          source_search_ids?: string[]
+          total_results?: number
+          credits_used?: number
+          result_summary?: Json
+          error_message?: string | null
+          started_at?: string
+          completed_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_tool_runs_custom_tool_id_fkey"
+            columns: ["custom_tool_id"]
+            isOneToOne: false
+            referencedRelation: "custom_tools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "custom_tool_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null

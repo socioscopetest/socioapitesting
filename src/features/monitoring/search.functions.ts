@@ -58,7 +58,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     }
     if (data.platform === 'facebook' && data.action === 'request_search_groups' && !data.params['keyword']?.trim()) throw new Error('Keyword wajib diisi untuk Request Search Groups.');
     if (data.platform === 'facebook' && ['request_timeline_group', 'request_members_group'].includes(data.action) && !data.params['target_id']?.trim()) throw new Error('Target ID atau URL grup Facebook wajib diisi.');
-    if (data.platform === 'facebook' && ['request_search_groups', 'request_timeline_group', 'request_members_group'].includes(data.action) && !/^[1-100]$/.test(data.params['count'] ?? '')) throw new Error('Count harus berupa angka antara 1 dan 100.');
+    if (data.platform === 'facebook' && ['request_search_groups', 'request_timeline_group', 'request_members_group'].includes(data.action) && !/^(?:[1-9]|[1-9]\\d|100)$/.test(data.params['count'] ?? '')) throw new Error('Count harus berupa angka antara 1 dan 100.');
     if (data.platform === 'news' && data.action !== 'search_post') throw new Error('News hanya mendukung Search Articles.');
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');
     const { detectOutboundIP } = await import('./outbound.server');

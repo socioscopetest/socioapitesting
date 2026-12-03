@@ -38,7 +38,7 @@ function safeErrorMessage(payload: Record<string, unknown>, status: number) {
 
 export const searchSocioAPI = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ platform: z.enum(['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter', 'news', 'tv', 'radio', 'core']), action: z.enum(['search_post', 'search_profile', 'request_post', 'request_reply', 'request_profile']), params: z.record(z.string(), z.string().max(500)) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ platform: z.enum(['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter', 'news', 'tv', 'radio', 'core']), action: z.enum(['search_post', 'search_profile', 'request_post', 'request_reply', 'request_profile', 'request_search_groups', 'request_timeline_group', 'request_members_group']), params: z.record(z.string(), z.string().max(500)) }).parse(input))
   .handler(async ({ data, context }) => {
     if (data.action.startsWith('request_') && !['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter'].includes(data.platform)) throw new Error('Endpoint Request hanya tersedia untuk platform media sosial.');
     if (data.action === 'request_post' && !data.params['keyword']?.trim()) throw new Error('Keyword wajib diisi untuk Request Search Post.');
@@ -51,6 +51,14 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
       }
     }
     if (data.action === 'request_profile' && !data.params['username']?.trim()) throw new Error('Username wajib diisi untuk Request Search Profile.');
+    if (data.platform === 'facebook' && data.action === 'request_reply') {
+      let replyUrl: URL;
+      try { replyUrl = new URL(data.params['url']!.trim()); } catch { throw new Error('Masukkan URL postingan Facebook yang valid.'); }
+      if (replyUrl.protocol !== 'https:' || !['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'].includes(replyUrl.hostname.toLowerCase())) throw new Error('Request Search Reply Facebook hanya menerima URL postingan Facebook, bukan URL TikTok atau platform lain.');
+    }
+    if (data.platform === 'facebook' && data.action === 'request_search_groups' && !data.params['keyword']?.trim()) throw new Error('Keyword wajib diisi untuk Request Search Groups.');
+    if (data.platform === 'facebook' && ['request_timeline_group', 'request_members_group'].includes(data.action) && !data.params['target_id']?.trim()) throw new Error('Target ID atau URL grup Facebook wajib diisi.');
+    if (data.platform === 'facebook' && ['request_search_groups', 'request_timeline_group', 'request_members_group'].includes(data.action) && !/^[1-100]$/.test(data.params['count'] ?? '')) throw new Error('Count harus berupa angka antara 1 dan 100.');
     if (data.platform === 'news' && data.action !== 'search_post') throw new Error('News hanya mendukung Search Articles.');
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');
     const { detectOutboundIP } = await import('./outbound.server');

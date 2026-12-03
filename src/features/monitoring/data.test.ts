@@ -30,6 +30,8 @@ describe('Strict monitoring rules', () => {
     expect(item['file_path']).toBe(''); expect(item['text_segments']).toContain('00:00:00');
     expect(asRecord(asRecord(previewResult('tv', 'search_post').payload)['pagination'])['current_page']).toBe(1);
   });
+  it('routes SOCIOAPI Core Post Omnichannel through the unified events search endpoint with its documented filters', () => { expect(buildSearchUrl('https://api.socioapi.com', 'core', 'search_post', { keyword: 'berita utama', platform: 'twitter', event_type: 'post', start_date: '2026-03-01', end_date: '2026-03-06', page: '1', size: '10', sort_by: 'time', sort_order: 'desc' }).href).toBe('https://api.socioapi.com/api/v1/events/search?keyword=berita+utama&platform=twitter&event_type=post&start_date=2026-03-01&end_date=2026-03-06&page=1&size=10&sort_by=time&sort_order=desc'); });
+  it('omits empty optional SOCIOAPI Core filters', () => { expect(buildSearchUrl('https://api.socioapi.com', 'core', 'search_post', { keyword: '', platform: '', event_type: '', page: '1', size: '10', sort_by: 'time', sort_order: 'desc' }).href).toBe('https://api.socioapi.com/api/v1/events/search?page=1&size=10&sort_by=time&sort_order=desc'); });
   it('routes post search to selected platform', () => { expect(buildSearchUrl('https://api.socioapi.com', 'instagram', 'search_post', { keyword: 'kopi', page: '2' }).href).toBe('https://api.socioapi.com/api/v1/events/instagram/search?keyword=kopi&page=2'); });
   it('routes profile search with platform filter', () => { expect(buildSearchUrl('https://api.socioapi.com', 'tiktok', 'search_profile', { username: 'nadia' }).href).toBe('https://api.socioapi.com/api/v1/senders/search?username=nadia&platform=tiktok'); });
 

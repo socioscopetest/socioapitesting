@@ -10,7 +10,7 @@ import { toast, Toaster } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { lovable } from '@/integrations/lovable';
-import { checkSocioAPIHost, checkSocioAPIRequestStatus, getSocioAPIBilling, searchSocioAPI } from '@/features/monitoring/search.functions';
+import { checkSocioAPIHost, checkSocioAPIRequestStatus, checkSocioAPIJobStream, getSocioAPIBilling, searchSocioAPI } from '@/features/monitoring/search.functions';
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
 import { ResultCard } from '@/features/monitoring/results';
 import { AuthDialog } from '@/features/auth/auth-dialog';
@@ -63,13 +63,13 @@ function Index() {
   const [viewingSaved, setViewingSaved] = useState(false);
   const searchAPI = useServerFn(searchSocioAPI);
   const fetchBilling = useServerFn(getSocioAPIBilling);
-  const fetchRequestStatus = useServerFn(checkSocioAPIRequestStatus);
+  const fetchRequestStatus = useServerFn(checkSocioAPIRequestStatus);\n  const fetchJobStream = useServerFn(checkSocioAPIJobStream);
   const [statusCheckMode, setStatusCheckMode] = useState(false);
   const [lastEventId, setLastEventId] = useState('');
   const [statusEvents, setStatusEvents] = useState<Array<{event:string;data:unknown;id:string|null}>>([]);
   const [statusMessage, setStatusMessage] = useState('');
   const [statusHttp, setStatusHttp] = useState<number|null>(null);
-  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(false);\n  const [jobId, setJobId] = useState('');\n  const [jobStreamEvents, setJobStreamEvents] = useState<Array<{event:string;data:unknown;id:string|null}>>([]);\n  const [jobStreamMessage, setJobStreamMessage] = useState('');\n  const [jobStreamHttp, setJobStreamHttp] = useState<number|null>(null);\n  const [jobStreamLoading, setJobStreamLoading] = useState(false);
   const checkAPIHost = useServerFn(checkSocioAPIHost);
   const [connectionCheck, setConnectionCheck] = useState<{reachable:boolean;key_configured:boolean;host_status:number|null;outbound_ip:string|null;message:string}|null>(null);
   const [checkingConnection, setCheckingConnection] = useState(false);
@@ -329,6 +329,30 @@ function Index() {
           {statusMessage && <div className="mt-5 rounded-lg border border-border bg-muted/30 p-3"><div className="flex items-center gap-2 text-xs font-semibold">{statusHttp !== null ? `HTTP ${statusHttp}` : 'Status'} <span className="font-normal text-muted-foreground">· {statusMessage}</span></div></div>}
           {statusEvents.length > 0 && <div className="mt-5 space-y-3"><h3 className="text-sm font-semibold">Stream Events ({statusEvents.length})</h3>{statusEvents.map((item,index) => <article key={item.id ?? `${item.event}-${index}`} className="rounded-lg border border-border p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="rounded bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">{item.event}</span>{item.id && <code className="break-all text-[10px] text-muted-foreground">ID: {item.id}</code>}</div><pre className="overflow-x-auto whitespace-pre-wrap break-words text-[11px] leading-5">{JSON.stringify(item.data,null,2)}</pre></article>)}</div>}
           {!statusEvents.length && statusMessage && statusHttp === 200 && <p className="mt-4 text-xs text-muted-foreground">Belum ada event yang diterima pada jendela koneksi ini. Coba lagi atau masukkan Last Event ID untuk resync.</p>}
+          <div className="mt-8 border-t border-border pt-6">
+            <div className="flex items-start gap-3"><div className="rounded-lg bg-primary/10 p-3 text-primary"><Search size={20}/></div><div><h3 className="text-base font-bold">Check Detail Status Request Data</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Buka SSE untuk satu job tertentu melalui <code>/api/v1/social-media/job/{'{job_id}'}/stream</code>. Masukkan Job ID dari proses Fetch New Data.</p></div></div>
+            <form className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={async event => {
+              event.preventDefault();
+              if (!user) { setAuthOpen(true); return; }
+              if (!jobId.trim()) { setJobStreamMessage('Job ID wajib diisi.'); return; }
+              setJobStreamLoading(true); setJobStreamEvents([]); setJobStreamMessage('Menghubungkan ke stream detail job…'); setJobStreamHttp(null);
+              try {
+                const response = await fetchJobStream({ data: { job_id: jobId.trim() } });
+                setJobStreamHttp(response.http_status); setJobStreamMessage(response.message); setJobStreamEvents(response.events);
+                if (!response.ok) toast.error(`SocioAPI HTTP ${response.http_status}: ${response.message}`);
+                else toast.success(response.message);
+              } catch (cause) {
+                const message = cause instanceof Error ? cause.message : 'Gagal memeriksa detail job.';
+                setJobStreamMessage(message); toast.error(message);
+              } finally { setJobStreamLoading(false); }
+            }}>
+              <div className="min-w-0 flex-1"><Field label="Job ID *"><Input value={jobId} onChange={event => setJobId(event.target.value)} placeholder="Contoh: job_123 atau UUID job aktual" maxLength={200}/></Field></div>
+              <div className="flex flex-wrap gap-2"><Button type="submit" disabled={jobStreamLoading || !jobId.trim()} className="gap-2">{jobStreamLoading ? <Loader2 className="animate-spin" size={15}/> : <Activity size={15}/>} {jobStreamLoading ? 'Memeriksa detail…' : 'Check Detail Status'}</Button><Button type="button" variant="outline" disabled={jobStreamLoading} onClick={() => { setJobId(''); setJobStreamEvents([]); setJobStreamMessage(''); setJobStreamHttp(null); }}>Clear</Button></div>
+            </form>
+            {jobStreamMessage && <div className="mt-4 rounded-lg border border-border bg-muted/30 p-3 text-xs"><strong>{jobStreamHttp !== null ? `HTTP ${jobStreamHttp}` : 'Status'}</strong><span className="ml-2 text-muted-foreground">{jobStreamMessage}</span></div>}
+            {jobStreamEvents.length > 0 && <div className="mt-4 space-y-3"><h4 className="text-sm font-semibold">Job Stream Events ({jobStreamEvents.length})</h4>{jobStreamEvents.map((item,index) => <article key={item.id ?? `${item.event}-${index}`} className="rounded-lg border border-border p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="rounded bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">{item.event}</span>{item.id && <code className="break-all text-[10px] text-muted-foreground">ID: {item.id}</code>}</div><pre className="overflow-x-auto whitespace-pre-wrap break-words text-[11px] leading-5">{JSON.stringify(item.data,null,2)}</pre></article>)}</div>}
+            {!jobStreamEvents.length && jobStreamHttp === 200 && <p className="mt-3 text-xs text-muted-foreground">Belum ada event detail yang diterima pada jendela koneksi ini.</p>}
+          </div>
         </section> : <>
         {platform !== 'core' && <section className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Search endpoints">
           <Button variant="ghost" className={`endpoint-card ${post && !coreBroadcastMode ? 'selected' : ''}`} disabled={loading} onClick={() => changeMode(platform, 'search_post')}><span className="endpoint-icon"><FileText /></span><span className="ml-1 flex-1"><span className="block text-[13px] font-bold">1. {platform === 'tv' || platform === 'radio' ? `${platformName} Search API` : platform === 'news' ? 'News Search Articles API' : `${platformName} Search Post API`}</span><span className="mt-1.5 block text-[10px] text-muted-foreground">{platform === 'tv' || platform === 'radio' ? 'Cari rekaman siaran dan transkrip berdasarkan keyword' : 'Telusuri postingan berdasarkan keyword atau hashtag'}</span></span>{post && !coreBroadcastMode ? <CheckCircle2 className="text-primary" /> : <ArrowUpRight className="text-muted-foreground" />}</Button>

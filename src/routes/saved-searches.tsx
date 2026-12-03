@@ -126,15 +126,30 @@ function SavedSearchesPage() {
   if (!user) return <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 text-center"><Activity className="mb-4 text-primary" size={32} /><h1 className="text-2xl font-bold">Saved monitoring searches</h1><p className="mt-2 max-w-md text-sm text-muted-foreground">Masuk untuk melihat riwayat pencarian yang tersimpan pada akun Anda.</p><Button className="mt-5" onClick={() => setAuthOpen(true)}>Masuk</Button><Link to="/" className="mt-4 text-sm text-primary">Kembali ke dashboard</Link><AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} onLovableSignIn={signIn} /></div>;
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  return <div className="min-h-screen bg-background">
-    <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/95 px-5 py-3 backdrop-blur md:px-10">
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary"><Activity size={20} /></div><div><p className="text-sm font-extrabold">SocioScope</p><p className="text-[10px] text-muted-foreground">MONITORING WORKSPACE</p></div></div>
-        <div className="credit-badge sidebar-credit-badge" title={billingError || 'Saldo SocioAPI · sinkronisasi otomatis setiap 60 detik'}><Coins size={14} /><strong className="font-mono text-[16px]">{credits === null ? (billingLoading ? '…' : 'N/A') : credits.toLocaleString('en-US', { maximumFractionDigits: 2 })}</strong></div>
+  return <div className="min-h-screen">
+    <aside className="app-rail" aria-label="Navigasi dashboard">
+      <div className="sidebar-brand-row"><Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5} /></Link><div className="credit-badge sidebar-credit-badge" title={billingError || 'Saldo SocioAPI · sinkronisasi otomatis setiap 60 detik'}><Coins size={14} /><strong className="font-mono">{credits === null ? (billingLoading ? '…' : 'N/A') : credits.toLocaleString('en-US', { maximumFractionDigits: 2 })}</strong></div></div>
+      <nav className="sidebar-primary-nav" aria-label="Menu utama">
+        <Link to="/" className="sidebar-nav-item"><Activity size={16}/><span>Dashboard</span></Link>
+        <Link to="/saved-searches" aria-current="page" className="sidebar-nav-item sidebar-nav-active"><Bookmark size={16}/><span>Saved searches</span></Link>
+      </nav>
+      <div className="sidebar-platforms">
+        <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
+        <div className="sidebar-source-count">9 supported sources</div>
+        {[
+          ['TikTok','♪'],['Instagram','◎'],['Facebook','f'],['YouTube','▶'],['Threads','@'],['X / Twitter','@'],['News','▤'],['TV Broadcast','◉'],['Radio Broadcast','◉']
+        ].map(([label,mark]) => <Link key={label} to="/" className="sidebar-platform-item"><span className="w-4 text-center text-muted-foreground">{mark}</span><span>{label}</span><span className="sidebar-supported">●</span></Link>)}
+        <div className="sidebar-section-heading sidebar-core-heading"><Layers size={13}/><span>SOCIOAPI CORE</span></div>
+        <Link to="/" className="sidebar-platform-item"><FileText size={16}/><span>Post Omnichannel</span></Link>
+        <Link to="/" className="sidebar-platform-item"><UserRound size={16}/><span>Profile Omnichannel</span></Link>
+        <Link to="/" className="sidebar-platform-item"><Radio size={16}/><span>TV/Radio Broadcast</span></Link>
+        <Link to="/" className="sidebar-platform-item"><Activity size={16}/><span>Check Status Request Data</span></Link>
       </div>
-      <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={16} />Dashboard</Link>
-    </header>
-    <main className="mx-auto w-full max-w-6xl px-5 py-9 md:px-8">
+      <div className="sidebar-bottom"><Link to="/" className="sidebar-nav-item"><ArrowLeft size={16}/><span>Kembali ke Dashboard</span></Link></div>
+    </aside>
+    <div className="app-main">
+      <header className="topbar"><div className="flex items-center gap-2 text-[11px]"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><span className="font-semibold">Saved searches</span></div><Link to="/" className="text-xs text-muted-foreground hover:text-foreground">Dashboard →</Link></header>
+      <main className="dashboard mx-auto w-full max-w-6xl px-5 py-9 md:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Workspace / Library</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">Saved monitoring searches</h1><p className="mt-2 text-sm text-muted-foreground">Riwayat sukses dan kegagalan API. Membuka hasil tersimpan tidak mengirim request baru ke SocioAPI.</p></div><div className="flex items-center gap-3"><span className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">{total.toLocaleString('id-ID')} riwayat</span><Button variant="outline" size="sm" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</Button></div></div>
 
       <section aria-label="Filter riwayat pencarian" className="mt-7 rounded-xl border border-border bg-card p-4">
@@ -163,6 +178,7 @@ function SavedSearchesPage() {
         })}</div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><p className="text-xs text-muted-foreground">Halaman {page} dari {pages} · Menampilkan {items.length} dari {total.toLocaleString('id-ID')} riwayat</p><div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(p => p - 1)}><ChevronLeft size={14} />Sebelumnya</Button><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(p => p + 1)}>Berikutnya<ChevronRight size={14} /></Button></div></div>
       </> : <div className="mt-10 rounded-xl border border-dashed border-border px-6 py-16 text-center"><Database className="mx-auto mb-4 text-muted-foreground" size={28} /><h2 className="text-base font-bold">Tidak ada riwayat yang cocok</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Ubah filter atau mulai pencarian baru. Respons sukses maupun kegagalan HTTP akan dicatat di sini.</p><Button variant="outline" className="mt-5" onClick={resetFilters}>Reset filter</Button></div>}
-    </main>
+      </main>
+    </div>
   </div>;
 }

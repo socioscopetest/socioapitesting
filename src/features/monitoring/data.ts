@@ -1,4 +1,4 @@
-export type Platform = 'tiktok' | 'instagram' | 'facebook' | 'youtube' | 'threads' | 'twitter' | 'news' | 'tv' | 'radio';
+export type Platform = 'tiktok' | 'instagram' | 'facebook' | 'youtube' | 'threads' | 'twitter' | 'news' | 'tv' | 'radio' | 'core';
 export type Action = 'search_post' | 'search_profile';
 export type Item = Record<string, unknown>;
 export interface ApiResult { http_status: number; outbound_ip?: string | null; payload: Item }
@@ -62,8 +62,9 @@ export const responseError = (result: ApiResult): string => {
 };
 export function buildSearchUrl(base: string, platform: Platform, action: Action, params: Record<string, string>): URL {
   const broadcast = platform === 'tv' || platform === 'radio';
-  const url = new URL(broadcast ? '/api/v1/transcribe/search' : action === 'search_post' ? `/api/v1/events/${platform}/search` : '/api/v1/senders/search', base);
-  const allowed = broadcast ? ['keyword', 'source_name', 'source_type', 'start_date', 'end_date', 'page', 'size', 'sort_by', 'sort_order', 'status'] : action === 'search_post' ? ['keyword', 'event_type', 'start_date', 'end_date', 'sort_by', 'sort_order', 'page', 'cursor'] : ['username', 'name', 'page', 'size'];
+  const core = platform === 'core';
+  const url = new URL(broadcast ? '/api/v1/transcribe/search' : core ? '/api/v1/events/search' : action === 'search_post' ? `/api/v1/events/${platform}/search` : '/api/v1/senders/search', base);
+  const allowed = broadcast ? ['keyword', 'source_name', 'source_type', 'start_date', 'end_date', 'page', 'size', 'sort_by', 'sort_order', 'status'] : core ? ['keyword', 'platform', 'event_type', 'start_date', 'end_date', 'page', 'size', 'sort_by', 'sort_order'] : action === 'search_post' ? ['keyword', 'event_type', 'start_date', 'end_date', 'sort_by', 'sort_order', 'page', 'cursor'] : ['username', 'name', 'page', 'size'];
   for (const key of allowed) { const value = params[key]; if (value?.trim()) url.searchParams.set(key, value.trim()); }
   if (broadcast) url.searchParams.set('source_type', platform);
   if (action === 'search_profile') url.searchParams.set('platform', platform);

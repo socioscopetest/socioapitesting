@@ -40,6 +40,22 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+
+    // A deployment can leave an old HTML document pointing at a deleted hashed route chunk.
+    // Retry once with a cache-busting URL instead of leaving the user on the React error screen.
+    const message = error instanceof Error ? error.message : String(error);
+    const isChunkLoadError =
+      /dynamically imported module|failed to fetch.*module|loading chunk|importing a module script/i.test(message);
+    if (!isChunkLoadError) return;
+
+    const retryKey = "socioscope:asset-recovery-at";
+    const lastRetry = Number(window.sessionStorage.getItem(retryKey) || "0");
+    if (Date.now() - lastRetry < 30_000) return;
+
+    window.sessionStorage.setItem(retryKey, String(Date.now()));
+    const url = new URL(window.location.href);
+    url.searchParams.set("__asset_refresh", String(Date.now()));
+    window.location.replace(url.toString());
   }, [error]);
 
   return (

@@ -56,12 +56,19 @@ export type Database = {
           action: string
           created_at: string
           credits_used: number | null
+          error_message: string | null
           http_status: number
           id: string
+          job_id: string | null
           params_json: NonNullable<Json>
           platform: string
           response_json: NonNullable<Json>
           result_count: number
+          sync_status: string
+          synced_at: string | null
+          updated_at: string
+          upstream_platform: string | null
+          upstream_username: string | null
           user_id: string
         }
         ComputedFields: never
@@ -69,24 +76,38 @@ export type Database = {
           action: string
           created_at?: string
           credits_used?: number | null
+          error_message?: string | null
           http_status: number
           id?: string
+          job_id?: string | null
           params_json?: NonNullable<Json>
           platform: string
           response_json: NonNullable<Json>
           result_count?: number
+          sync_status?: string
+          synced_at?: string | null
+          updated_at?: string
+          upstream_platform?: string | null
+          upstream_username?: string | null
           user_id: string
         }
         Update: {
           action?: string
           created_at?: string
           credits_used?: number | null
+          error_message?: string | null
           http_status?: number
           id?: string
+          job_id?: string | null
           params_json?: NonNullable<Json>
           platform?: string
           response_json?: NonNullable<Json>
           result_count?: number
+          sync_status?: string
+          synced_at?: string | null
+          updated_at?: string
+          upstream_platform?: string | null
+          upstream_username?: string | null
           user_id?: string
         }
         Relationships: []

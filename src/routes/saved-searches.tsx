@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowLeft, Bookmark, Database, Loader2, RefreshCw, Search, Clock3, Coins, Trash2, ChevronLeft, ChevronRight, CircleCheck, CircleAlert, Zap, Globe2, Layers, FileText, UserRound, Radio } from 'lucide-react';
+import { Activity, ArrowLeft, Bookmark, Database, Loader2, RefreshCw, Search, Clock3, Coins, Trash2, ChevronLeft, ChevronRight, CircleCheck, CircleAlert, Zap, Globe2, Layers, FileText, UserRound, Radio, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';
 import { getSocioAPIBilling } from '@/features/monitoring/search.functions';
@@ -132,6 +132,7 @@ function SavedSearchesPage() {
       <nav className="sidebar-primary-nav" aria-label="Menu utama">
         <Link to="/" className="sidebar-nav-item"><Activity size={16}/><span>Dashboard</span></Link>
         <Link to="/saved-searches" aria-current="page" className="sidebar-nav-item sidebar-nav-active"><Bookmark size={16}/><span>Saved searches</span></Link>
+        <Link to="/custom-tools" className="sidebar-nav-item"><Wrench size={16}/><span>Custom Tools</span></Link>
       </nav>
       <div className="sidebar-platforms">
         <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>

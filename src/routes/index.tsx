@@ -244,7 +244,7 @@ function Index() {
     if (action === 'request_reply' && !/^https:\/\//i.test(requestUrl.trim())) { setError('Masukkan URL video TikTok yang valid (https://…).'); return; }
     if (action === 'request_profile' && !username.trim()) { setError('Username TikTok wajib diisi.'); return; }
     if (post && (platform !== 'core' || coreBroadcastMode) && !keyword.trim()) { setError('Keyword / Hashtag wajib diisi.'); return; }
-    if (!post && platform !== 'tv' && platform !== 'radio' && !username.trim() && !name.trim()) { setError('Isi Username atau Name untuk mencari profil.'); return; }
+    if (!isTikTokRequest && !post && platform !== 'tv' && platform !== 'radio' && !username.trim() && !name.trim()) { setError('Isi Username atau Name untuk mencari profil.'); return; }
     if (start && end && start > end) { setError('Start Date tidak boleh setelah End Date.'); return; }
     if (!user) { setAuthOpen(true); return; }
     setLoading(true); setError('');
@@ -252,18 +252,21 @@ function Index() {
       const params = action === 'request_post' ? { keyword: keyword.trim(), count: String(requestCount) } : action === 'request_reply' ? { url: requestUrl.trim(), count: String(requestCount) } : action === 'request_profile' ? { username: username.trim().replace(/^@/, ''), count: String(requestCount) } : isBroadcast ? { keyword, source_name: sourceName, source_type: requestPlatform, start_date: start, end_date: end, page: String(targetPage), size: String(size), sort_by: 'time_start', sort_order: sortOrder, status: broadcastStatus } : platform === 'core' && post ? { keyword, platform: corePlatform, event_type: coreEventType, start_date: start, end_date: end, page: String(targetPage), size: String(size), sort_by: sortBy, sort_order: sortOrder } : platform === 'core' ? { platform: corePlatform, username, name, page: String(targetPage), size: String(size) } : post ? { keyword, event_type: platform === 'threads' ? 'post' : '', start_date: start, end_date: end, sort_by: sortBy, sort_order: sortOrder, page: String(targetPage), cursor: targetCursor } : { username, name, page: String(targetPage), size: String(size) };
       const wire = await searchAPI({ data: { platform: requestPlatform, action, params } });
       const response: ApiResult = { http_status: wire.http_status, outbound_ip: wire.outbound_ip, payload: asRecord(JSON.parse(wire.payloadJSON)) };
-      setResult(response); setPreview(false); setPage(targetPage); setCursor(targetCursor); setSyncedSearchId(wire.synced_search_id); setViewingSaved(false);
+      setResult(response); setPreview(false); setRaw(isTikTokRequest); setPage(targetPage); setCursor(targetCursor); setSyncedSearchId(wire.synced_search_id); setViewingSaved(false);
       const remaining = numberValue(asRecord(response.payload['billing'])['remaining_credits']);
       if (remaining !== null) setCredits(remaining);
       if (response.http_status !== 200) setError(responseError(response));
       else {
         if ((!post || action === 'request_profile') && username.trim()) setHistory(old => ({ ...old, [platform]: [username.trim(), ...old[platform].filter(u => u !== username.trim())].slice(0, 5) }));
         const count = getItems(response.payload).length;
+        const job = asRecord(response.payload['data']);
+        const jobIdValue = typeof job['job_id'] === 'string' ? job['job_id'] : null;
+        if (isTikTokRequest && jobIdValue) setJobId(jobIdValue);
         if (wire.sync_error) toast.warning(`${count} ${isBroadcast ? 'rekaman siaran' : post ? 'postingan' : 'profil'} diterima, tetapi riwayat belum tersimpan.`);
         else if (wire.synced_search_id) {
           await refreshHistory();
-          toast.success(`${count} ${isBroadcast ? 'rekaman siaran' : post ? 'postingan' : 'profil'} diterima dan tersimpan`);
-        } else toast.success(`${count} ${isTikTokRequest ? 'request job' : platform === 'tv' || platform === 'radio' ? 'rekaman siaran' : post ? 'postingan' : 'profil'} diterima`);
+          toast.success(isTikTokRequest ? `Request diterima · Job ID ${jobIdValue ?? 'tersimpan'}` : `${count} ${isBroadcast ? 'rekaman siaran' : post ? 'postingan' : 'profil'} diterima dan tersimpan`);
+        } else toast.success(isTikTokRequest ? `Request diterima · Job ID ${jobIdValue ?? 'lihat respons JSON'}` : `${count} ${platform === 'tv' || platform === 'radio' ? 'rekaman siaran' : post ? 'postingan' : 'profil'} diterima`);
       }
     } catch (cause) {
       console.error('Monitoring search request failed:', cause);

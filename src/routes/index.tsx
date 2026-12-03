@@ -278,7 +278,7 @@ function Index() {
     <aside className="app-rail" aria-label="Navigasi dashboard">
       <a href="#dashboard" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5} /></a>
       <div className="sidebar-primary-nav">
-        <Button variant="ghost" className={`sidebar-nav-item ${!window.location.pathname.includes('saved-searches') ? 'sidebar-nav-active' : ''}`} onClick={() => { window.history.replaceState(null, '', '/'); document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }); }}><LayoutDashboard size={16}/><span>Dashboard</span></Button>
+        <Button variant="ghost" className="sidebar-nav-item sidebar-nav-active" onClick={() => { window.history.replaceState(null, '', '/'); document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }); }}><LayoutDashboard size={16}/><span>Dashboard</span></Button>
         <Link to="/saved-searches" className="sidebar-nav-item"><Bookmark size={16}/><span>Saved searches</span></Link>
       </div>
       <div className="sidebar-platforms">

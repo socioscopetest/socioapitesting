@@ -13,6 +13,10 @@ export interface SavedInstagramSearch {
   credits_used: number | null;
   result_count: number;
   created_at: string;
+  sync_status?: 'success' | 'failed';
+  error_message?: string | null;
+  synced_at?: string | null;
+  updated_at?: string;
 }
 export const shouldSyncInstagramResult = (platform: Platform, status: number): boolean => platform === 'instagram' && status === 200;
 export const asRecord = (value: unknown): Item => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Item : {};

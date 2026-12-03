@@ -164,7 +164,7 @@ function Index() {
   const filtered = items.filter(item => JSON.stringify(item).toLowerCase().includes(filter.toLowerCase()));
   const used = creditsUsed(result);
   function changeMode(p: Platform, a: Action) {
-    const nextAction = p === 'news' || p === 'tv' || p === 'radio' || p === 'core' ? 'search_post' : a;
+    const nextAction = p === 'news' || p === 'tv' || p === 'radio' ? 'search_post' : a;
     setPlatform(p); setAction(nextAction); setPage(1); setCursor(''); setFilter(''); setError(''); setRaw(false);
     setPreview(false); setResult(emptyResult()); setKeyword(''); setUsername(''); setName(''); setSourceName(''); setStart(''); setEnd(''); setPage(1); setCursor(''); setSize(10); setSyncedSearchId(null); setViewingSaved(false);
   }

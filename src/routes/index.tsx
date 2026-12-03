@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Activity, ArrowUpRight, ArrowRight, ArrowLeft, Bell, Bookmark, ChevronRight, CircleHelp, Code2, Coins, Copy, Database, FileText, Globe2, History, Instagram, LayoutDashboard, Loader2, Music2, RefreshCw, Search, ShieldCheck, UserRound, Users, Zap, Clock3, Layers, Hash, Radio, Youtube, Facebook, AtSign, Newspaper, CheckCircle2, LogOut, Sun, Moon } from 'lucide-react';
+import { Activity, ArrowUpRight, ArrowRight, ArrowLeft, Bell, Bookmark, ChevronRight, CircleHelp, Code2, Coins, Copy, Database, FileText, Globe2, History, Instagram, LayoutDashboard, Loader2, Music2, RefreshCw, Search, ShieldCheck, UserRound, Users, Zap, Clock3, Layers, Hash, Radio, Youtube, Facebook, AtSign, Newspaper, CheckCircle2, LogOut, Sun, Moon, Wrench } from 'lucide-react';
 import { LovableMark } from '@lovable.dev/cloud-auth-js/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -327,6 +327,7 @@ function Index() {
       <div className="sidebar-primary-nav">
         <Button variant="ghost" className="sidebar-nav-item sidebar-nav-active" onClick={() => { window.history.replaceState(null, '', '/'); document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }); }}><LayoutDashboard size={16}/><span>Dashboard</span></Button>
         <Link to="/saved-searches" className="sidebar-nav-item"><Bookmark size={16}/><span>Saved searches</span></Link>
+        <Link to="/custom-tools" className="sidebar-nav-item"><Wrench size={16}/><span>Custom Tools</span></Link>
       </div>
       <div className="sidebar-platforms">
         <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>

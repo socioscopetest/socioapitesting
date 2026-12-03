@@ -21,7 +21,7 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
     const from = (data.page - 1) * data.pageSize;
     let query = context.supabase
       .from('monitoring_searches')
-      .select('id, platform, action, params_json, response_json, http_status, credits_used, result_count, created_at', { count: 'exact' })
+      .select('id, platform, action, params_json, response_json, http_status, credits_used, result_count, created_at, sync_status, error_message, synced_at, updated_at, job_id, upstream_platform, upstream_username', { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(from, from + data.pageSize - 1);
     if (data.platform) query = query.eq('platform', data.platform);
@@ -56,7 +56,10 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
         sync_status: failed ? 'failed' : 'success',
         error_message: failed ? (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : `HTTP ${apiStatus}`).slice(0, 500) : null,
         synced_at: row.created_at,
-        updated_at: row.created_at,
+        updated_at: row.updated_at,
+        job_id: row.job_id,
+        upstream_platform: row.upstream_platform,
+        upstream_username: row.upstream_username,
       }; }),
       total: count ?? 0,
       page: data.page,

@@ -3,6 +3,23 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { asRecord, buildSearchUrl, creditsUsed, getItems } from './data';
 
+function redactSensitive(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSensitive);
+  if (!value || typeof value !== 'object') return value;
+  const output: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if (/authorization|api.?key|access.?token|refresh.?token|password|secret/i.test(key)) output[key] = '[REDACTED]';
+    else output[key] = redactSensitive(child);
+  }
+  return output;
+}
+
+function safeErrorMessage(payload: Record<string, unknown>, status: number) {
+  const candidate = payload['message'] ?? payload['detail'];
+  const message = typeof candidate === 'string' ? candidate : candidate ? JSON.stringify(candidate) : `HTTP ${status}`;
+  return message.slice(0, 500);
+}
+
 export const searchSocioAPI = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ platform: z.enum(['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter', 'news', 'tv', 'radio']), action: z.enum(['search_post', 'search_profile']), params: z.record(z.string(), z.string().max(500)) }).parse(input))
@@ -11,53 +28,59 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');
     const { detectOutboundIP } = await import('./outbound.server');
     const outbound_ip = await detectOutboundIP();
+    const persist = async (status: number, rawPayload: Record<string, unknown>) => {
+      const payload = asRecord(redactSensitive(rawPayload));
+      const apiStatus = typeof payload['status_code'] === 'number' ? payload['status_code'] : status;
+      const failed = status >= 400 || apiStatus >= 400 || payload['status'] === 'error';
+      const { data: saved, error } = await context.supabase.from('monitoring_searches').insert({
+        user_id: context.userId,
+        platform: data.platform,
+        action: data.action,
+        params_json: data.params,
+        response_json: payload,
+        http_status: status,
+        credits_used: creditsUsed({ http_status: status, payload }),
+        result_count: failed ? 0 : getItems(payload).length,
+        sync_status: failed ? 'failed' : 'success',
+        error_message: failed ? safeErrorMessage(payload, apiStatus) : null,
+        synced_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).select('id').single();
+      if (error) {
+        console.error('Unable to save monitoring search history:', error.message);
+        return { id: null as string | null, error: true };
+      }
+      return { id: saved.id as string | null, error: false };
+    };
     const key = process.env['SOCIOAPI_API_KEY'];
-    if (!key) return { http_status: 503, outbound_ip, payloadJSON: JSON.stringify({ message: 'SocioAPI belum dikonfigurasi.' }), synced_search_id: null, sync_error: false };
+    if (!key) {
+      const payload = { status: 'error', status_code: 503, message: 'SocioAPI belum dikonfigurasi di server.' };
+      const saved = await persist(503, payload);
+      return { http_status: 503, outbound_ip, payloadJSON: JSON.stringify(payload), synced_search_id: saved.id, sync_error: saved.error };
+    }
     const url = buildSearchUrl(process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com', data.platform, data.action, data.params);
     if (url.protocol !== 'https:') throw new Error('SocioAPI memerlukan HTTPS.');
     try {
       const response = await fetch(url, { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, signal: AbortSignal.timeout(30000), redirect: 'manual' });
-      const payload = asRecord(await response.json().catch(() => ({ message: 'Respons SocioAPI bukan JSON.' })));
+      const raw = asRecord(await response.json().catch(() => ({ message: 'Respons SocioAPI bukan JSON.' })));
+      const payload = asRecord(redactSensitive(raw));
       const payloadJSON = JSON.stringify(payload);
-      let synced_search_id: string | null = null;
-      let sync_error = false;
-      if (response.status === 200) {
-        const { data: saved, error } = await context.supabase.from('monitoring_searches').insert({
-          user_id: context.userId,
-          platform: data.platform,
-          action: data.action,
-          params_json: data.params,
-          response_json: JSON.parse(payloadJSON),
-          http_status: response.status,
-          credits_used: creditsUsed({ http_status: response.status, payload }),
-          result_count: getItems(payload).length,
-        }).select('id').single();
-        if (error) {
-          console.error('Unable to save monitoring search history:', error.message);
-          sync_error = true;
-        } else {
-          synced_search_id = saved.id;
-        }
-      }
-      return { http_status: response.status, outbound_ip, payloadJSON, synced_search_id, sync_error };
+      const saved = await persist(response.status, raw);
+      return { http_status: response.status, outbound_ip, payloadJSON, synced_search_id: saved.id, sync_error: saved.error };
     } catch (cause) {
       const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
       console.error('SocioAPI upstream request failed:', cause instanceof Error ? { name: cause.name, message: cause.message } : 'Unknown error');
-      return {
-        http_status: timedOut ? 504 : 502,
-        outbound_ip,
-        payloadJSON: JSON.stringify({
-          message: timedOut
-            ? 'SocioAPI tidak merespons dalam 30 detik (timeout).'
-            : 'Server tidak dapat menjangkau SocioAPI. Periksa DNS, TLS, jaringan, atau base URL.',
-          code: timedOut ? 'SOCIOAPI_TIMEOUT' : 'SOCIOAPI_NETWORK_ERROR',
-        }),
-        synced_search_id: null,
-        sync_error: false,
+      const status = timedOut ? 504 : 502;
+      const payload = {
+        status: 'error',
+        status_code: status,
+        message: timedOut ? 'SocioAPI tidak merespons dalam 30 detik (timeout).' : 'Server tidak dapat menjangkau SocioAPI. Periksa DNS, TLS, jaringan, atau base URL.',
+        code: timedOut ? 'SOCIOAPI_TIMEOUT' : 'SOCIOAPI_NETWORK_ERROR',
       };
+      const saved = await persist(status, payload);
+      return { http_status: status, outbound_ip, payloadJSON: JSON.stringify(payload), synced_search_id: saved.id, sync_error: saved.error };
     }
   });
-
 
 /**
  * Checks DNS/TLS/HTTP reachability of the SocioAPI host only.

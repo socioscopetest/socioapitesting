@@ -59,6 +59,16 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
       if (replyUrl.protocol !== 'https:' || !validHost || !videoId || !/^[A-Za-z0-9_-]{6,}$/.test(videoId)) throw new Error('Request Search Reply YouTube hanya menerima URL video YouTube (watch, shorts, live, embed, atau youtu.be), bukan URL TikTok atau platform lain.');
     }
     if (data.platform === 'youtube' && data.action.startsWith('request_') && !/^(?:[1-9]|[1-9]\d|100)$/.test(data.params['count'] ?? '')) throw new Error('Count YouTube harus berupa angka antara 1 dan 100.');
+    if (data.platform === 'threads' && data.action === 'request_reply') {
+      let replyUrl: URL;
+      try { replyUrl = new URL(data.params['url']!.trim()); } catch { throw new Error('Masukkan URL postingan Threads yang valid.'); }
+      const host = replyUrl.hostname.toLowerCase();
+      const validHost = ['threads.net', 'www.threads.net', 'threads.com', 'www.threads.com'].includes(host);
+      const validPath = /^\/@[A-Za-z0-9._]+\/post\/[A-Za-z0-9_-]+\/?$/.test(replyUrl.pathname) || /^\/t\/[A-Za-z0-9_-]+\/?$/.test(replyUrl.pathname);
+      if (replyUrl.protocol !== 'https:' || !validHost || !validPath) throw new Error('Request Search Reply Threads hanya menerima URL postingan Threads, bukan URL TikTok atau platform lain.');
+    }
+    if (data.platform === 'threads' && data.action.startsWith('request_') && !/^(?:[1-9]|[1-9]\d|100)$/.test(data.params['count'] ?? '')) throw new Error('Count Threads harus berupa angka antara 1 dan 100.');
+
     if (data.action === 'request_profile' && !data.params['username']?.trim()) throw new Error('Username wajib diisi untuk Request Search Profile.');
     if (data.platform === 'facebook' && data.action === 'request_reply') {
       let replyUrl: URL;

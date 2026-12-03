@@ -59,6 +59,12 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
       const payload = redactSensitive(rawPayload) as Record<string, Json>;
       const apiStatus = typeof payload['status_code'] === 'number' ? payload['status_code'] : status;
       const failed = status >= 400 || apiStatus >= 400 || payload['status'] === 'error';
+      const upstreamData = asRecord(payload['data']);
+      const jobId = typeof upstreamData['job_id'] === 'string' ? upstreamData['job_id'] : null;
+      const upstreamPlatform = typeof upstreamData['platform'] === 'string' ? upstreamData['platform'] : (typeof payload['platform'] === 'string' ? payload['platform'] : null);
+      const upstreamUsername = typeof upstreamData['username'] === 'string' ? upstreamData['username'] : null;
+      const detail = payload['message'] ?? payload['detail'];
+      const errorMessage = failed ? (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : `HTTP ${apiStatus}`).slice(0, 500) : null;
       const { data: saved, error } = await context.supabase.from('monitoring_searches').insert({
         user_id: context.userId,
         platform: data.platform,
@@ -68,6 +74,13 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
         http_status: status,
         credits_used: creditsUsed({ http_status: status, payload }),
         result_count: failed ? 0 : getItems(payload).length,
+        job_id: jobId,
+        upstream_platform: upstreamPlatform,
+        upstream_username: upstreamUsername,
+        sync_status: failed ? 'failed' : 'success',
+        error_message: errorMessage,
+        synced_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       }).select('id').single();
       if (error) {
         console.error('Unable to save monitoring search history:', error.message);

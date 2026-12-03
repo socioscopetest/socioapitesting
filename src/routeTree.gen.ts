@@ -38,9 +38,9 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/saved-searches'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
+  to: '/' | '/saved-searches'
   id: '__root__' | '/' | '/saved-searches'
   fileRoutesById: FileRoutesById
 }

@@ -25,7 +25,7 @@ export function ResultCard({ item, index, platform, action, onInspect }: { item:
   const url = candidate && /^https:\/\//.test(candidate) ? candidate : undefined;
   const newsDomain = asRecord(item['domain'])['domain_name'];
   const tiktokVideoId = platform === 'tiktok' && !profile
-    ? (typeof item['original_id'] === 'string' && /^\\d+$/.test(item['original_id']) ? item['original_id'] : candidate?.match(/\\/video\\/(\\d+)/)?.[1])
+    ? (typeof item['original_id'] === 'string' && /^\d+$/.test(item['original_id']) ? item['original_id'] : candidate?.match(/\/video\/(\d+)/)?.[1])
     : undefined;
   const tiktokEmbedUrl = tiktokVideoId ? `https://www.tiktok.com/player/v1/${tiktokVideoId}?music_info=1&description=1` : undefined;
   const broadcastDate = typeof item['time_start'] === 'number' ? item['time_start'] * 1000 : item['date'];

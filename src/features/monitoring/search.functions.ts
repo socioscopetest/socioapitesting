@@ -108,3 +108,53 @@ export const checkSocioAPIHost = createServerFn({ method: 'GET' })
       };
     }
   });
+
+
+export interface SocioAPIBilling {
+  monthly_limit: number;
+  current_usage: number;
+  remaining_credits: number;
+  package_id: number | null;
+  package_name: string | null;
+  subscription: Record<string, unknown> | null;
+}
+
+/** Fetches the authenticated SocioAPI account billing snapshot; this endpoint does not run a search. */
+export const getSocioAPIBilling = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const key = process.env['SOCIOAPI_API_KEY']?.trim();
+    if (!key) return { ok: false as const, http_status: 503, message: 'SOCIOAPI_API_KEY belum dikonfigurasi di server.' };
+    const base = (process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com').replace(/\\/+$/, '');
+    try {
+      const response = await fetch(new URL('/api/v1/auth/me/billing', base), {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
+        redirect: 'manual',
+        cache: 'no-store',
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const detail = body && typeof body === 'object' ? (body as Record<string, unknown>)['detail'] ?? (body as Record<string, unknown>)['message'] : null;
+        return { ok: false as const, http_status: response.status, message: typeof detail === 'string' ? detail : `SocioAPI billing merespons HTTP ${response.status}.` };
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false as const, http_status: 502, message: 'Format respons billing SocioAPI tidak valid.' };
+      const value = body as Record<string, unknown>;
+      const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+      if (!finite(value['remaining_credits']) || !finite(value['current_usage']) || !finite(value['monthly_limit'])) {
+        return { ok: false as const, http_status: 502, message: 'Respons billing tidak memuat saldo dan pemakaian dalam format angka.' };
+      }
+      return { ok: true as const, http_status: response.status, billing: {
+        monthly_limit: value['monthly_limit'] as number,
+        current_usage: value['current_usage'] as number,
+        remaining_credits: value['remaining_credits'] as number,
+        package_id: finite(value['package_id']) ? value['package_id'] as number : null,
+        package_name: typeof value['package_name'] === 'string' ? value['package_name'] : null,
+        subscription: value['subscription'] && typeof value['subscription'] === 'object' && !Array.isArray(value['subscription']) ? value['subscription'] as Record<string, unknown> : null,
+      }, synced_at: new Date().toISOString() };
+    } catch (cause) {
+      const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
+      return { ok: false as const, http_status: timedOut ? 504 : 502, message: timedOut ? 'Pengambilan saldo SocioAPI timeout.' : 'Tidak dapat terhubung ke endpoint billing SocioAPI.' };
+    }
+  });

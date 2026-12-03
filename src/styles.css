@@ -184,6 +184,12 @@
 .sidebar-section-heading { display: flex; align-items: center; gap: 7px; padding: 0 9px; margin: 4px 0 0; color: var(--muted-foreground); font-size: 9px; font-weight: 800; letter-spacing: .07em; }
 .sidebar-source-count { padding: 0 9px 7px; color: var(--muted-foreground); font-size: 10px; }
 .sidebar-platform-item { min-height: 34px; height: auto; font-size: 11px; flex-shrink: 0; }
+.sidebar-platform-submenu { display: flex; flex-direction: column; gap: 2px; margin: 0 0 5px 17px; padding: 3px 0 3px 9px; border-left: 1px solid var(--border); min-width: 0; }
+.sidebar-submenu-item { width: 100%; min-height: 30px; height: auto; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 5px 8px; border-radius: 5px; color: var(--muted-foreground); font-size: 10px; line-height: 1.25; text-align: left; white-space: normal; }
+.sidebar-submenu-item:hover { background: var(--accent); color: var(--foreground); }
+.sidebar-submenu-active { background: var(--success-soft) !important; color: var(--primary) !important; font-weight: 700; }
+.sidebar-submenu-item svg { flex: 0 0 14px; }
+
 .sidebar-status-item { min-height: 42px; justify-content: flex-start; align-items: center; white-space: normal; text-align: left; line-height: 1.25; padding-top: 7px; padding-bottom: 7px; }
 .sidebar-status-item span { min-width: 0; flex: 1; white-space: normal; overflow-wrap: anywhere; }
 .sidebar-status-item svg { flex: 0 0 16px; }

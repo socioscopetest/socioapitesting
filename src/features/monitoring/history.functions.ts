@@ -29,8 +29,8 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
       const term = data.keyword.trim().replace(/[,%()]/g, ' ');
       query = query.or(`params_json->>keyword.ilike.%${term}%,params_json->>username.ilike.%${term}%,params_json->>name.ilike.%${term}%,params_json->>source_name.ilike.%${term}%`);
     }
-    if (data.dateFrom) query = query.gte('created_at', new Date(`${data.dateFrom}T00:00:00.000Z`).toISOString());
-    if (data.dateTo) query = query.lt('created_at', new Date(new Date(`${data.dateTo}T00:00:00.000Z`).getTime() + 86400000).toISOString());
+    if (data.dateFrom) query = query.gte('created_at', new Date(`${data.dateFrom}T00:00:00+07:00`).toISOString());
+    if (data.dateTo) query = query.lt('created_at', new Date(new Date(`${data.dateTo}T00:00:00+07:00`).getTime() + 86400000).toISOString());
     const { data: rows, error, count } = await query;
     if (error) {
       console.error('Unable to load monitoring search history:', error.message);

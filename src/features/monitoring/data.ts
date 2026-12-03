@@ -2,6 +2,7 @@ export type Platform = 'tiktok' | 'instagram' | 'facebook' | 'youtube' | 'thread
 export type Action = 'search_post' | 'search_profile';
 export type Item = Record<string, unknown>;
 export interface ApiResult { http_status: number; outbound_ip?: string | null; payload: Item }
+export const emptyResult = (): ApiResult => ({ http_status: 0, outbound_ip: null, payload: {} });
 export interface SavedInstagramSearch {
   platform: Platform;
   id: string;

@@ -59,7 +59,7 @@ export function AuthDialog({ open, onOpenChange, user, onLovableSignIn }: AuthDi
         .maybeSingle();
       if (active) {
         if (error) toast.error('Profil belum dapat dimuat.');
-        setProfileName(data?.full_name ?? authData.user.user_metadata?.full_name ?? '');
+        setProfileName(data?.full_name ?? authData.user?.user_metadata?.['full_name'] ?? '');
         setAvatarUrl(data?.avatar_url ?? '');
         setProfileLoading(false);
       }

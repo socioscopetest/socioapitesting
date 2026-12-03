@@ -84,7 +84,7 @@ function Index() {
     let mounted = true;
     supabase.auth.getSession().then(({ data, error }) => {
       if (mounted) { setUser(data.session?.user.email ?? data.session?.user.id ?? null); setUserId(data.session?.user.id ?? null); setAuthLoading(false); if (error) console.error('Unable to restore Supabase session:', error); }
-    }).catch(error => { console.error('Unable to restore Supabase session:', error); if (mounted) setAuthLoading(false); });
+    }).catch((error: unknown) => { console.error('Unable to restore Supabase session:', error); if (mounted) setAuthLoading(false); });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => { setUser(session?.user.email ?? session?.user.id ?? null); setUserId(session?.user.id ?? null); setAuthLoading(false); });
     return () => { mounted = false; data.subscription.unsubscribe(); };
   }, []);
@@ -97,16 +97,16 @@ function Index() {
       return () => { active = false; };
     }
     setThemeLoading(true);
-    supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle().then(({ data, error }) => {
+    Promise.resolve(supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle()).then(({ data, error }) => {
       if (!active) return;
       if (error) console.error('Unable to load saved appearance preference:', error);
       const prefs = data?.preferences && typeof data.preferences === 'object' && !Array.isArray(data.preferences) ? data.preferences as Record<string, Json> : {};
-      const savedTheme = prefs.theme === 'dark' ? 'dark' : 'light';
+      const savedTheme = prefs['theme'] === 'dark' ? 'dark' : 'light';
       setProfilePreferences(prefs);
       setTheme(savedTheme);
       document.documentElement.classList.toggle('dark', savedTheme === 'dark');
       setThemeLoading(false);
-    }).catch(error => {
+    }).catch((error: unknown) => {
       console.error('Unable to load saved appearance preference:', error);
       if (active) { setTheme('light'); document.documentElement.classList.remove('dark'); setThemeLoading(false); }
     });

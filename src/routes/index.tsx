@@ -115,7 +115,7 @@ function Index() {
   const listSavedSearches = useServerFn(listMonitoringSearches);
   const refreshHistory = useCallback(async () => {
     setHistoryLoading(true);
-    try { setSavedSearches(await listSavedSearches()); }
+    try { setSavedSearches((await listSavedSearches()).items); }
     catch { toast.error('Riwayat pencarian belum dapat dimuat. Silakan coba lagi.'); }
     finally { setHistoryLoading(false); }
   }, [listSavedSearches]);
@@ -331,7 +331,7 @@ function Index() {
           {!statusEvents.length && statusMessage && statusHttp === 200 && <p className="mt-4 text-xs text-muted-foreground">Belum ada event yang diterima pada jendela koneksi ini. Coba lagi atau masukkan Last Event ID untuk resync.</p>}
         </section> : <>
         {platform !== 'core' && <section className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Search endpoints">
-          <Button variant="ghost" className={`endpoint-card ${post && !coreBroadcastMode ? 'selected' : ''}`} disabled={loading} onClick={() => changeMode(platform, 'search_post')}><span className="endpoint-icon"><FileText /></span><span className="ml-1 flex-1"><span className="block text-[13px] font-bold">1. {platform === 'tv' || platform === 'radio' ? `${platformName} Search API` : platform === 'news' ? 'News Search Articles API' : platform === 'core' ? 'SOCIOAPI Core · Post Omnichannel' : `${platformName} Search Post API`}</span><span className="mt-1.5 block text-[10px] text-muted-foreground">{platform === 'tv' || platform === 'radio' ? 'Cari rekaman siaran dan transkrip berdasarkan keyword' : 'Telusuri postingan berdasarkan keyword atau hashtag'}</span></span>{post && !coreBroadcastMode ? <CheckCircle2 className="text-primary" /> : <ArrowUpRight className="text-muted-foreground" />}</Button>
+          <Button variant="ghost" className={`endpoint-card ${post && !coreBroadcastMode ? 'selected' : ''}`} disabled={loading} onClick={() => changeMode(platform, 'search_post')}><span className="endpoint-icon"><FileText /></span><span className="ml-1 flex-1"><span className="block text-[13px] font-bold">1. {platform === 'tv' || platform === 'radio' ? `${platformName} Search API` : platform === 'news' ? 'News Search Articles API' : `${platformName} Search Post API`}</span><span className="mt-1.5 block text-[10px] text-muted-foreground">{platform === 'tv' || platform === 'radio' ? 'Cari rekaman siaran dan transkrip berdasarkan keyword' : 'Telusuri postingan berdasarkan keyword atau hashtag'}</span></span>{post && !coreBroadcastMode ? <CheckCircle2 className="text-primary" /> : <ArrowUpRight className="text-muted-foreground" />}</Button>
           <Button variant="ghost" className={`endpoint-card ${!post && !coreBroadcastMode ? 'selected' : ''}`} disabled={loading || platform === 'news' || platform === 'tv' || platform === 'radio'} onClick={() => changeMode(platform, 'search_profile')}><span className="endpoint-icon"><UserRound /></span><span className="ml-1 flex-1"><span className="block text-[13px] font-bold">2. {platformName} Search Profile API</span><span className="mt-1.5 block text-[10px] text-muted-foreground">Temukan profil dan statistik akun media sosial</span></span>{!post ? <CheckCircle2 className="text-primary" /> : <ArrowUpRight className="text-muted-foreground" />}</Button>
         </section>}
         

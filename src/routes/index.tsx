@@ -154,8 +154,8 @@ function Index() {
     if (user) void refreshHistory();
     if (!user) setSavedSearches([]);
   }, [user, platform, refreshHistory]);
-  const platformName = platform === 'core' ? (post ? 'SOCIOAPI Core · Post Omnichannel' : 'SOCIOAPI Core · Profile Omnichannel') : platform === 'tiktok' ? 'TikTok' : platform === 'instagram' ? 'Instagram' : platform === 'facebook' ? 'Facebook' : platform === 'youtube' ? 'YouTube' : platform === 'threads' ? 'Threads' : platform === 'news' ? 'News' : platform === 'tv' ? 'TV Broadcast' : platform === 'radio' ? 'Radio Broadcast' : 'X / Twitter';
   const post = action === 'search_post';
+  const platformName = platform === 'core' ? (post ? 'SOCIOAPI Core · Post Omnichannel' : 'SOCIOAPI Core · Profile Omnichannel') : platform === 'tiktok' ? 'TikTok' : platform === 'instagram' ? 'Instagram' : platform === 'facebook' ? 'Facebook' : platform === 'youtube' ? 'YouTube' : platform === 'threads' ? 'Threads' : platform === 'news' ? 'News' : platform === 'tv' ? 'TV Broadcast' : platform === 'radio' ? 'Radio Broadcast' : 'X / Twitter';
   const pagination = asRecord(result.payload['pagination']);
   const items = getItems(result.payload);
   const currentPage = numberValue(pagination['current_page']) ?? page;

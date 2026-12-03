@@ -255,10 +255,6 @@ export const checkSocioAPIRequestStatus = createServerFn({ method: 'POST' })
         if (!(cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError'))) throw cause;
       } finally { await reader.cancel().catch(() => undefined); }
       return { ok: true as const, http_status: response.status, message: events.length ? 'Event stream berhasil dibaca.' : 'Stream terhubung, belum ada event baru dalam 12 detik.', events };
-      } catch (cause) {
-        if (!(cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError'))) throw cause;
-      } finally { await reader.cancel().catch(() => undefined); }
-      return { ok: true as const, http_status: response.status, message: events.length ? 'Event stream berhasil dibaca.' : 'Stream terhubung, belum ada event baru dalam 12 detik.', events };
     } catch (cause) {
       const timedOut = cause instanceof Error && (cause.name === 'AbortError' || cause.name === 'TimeoutError');
       return { ok: false as const, http_status: timedOut ? 504 : 502, message: timedOut ? 'Koneksi stream timeout.' : 'Tidak dapat terhubung ke stream SocioAPI.', events };

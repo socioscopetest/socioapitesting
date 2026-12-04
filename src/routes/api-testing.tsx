@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Activity, ShieldAlert, CheckCircle2, XCircle, Database, Globe, FlaskConical, Menu, X, Home, BookOpen, ChevronRight } from 'lucide-react';
+import { Activity, ShieldAlert, CheckCircle2, XCircle, Database, Globe, FlaskConical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSidebar } from '@/components/app-sidebar';
 import { runLocalTestSuite, runHttpNegativeSuite, runPositiveContractSuite, implementedEndpointRegistry, type LocalTestResult } from '@/features/monitoring/testing';
@@ -14,7 +14,6 @@ export const Route = createFileRoute('/api-testing')({
 });
 
 function ApiTestingPage() {
-  const [sidebarOpen,setSidebarOpen] = useState(false);
   const [results,setResults] = useState<LocalTestResult[]>([]);
   const [ran,setRan] = useState(false);
   const [livePlatform,setLivePlatform] = useState<Platform>('instagram');
@@ -58,25 +57,11 @@ function ApiTestingPage() {
       setLiveReport({ httpStatus: 0, resultCount: 0, reportedCredits: null, billingDelta: null, message: error instanceof Error ? error.message : 'Live probe gagal.', checks: [{ label: 'Live integration probe', passed: false, detail: error instanceof Error ? error.message : 'Unknown error' }] });
     } finally { setLiveBusy(false); }
   }
-  const navItems = [
-    { href: '#overview', label: 'Ringkasan', icon: <Home className="h-4 w-4"/> },
-    { href: '#testing-areas', label: 'Area Pengujian', icon: <Activity className="h-4 w-4"/> },
-    { href: '#local-tests', label: 'Local Test Suite', icon: <ShieldAlert className="h-4 w-4"/> },
-    { href: '#live-probe', label: 'Live Integration', icon: <Activity className="h-4 w-4"/> },
-    { href: '#endpoint-registry', label: 'Endpoint Coverage', icon: <Globe className="h-4 w-4"/> },
-    { href: '#reports', label: 'Test Reports', icon: <Database className="h-4 w-4"/> },
-  ];
-  const sidebarNav = <nav className="space-y-1">{navItems.map(item=><a key={item.href} href={item.href} onClick={()=>setSidebarOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{item.icon}<span>{item.label}</span><ChevronRight className="ml-auto h-3.5 w-3.5 opacity-50"/></a>)}<div className="my-3 border-t"/><a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><BookOpen className="h-4 w-4"/>Dokumentasi SocioAPI</a><Link to="/" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Home className="h-4 w-4"/>Dashboard Utama</Link></nav>;
   return <main className="min-h-screen bg-background text-foreground">
     <div className="min-h-screen lg:flex">
       <AppSidebar />
 
       <div className="app-main min-w-0 flex-1">
-        <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
-          <div className="flex items-center gap-2 text-sm font-semibold"><FlaskConical className="h-4 w-4 text-primary"/>SocioScope Testing</div>
-          <Button variant="outline" size="sm" onClick={()=>setSidebarOpen(value=>!value)} aria-label={sidebarOpen?'Tutup menu':'Buka menu'}>{sidebarOpen?<X className="h-4 w-4"/>:<Menu className="h-4 w-4"/>}Menu</Button>
-        </div>
-        {sidebarOpen && <div className="fixed inset-x-0 top-[57px] z-20 border-b bg-card p-4 shadow-lg lg:hidden">{sidebarNav}</div>}
     <div id="overview" className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← Kembali ke Dashboard</Link><h1 className="mt-3 text-3xl font-bold tracking-tight">SocioAPI Testing Lab</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Pusat pengujian menyeluruh SocioAPI: katalog endpoint, kontrak request/response, kualitas data, pagination, billing, database, reliabilitas, dan integrasi frontend. Simulasi lokal tidak mengonsumsi kredit.</p></div>

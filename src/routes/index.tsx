@@ -405,6 +405,7 @@ function Index() {
         <Button type="button" variant="ghost" className={`sidebar-platform-item sidebar-status-item ${statusCheckMode ? 'sidebar-platform-active' : ''}`} onClick={() => { setStatusCheckMode(true); setResult(emptyResult()); setError(''); }} disabled={loading || statusLoading} aria-current={statusCheckMode ? 'page' : undefined}><Activity size={16}/><span>Check Status Request Data</span></Button>
       </div>
       <div className="sidebar-bottom">
+        <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><FileText size={16}/><span>Dokumentasi SocioAPI</span></a>
         <Button variant="ghost" className="sidebar-nav-item" onClick={() => setHelp(true)}><CircleHelp size={16}/><span>Bantuan</span></Button>
         <Button variant="ghost" className="sidebar-nav-item" onClick={() => setAuthOpen(true)}><UserRound size={16}/><span>{user ? 'Akun workspace' : 'Masuk'}</span></Button>
       </div>

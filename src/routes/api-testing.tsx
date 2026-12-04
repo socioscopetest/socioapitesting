@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Activity, ShieldAlert, CheckCircle2, XCircle, Database, Globe, FlaskConical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,8 @@ export const Route = createFileRoute('/api-testing')({
 });
 
 function ApiTestingPage() {
+  const [sidebarCredits,setSidebarCredits] = useState<number | null>(null);
+  useEffect(() => { let active = true; void getSocioAPIBilling().then(response => { if (active && response.ok) setSidebarCredits(response.billing.remaining_credits); }).catch(() => undefined); return () => { active = false; }; }, []);
   const [results,setResults] = useState<LocalTestResult[]>([]);
   const [ran,setRan] = useState(false);
   const [livePlatform,setLivePlatform] = useState<Platform>('instagram');
@@ -59,7 +61,7 @@ function ApiTestingPage() {
   }
   return <main className="min-h-screen bg-background text-foreground">
     <div className="min-h-screen lg:flex">
-      <AppSidebar />
+      <AppSidebar credits={sidebarCredits} />
 
       <div className="app-main min-w-0 flex-1">
     <div id="overview" className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8">

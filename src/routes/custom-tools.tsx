@@ -402,29 +402,46 @@ function CustomToolsPage() {
           {runs.filter(run => run.custom_tool_id === activeTool.id).slice(0,5).length > 0 && <div className="mt-5 rounded-lg border border-border p-4"><h3 className="text-sm font-semibold">Execution history</h3><div className="mt-3 space-y-2">{runs.filter(run => run.custom_tool_id === activeTool.id).slice(0,5).map(run => <div key={run.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 last:border-0"><div><p className="text-xs font-medium">{run.platforms.map(platform => platformLabels[platform] ?? platform).join(', ')}</p><p className="text-[10px] text-muted-foreground">{new Date(run.created_at).toLocaleString('id-ID')} · {run.total_results} hasil · {Number(run.credits_used || 0).toFixed(2)} kredit</p>{run.error_message && <p className="mt-1 text-[10px] text-destructive">{run.error_message}</p>}</div><span className="rounded-full border border-border px-2 py-1 text-[10px]">{run.status}</span></div>)}</div></div>}<div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="kpi-card"><span className="text-xs text-muted-foreground">Collected results</span><div className="kpi-number">{dashboardTotal.toLocaleString('id-ID')}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Selected searches</span><div className="kpi-number">{dashboardSources.length}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Platforms</span><div className="kpi-number">{platformSummary.length}</div></div></div>
           <section className="mt-6 rounded-xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h3 className="flex items-center gap-2 text-lg font-bold"><MessagesSquare size={18}/>Data Postingan Real dari SocioAPI</h3><p className="mt-1 text-xs text-muted-foreground">Menampilkan konten asli yang sudah berhasil disimpan di database dari setiap pencarian Custom Tool.</p></div>
-              <div className="flex items-center gap-2"><span className="rounded-full border border-border px-3 py-1 text-xs">{visibleDashboardItems.length} / {dashboardItems.length} postingan</span><select aria-label="Filter platform postingan" value={feedPlatformFilter} onChange={event => setFeedPlatformFilter(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-xs"><option value="all">Semua platform</option>{platformSummary.map(([platform]) => <option key={platform} value={platform}>{platformLabels[platform] ?? platform}</option>)}</select></div>
+              <div><h3 className="flex items-center gap-2 text-lg font-bold"><MessagesSquare size={18}/>Data Postingan Real dari SocioAPI</h3><p className="mt-1 text-xs text-muted-foreground">Tabel postingan asli yang sudah tersimpan di database SocioAPI.</p></div>
+              <div className="flex items-center gap-2"><span className="rounded-full border border-border px-3 py-1 text-xs">{visibleDashboardItems.length} postingan</span><select aria-label="Filter platform postingan" value={feedPlatformFilter} onChange={event => setFeedPlatformFilter(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-xs"><option value="all">Semua platform</option>{platformSummary.map(([platform]) => <option key={platform} value={platform}>{platformLabels[platform] ?? platform}</option>)}</select></div>
             </div>
-            {visibleDashboardItems.length ? <div className="mt-4 grid gap-3 xl:grid-cols-2">{visibleDashboardItems.slice(0,50).map((item,index) => {
-              const author = String(item['author_name'] ?? item['author_username'] ?? 'Akun tidak diketahui');
-              const username = typeof item['author_username'] === 'string' ? item['author_username'] : null;
-              const postText = item['text'] ?? item['caption'] ?? item['title'] ?? item['description'] ?? item['content'] ?? item['message'];
-              const hashtags = Array.isArray(item['hashtags']) ? item['hashtags'].filter((tag): tag is string => typeof tag === 'string').slice(0,8) : [];
-              const postUrl = safePostUrl(item['url'] ?? item['permalink'] ?? item['post_url']);
-              const published = item['published_at'] ?? item['publish_date'] ?? item['created_at'] ?? item['__created_at'];
-              const likes = Number(item['likes'] ?? item['like_count'] ?? 0) || 0;
-              const comments = Number(item['comments'] ?? item['comment_count'] ?? item['replies'] ?? 0) || 0;
-              const shares = Number(item['shares'] ?? item['share_count'] ?? 0) || 0;
-              const views = Number(item['views'] ?? item['view_count'] ?? 0) || 0;
-              return <article key={String(item['__platform']) + ':' + String(item['original_id'] ?? item['id'] ?? index)} className="rounded-lg border border-border p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold">{platformLabels[String(item['__platform'])] ?? String(item['__platform'])}</span><time className="text-[10px] text-muted-foreground">{formatPostDate(published)}</time></div>
-                <div className="mt-3 flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{author}</p>{username && <p className="truncate text-xs text-muted-foreground">@{username}</p>}</div>{postUrl && <a href={postUrl} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">Buka postingan <ExternalLink size={12}/></a>}</div>
-                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{display(postText ?? 'Konten ini tidak memiliki teks/caption.')}</p>
-                {hashtags.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{hashtags.map((tag,i)=><span key={tag+i} className="rounded-full bg-secondary px-2 py-1 text-[10px]">#{tag.replace(/^#/,'')}</span>)}</div>}
-                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-3 text-[10px] text-muted-foreground"><span className="inline-flex items-center gap-1"><Heart size={12}/>{likes.toLocaleString('id-ID')}</span><span className="inline-flex items-center gap-1"><MessageCircle size={12}/>{comments.toLocaleString('id-ID')}</span><span className="inline-flex items-center gap-1"><Repeat2 size={12}/>{shares.toLocaleString('id-ID')}</span>{views > 0 && <span className="inline-flex items-center gap-1"><Eye size={12}/>{views.toLocaleString('id-ID')}</span>}<span className="ml-auto">Engagement {Number(item['engagement'] ?? likes+comments+shares).toLocaleString('id-ID')}</span></div>
-              </article>;
-            })}</div> : <div className="mt-5 rounded-lg border border-dashed border-border py-12 text-center"><Database className="mx-auto text-muted-foreground" size={24}/><p className="mt-3 text-sm font-medium">Belum ada postingan tersimpan untuk ditampilkan</p><p className="mt-1 text-xs text-muted-foreground">Jalankan pencarian live SocioAPI dan pastikan hasil berhasil disimpan ke database.</p></div>}
-            {visibleDashboardItems.length > 50 && <p className="mt-3 text-center text-xs text-muted-foreground">Menampilkan 50 postingan terbaru dari {visibleDashboardItems.length} hasil.</p>}
+            {visibleDashboardItems.length ? <div className="mt-4 overflow-x-auto rounded-lg border border-border">
+              <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+                <thead className="bg-secondary/60 text-muted-foreground"><tr>
+                  <th className="whitespace-nowrap px-3 py-3 font-semibold">Tanggal Post</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-semibold">Type</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-semibold">Platform</th>
+                  <th className="whitespace-nowrap px-3 py-3 font-semibold">Akun Sosial Media</th>
+                  <th className="min-w-[320px] px-3 py-3 font-semibold">Cuplikan Isi Konten (Caption / Hashtag)</th>
+                  <th className="whitespace-nowrap px-3 py-3 text-right font-semibold">Engagement</th>
+                </tr></thead>
+                <tbody className="divide-y divide-border">{visibleDashboardItems.slice(0,100).map((item,index) => {
+                  const author = String(item['author_name'] ?? item['author_username'] ?? item['username'] ?? 'Akun tidak diketahui');
+                  const username = typeof (item['author_username'] ?? item['username']) === 'string' ? String(item['author_username'] ?? item['username']) : '';
+                  const postText = item['text'] ?? item['caption'] ?? item['title'] ?? item['description'] ?? item['content'] ?? item['message'];
+                  const hashtags = Array.isArray(item['hashtags']) ? item['hashtags'].filter((tag): tag is string => typeof tag === 'string').slice(0,8) : [];
+                  const textTags = typeof postText === 'string' ? (postText.match(/#[\\p{L}\\p{N}_]+/gu) ?? []).slice(0,8) : [];
+                  const tagList = [...new Set([...hashtags, ...textTags])].map(tag => tag.replace(/^#/,''));
+                  const postUrl = safePostUrl(item['url'] ?? item['permalink'] ?? item['post_url']);
+                  const published = item['published_at'] ?? item['publish_date'] ?? item['created_at'] ?? item['__created_at'];
+                  const postType = String(item['post_type'] ?? item['type'] ?? item['media_type'] ?? item['event_type'] ?? 'Post');
+                  const likes = Number(item['likes'] ?? item['like_count'] ?? 0) || 0;
+                  const comments = Number(item['comments'] ?? item['comment_count'] ?? item['replies'] ?? 0) || 0;
+                  const shares = Number(item['shares'] ?? item['share_count'] ?? 0) || 0;
+                  const engagement = Number(item['engagement'] ?? 0) || likes + comments + shares;
+                  const excerpt = [typeof postText === 'string' ? postText : '', tagList.length ? tagList.map(tag => '#'+tag).join(' ') : ''].filter(Boolean).join(' · ');
+                  return <tr key={String(item['__platform']) + ':' + String(item['original_id'] ?? item['id'] ?? index)} className="align-top hover:bg-secondary/30">
+                    <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{formatPostDate(published)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 capitalize">{postType.replace(/[_-]/g,' ')}</td>
+                    <td className="whitespace-nowrap px-3 py-3 font-medium">{platformLabels[String(item['__platform'])] ?? String(item['__platform'] ?? '—')}</td>
+                    <td className="px-3 py-3"><div className="min-w-[130px] font-semibold">{author}</div>{username && <div className="mt-1 text-[10px] text-muted-foreground">@{username.replace(/^@/,'')}</div>}{postUrl && <a href={postUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] text-primary hover:underline">Buka post <ExternalLink size={10}/></a>}</td>
+                    <td className="max-w-[480px] px-3 py-3"><p className="line-clamp-3 whitespace-pre-wrap break-words leading-relaxed">{display(excerpt || 'Tidak ada cuplikan konten.')}</p></td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{engagement.toLocaleString('id-ID')}</td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div> : <div className="mt-5 rounded-lg border border-dashed border-border py-12 text-center"><Database className="mx-auto text-muted-foreground" size={24}/><p className="mt-3 text-sm font-medium">Belum ada postingan tersimpan untuk ditampilkan</p><p className="mt-1 text-xs text-muted-foreground">Jalankan pencarian live SocioAPI dan pastikan hasil berhasil disimpan ke database.</p></div>}
+            {visibleDashboardItems.length > 100 && <p className="mt-3 text-center text-xs text-muted-foreground">Menampilkan 100 postingan terbaru dari {visibleDashboardItems.length} hasil.</p>}
           </section>
           <section className="mt-6 rounded-xl border border-border bg-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 text-lg font-bold"><Sparkles size={18}/>Topic Intelligence</h3><p className="mt-1 text-xs text-muted-foreground">Klaster, tren, hashtag, dan isu dihitung dari {brandAnalysis.total} postingan tersimpan. Tidak ada request SocioAPI tambahan.</p></div><span className="rounded-full border border-border px-3 py-1 text-[10px]">Saved posts only</span></div>

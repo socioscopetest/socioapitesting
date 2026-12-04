@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Activity, ShieldAlert, CheckCircle2, XCircle, Database, Globe, FlaskConical, Menu, X, Home, BookOpen, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AppSidebar } from '@/components/app-sidebar';
 import { runLocalTestSuite, runHttpNegativeSuite, runPositiveContractSuite, implementedEndpointRegistry, type LocalTestResult } from '@/features/monitoring/testing';
 import { searchSocioAPI, getSocioAPIBilling, verifyMonitoringSearchPersistence } from '@/features/monitoring/search.functions';
 import type { Platform } from '@/features/monitoring/data';
@@ -68,11 +69,8 @@ function ApiTestingPage() {
   const sidebarNav = <nav className="space-y-1">{navItems.map(item=><a key={item.href} href={item.href} onClick={()=>setSidebarOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{item.icon}<span>{item.label}</span><ChevronRight className="ml-auto h-3.5 w-3.5 opacity-50"/></a>)}<div className="my-3 border-t"/><a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><BookOpen className="h-4 w-4"/>Dokumentasi SocioAPI</a><Link to="/" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Home className="h-4 w-4"/>Dashboard Utama</Link></nav>;
   return <main className="min-h-screen bg-background text-foreground">
     <div className="min-h-screen lg:flex">
-      <aside className="hidden w-64 shrink-0 border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-        <div className="border-b px-5 py-5"><div className="flex items-center gap-2 font-semibold"><FlaskConical className="h-5 w-5 text-primary"/>SocioScope</div><p className="mt-1 pl-7 text-[11px] text-muted-foreground">Testing Workspace</p></div>
-        <div className="px-4 py-5"><p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Navigasi</p>{sidebarNav}</div>
-        <div className="mt-auto border-t p-4"><div className="rounded-lg bg-muted/60 p-3"><p className="text-xs font-medium">SocioAPI Testing Lab</p><p className="mt-1 text-[10px] text-muted-foreground">Endpoint validation & integration</p></div></div>
-      </aside>
+      <AppSidebar />
+
       <div className="min-w-0 flex-1">
         <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
           <div className="flex items-center gap-2 text-sm font-semibold"><FlaskConical className="h-4 w-4 text-primary"/>SocioScope Testing</div>

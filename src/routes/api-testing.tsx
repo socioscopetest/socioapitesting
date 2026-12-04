@@ -61,7 +61,7 @@ function ApiTestingPage() {
     { href: '#overview', label: 'Ringkasan', icon: <Home className="h-4 w-4"/> },
     { href: '#testing-areas', label: 'Area Pengujian', icon: <Activity className="h-4 w-4"/> },
     { href: '#local-tests', label: 'Local Test Suite', icon: <ShieldAlert className="h-4 w-4"/> },
-    { href: '#live-probe', label: 'Live Integration', icon: <ZapIcon/> },
+    { href: '#live-probe', label: 'Live Integration', icon: <Activity className="h-4 w-4"/> },
     { href: '#endpoint-registry', label: 'Endpoint Coverage', icon: <Globe className="h-4 w-4"/> },
     { href: '#reports', label: 'Test Reports', icon: <Database className="h-4 w-4"/> },
   ];

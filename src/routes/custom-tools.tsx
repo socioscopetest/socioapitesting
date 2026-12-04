@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { AppSidebar } from '@/components/app-sidebar';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowLeft, Plus, Wrench, Trash2, Database, BarChart3, MessagesSquare, Loader2, Sparkles, Globe2, ExternalLink, Heart, MessageCircle, Repeat2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -371,20 +372,8 @@ function CustomToolsPage() {
   if (!userId) return <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center"><Wrench size={32} className="text-primary" /><h1 className="mt-4 text-2xl font-bold">Custom Tools</h1><p className="mt-2 max-w-md text-sm text-muted-foreground">Masuk untuk membuat dashboard intelligence pribadi.</p><Button className="mt-5" onClick={() => setAuthOpen(true)}>Masuk</Button><Link to="/" className="mt-4 text-sm text-primary">Kembali ke Dashboard</Link><AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={userId} onLovableSignIn={signIn} /></div>;
 
   return <div className="min-h-screen">
-    <aside className="app-rail" aria-label="Navigasi dashboard">
-      <div className="sidebar-brand-row"><Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5} /></Link></div>
-      <nav className="sidebar-primary-nav" aria-label="Menu utama">
-        <Link to="/" className="sidebar-nav-item"><Activity size={16}/><span>Dashboard</span></Link>
-        <Link to="/saved-searches" className="sidebar-nav-item"><Database size={16}/><span>Saved searches</span></Link>
-        <Link to="/custom-tools" aria-current="page" className="sidebar-nav-item sidebar-nav-active"><Wrench size={16}/><span>Custom Tools</span></Link>
-      </nav>
-      <div className="sidebar-platforms">
-        <div className="sidebar-section-heading"><Globe2 size={13}/><span>YOUR DATA SOURCES</span></div>
-        <div className="sidebar-source-count">{sources.length} saved monitoring sources</div>
-        {Object.entries(platformLabels).map(([key, label]) => <div key={key} className="sidebar-platform-item"><span>{label}</span><span className="sidebar-supported">{sources.filter(source => source.platform === key).length}</span></div>)}
-      </div>
-      <div className="sidebar-bottom"><Link to="/" className="sidebar-nav-item"><ArrowLeft size={16}/><span>Kembali ke Dashboard</span></Link></div>
-    </aside>
+    <AppSidebar />
+
     <div className="app-main">
       <header className="topbar"><div className="flex items-center gap-2 text-[11px]"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><span className="font-semibold">Custom Tools</span></div><Button variant="outline" size="sm" onClick={() => void loadWorkspace()} disabled={loading}>Refresh data</Button></header>
       <main className="dashboard mx-auto w-full max-w-6xl px-5 py-9 md:px-8">

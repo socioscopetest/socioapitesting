@@ -279,7 +279,7 @@ function Index() {
       if (remaining !== null) setCredits(remaining);
       if (response.http_status !== 200) setError(responseError(response));
       else {
-        if ((!post || action === 'request_profile') && username.trim()) setHistory(old => ({ ...old, [platform]: [username.trim(), ...old[platform].filter(u => u !== username.trim())].slice(0, 5) }));
+        if (!post && username.trim()) setHistory(old => ({ ...old, [platform]: [username.trim(), ...old[platform].filter(u => u !== username.trim())].slice(0, 5) }));
         const count = getItems(response.payload).length;
         const job = asRecord(response.payload['data']);
         const jobIdValue = typeof job['job_id'] === 'string' ? job['job_id'] : null;

@@ -30,7 +30,7 @@ export type GeminiAnalysisResult = z.infer<typeof analysisSchema> & {
 };
 
 function postText(item: Record<string, unknown>): string {
-  const candidates = [item.text, item.post, item.caption, item.title, item.description, item.content, item.message];
+  const candidates = [item['text'], item['post'], item['caption'], item['title'], item['description'], item['content'], item['message']];
   return candidates.filter((value): value is string => typeof value === 'string')
     .map(value => value.trim()).filter(Boolean).join(' ').slice(0, 1400);
 }

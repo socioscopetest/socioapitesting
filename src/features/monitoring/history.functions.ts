@@ -21,7 +21,7 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
     const from = (data.page - 1) * data.pageSize;
     let query = context.supabase
       .from('monitoring_searches')
-      .select('id, platform, action, params_json, response_json, http_status, credits_used, result_count, created_at, sync_status, error_message, synced_at, updated_at, job_id, upstream_platform, upstream_username', { count: 'exact' })
+      .select('id, platform, action, params_json, response_json, http_status, credits_used, result_count, created_at', { count: 'exact' })
       .order('created_at', { ascending: false })
       .range(from, from + data.pageSize - 1);
     if (data.platform) query = query.eq('platform', data.platform);
@@ -43,6 +43,11 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
         const apiStatus = typeof payload['status_code'] === 'number' ? payload['status_code'] : row.http_status;
         const failed = row.http_status >= 400 || apiStatus >= 400 || payload['status'] === 'error';
         const detail = payload['message'] ?? payload['detail'];
+        // The table stores only the raw response, so sync metadata is derived from it.
+        const upstreamData = asRecord(payload['data']);
+        const jobId = typeof upstreamData['job_id'] === 'string' ? upstreamData['job_id'] : null;
+        const upstreamPlatform = typeof upstreamData['platform'] === 'string' ? upstreamData['platform'] : (typeof payload['platform'] === 'string' ? payload['platform'] : null);
+        const upstreamUsername = typeof upstreamData['username'] === 'string' ? upstreamData['username'] : null;
         return {
         id: row.id,
         platform: row.platform as SavedInstagramSearch['platform'],
@@ -53,13 +58,13 @@ export const listMonitoringSearches = createServerFn({ method: 'GET' })
         credits_used: row.credits_used,
         result_count: row.result_count,
         created_at: row.created_at,
-        sync_status: row.sync_status === 'failed' || failed ? 'failed' : 'success',
-        error_message: row.error_message ?? (failed ? (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : `HTTP ${apiStatus}`).slice(0, 500) : null),
-        synced_at: row.synced_at,
-        updated_at: row.updated_at,
-        job_id: row.job_id,
-        upstream_platform: row.upstream_platform,
-        upstream_username: row.upstream_username,
+        sync_status: failed ? 'failed' : 'success',
+        error_message: failed ? (typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : `HTTP ${apiStatus}`).slice(0, 500) : null,
+        synced_at: row.created_at,
+        updated_at: row.created_at,
+        job_id: jobId,
+        upstream_platform: upstreamPlatform,
+        upstream_username: upstreamUsername,
       }; }),
       total: count ?? 0,
       page: data.page,

@@ -10,17 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as CustomToolsRouteImport } from './routes/custom-tools'
+import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SavedSearchesRoute = SavedSearchesRouteImport.update({
-  id: '/saved-searches',
-  path: '/saved-searches',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustomToolsRoute = CustomToolsRouteImport.update({
@@ -28,35 +23,40 @@ const CustomToolsRoute = CustomToolsRouteImport.update({
   path: '/custom-tools',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SavedSearchesRoute = SavedSearchesRouteImport.update({
+  id: '/saved-searches',
+  path: '/saved-searches',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/custom-tools': typeof CustomToolsRoute
+  '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/custom-tools': typeof CustomToolsRoute
+  '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/custom-tools': typeof CustomToolsRoute
+  '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/saved-searches' | '/custom-tools'
+  fullPaths: '/' | '/custom-tools' | '/saved-searches'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/saved-searches' | '/custom-tools'
-  id: '__root__' | '/' | '/saved-searches' | '/custom-tools'
+  to: '/' | '/custom-tools' | '/saved-searches'
+  id: '__root__' | '/' | '/custom-tools' | '/saved-searches'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  SavedSearchesRoute: typeof SavedSearchesRoute
   CustomToolsRoute: typeof CustomToolsRoute
+  SavedSearchesRoute: typeof SavedSearchesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,13 +68,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/saved-searches': {
-      id: '/saved-searches'
-      path: '/saved-searches'
-      fullPath: '/saved-searches'
-      preLoaderRoute: typeof SavedSearchesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/custom-tools': {
       id: '/custom-tools'
       path: '/custom-tools'
@@ -82,13 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/saved-searches': {
+      id: '/saved-searches'
+      path: '/saved-searches'
+      fullPath: '/saved-searches'
+      preLoaderRoute: typeof SavedSearchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  SavedSearchesRoute: SavedSearchesRoute,
   CustomToolsRoute: CustomToolsRoute,
+  SavedSearchesRoute: SavedSearchesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

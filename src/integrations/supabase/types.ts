@@ -14,6 +14,106 @@ export type Database = {
   }
   public: {
     Tables: {
+      custom_tool_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          credits_used: number
+          custom_tool_id: string
+          error_message: string | null
+          id: string
+          platforms: string[]
+          request_config: NonNullable<Json>
+          result_summary: NonNullable<Json>
+          source_search_ids: string[]
+          status: string
+          total_results: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          credits_used?: number
+          custom_tool_id: string
+          error_message?: string | null
+          id?: string
+          platforms?: string[]
+          request_config?: NonNullable<Json>
+          result_summary?: NonNullable<Json>
+          source_search_ids?: string[]
+          status?: string
+          total_results?: number
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          credits_used?: number
+          custom_tool_id?: string
+          error_message?: string | null
+          id?: string
+          platforms?: string[]
+          request_config?: NonNullable<Json>
+          result_summary?: NonNullable<Json>
+          source_search_ids?: string[]
+          status?: string
+          total_results?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_tool_runs_custom_tool_id_fkey"
+            columns: ["custom_tool_id"]
+            isOneToOne: false
+            referencedRelation: "custom_tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      custom_tools: {
+        Row: {
+          analysis_config: NonNullable<Json>
+          created_at: string
+          description: string
+          id: string
+          name: string
+          platforms: string[]
+          source_search_ids: string[]
+          subject: string
+          subject_type: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis_config?: NonNullable<Json>
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          platforms?: string[]
+          source_search_ids?: string[]
+          subject: string
+          subject_type?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis_config?: NonNullable<Json>
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          platforms?: string[]
+          source_search_ids?: string[]
+          subject?: string
+          subject_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       instagram_searches: {
         Row: {
           action: string

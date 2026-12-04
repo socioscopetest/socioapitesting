@@ -25,7 +25,7 @@ const positiveWords = ['bagus','baik','puas','suka','cinta','hebat','mantap','ke
 const negativeWords = ['buruk','jelek','kecewa','benci','marah','gagal','bohong','penipuan','masalah','lambat','mahal','rusak','komplain','keluhan','ancaman','krisis','hoaks','scam','bad','hate','angry','terrible','worst','fraud','problem','disappointed','complaint','boycott','korupsi','skandal'];
 const crisisWords = ['ancaman','boikot','boikot','skandal','korupsi','penipuan','fraud','scam','viral','kecaman','kecelakaan','kebocoran','data breach','hoaks','fitnah','protes','demo','krisis','boycott','lawsuit','investigation','recall','kontaminasi'];
 function recordText(item: Record<string, unknown>) {
-  return [item.text,item.post,item.caption,item.title,item.description,item.content,item.message].filter(v => typeof v === 'string').join(' ').toLowerCase();
+  return [item['text'],item['post'],item['caption'],item['title'],item['description'],item['content'],item['message']].filter(v => typeof v === 'string').join(' ').toLowerCase();
 }
 function classifySentiment(text: string): { sentiment: Sentiment; score: number; positive: number; negative: number } {
   const positive = positiveWords.reduce((n,word) => n + (text.includes(word) ? 1 : 0), 0);
@@ -46,23 +46,23 @@ function intelligence(items: Array<Record<string, unknown>>) {
     const text = recordText(item);
     const result = classifySentiment(text);
     sentiments[result.sentiment]++;
-    const dateValue = item.published_at ?? item.publish_date ?? item.created_at ?? item.__created_at;
-    const date = typeof dateValue === 'number' ? new Date(dateValue > 1e12 ? dateValue : dateValue * 1000) : dateValue ? new Date(String(dateValue)) : new Date(String(item.__created_at ?? Date.now()));
+    const dateValue = item['published_at'] ?? item['publish_date'] ?? item['created_at'] ?? item['__created_at'];
+    const date = typeof dateValue === 'number' ? new Date(dateValue > 1e12 ? dateValue : dateValue * 1000) : dateValue ? new Date(String(dateValue)) : new Date(String(item['__created_at'] ?? Date.now()));
     const day = Number.isNaN(date.getTime()) ? 'Unknown' : date.toISOString().slice(0,10);
     daily[day] = (daily[day] ?? 0) + 1;
     const hits = crisisWords.filter(word => text.includes(word));
-    if (hits.length) crisis.push({ text: text.slice(0,240), hits, platform: String(item.__platform ?? item.platform ?? 'unknown'), date: day });
-    const rawTags = Array.isArray(item.hashtags) ? item.hashtags : [];
+    if (hits.length) crisis.push({ text: text.slice(0,240), hits, platform: String(item['__platform'] ?? item['platform'] ?? 'unknown'), date: day });
+    const rawTags = Array.isArray(item['hashtags']) ? item['hashtags'] : [];
     const textTags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [];
     for (const raw of [...rawTags, ...textTags]) if (typeof raw === 'string') {
       const tag = raw.replace(/^#/,'').trim().toLowerCase();
       if (tag) hashtagCounts[tag] = (hashtagCounts[tag] ?? 0) + 1;
     }
-    const engagementValue = Number(item.engagement ?? 0) || (Number(item.likes ?? item.like_count ?? 0) + Number(item.comments ?? item.comment_count ?? 0) + Number(item.shares ?? item.share_count ?? 0));
+    const engagementValue = Number(item['engagement'] ?? 0) || (Number(item['likes'] ?? item['like_count'] ?? 0) + Number(item['comments'] ?? item['comment_count'] ?? 0) + Number(item['shares'] ?? item['share_count'] ?? 0));
     engagement += engagementValue;
     const tokens = [...new Set((text.match(/[\p{L}\p{N}_]{4,}/gu) ?? []).filter(word => !stopWords.has(word) && !/^\d+$/.test(word)))];
     for (const word of tokens) terms[word] = (terms[word] ?? 0) + 1;
-    datedTexts.push({ date: day, text: text.slice(0,240), tokens, platform: String(item.__platform ?? item.platform ?? 'unknown') });
+    datedTexts.push({ date: day, text: text.slice(0,240), tokens, platform: String(item['__platform'] ?? item['platform'] ?? 'unknown') });
   }
   const total = items.length;
   const positivePct = total ? sentiments.positive / total * 100 : 0;
@@ -150,7 +150,17 @@ function CustomToolsPage() {
       supabase.from('custom_tool_runs').select('id,custom_tool_id,status,platforms,total_results,credits_used,source_search_ids,error_message,created_at,completed_at').eq('user_id', id).order('created_at', { ascending: false }).limit(50),
     ]);
     if (toolResult.error) toast.error('Custom Tools gagal dimuat: ' + toolResult.error.message);
-    else setTools((toolResult.data ?? []).map(row => ({ ...row, platforms: Array.isArray(row.platforms) ? row.platforms as string[] : [], source_search_ids: row.source_search_ids ?? [] })));
+    else setTools((toolResult.data ?? []).map(row => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      subject_type: row.subject_type === 'topic' || row.subject_type === 'keyword' ? row.subject_type : 'brand',
+      subject: row.subject,
+      platforms: Array.isArray(row.platforms) ? row.platforms : [],
+      source_search_ids: Array.isArray(row.source_search_ids) ? row.source_search_ids : [],
+      analysis_config: asRecord(row.analysis_config),
+      created_at: row.created_at,
+    })));
     if (sourceResult.error) {
       console.error('Unable to load monitoring sources:', sourceResult.error.message);
       toast.error('Sumber monitoring gagal dimuat. Periksa akses database.');
@@ -213,9 +223,10 @@ function CustomToolsPage() {
     setCreating(false); setSelectedTool(null); await loadWorkspace(userId);
   }
   function editTool(tool: ToolRecord) {
-    setSelectedTool(tool); setName(tool.name); setDescription(tool.description); setSubjectType(tool.subject_type); setSubject(tool.subject); setCompetitorName(String(tool.analysis_config?.competitor_name ?? '')); setSelectedSources(tool.source_search_ids); setSelectedPlatforms(tool.platforms); setCreating(true);
+    setSelectedTool(tool); setName(tool.name); setDescription(tool.description); setSubjectType(tool.subject_type); setSubject(tool.subject); setCompetitorName(String(tool.analysis_config?.['competitor_name'] ?? '')); setSelectedSources(tool.source_search_ids); setSelectedPlatforms(tool.platforms); setCreating(true);
   }
   async function deleteTool(tool: ToolRecord) {
+    if (!userId) { setAuthOpen(true); return; }
     if (!window.confirm('Hapus Custom Tool ini? Data monitoring sumber tidak akan dihapus.')) return;
     const { error } = await supabase.from('custom_tools').delete().eq('id', tool.id).eq('user_id', userId);
     if (error) toast.error('Tool tidak dapat dihapus: ' + error.message);
@@ -277,11 +288,11 @@ function CustomToolsPage() {
           },
         } });
         const payload = asRecord(JSON.parse(response.payloadJSON || '{}'));
-        const billing = asRecord(payload.billing);
-        const count = Array.isArray(payload.data) ? payload.data.length : 0;
-        const credits = Number(billing.credit_used ?? billing.credits_used ?? 0) || 0;
-        const message = typeof payload.message === 'string' ? payload.message : null;
-        const success = response.http_status >= 200 && response.http_status < 400 && payload.status !== 'error' && Boolean(response.synced_search_id) && !response.sync_error;
+        const billing = asRecord(payload['billing']);
+        const count = Array.isArray(payload['data']) ? payload['data'].length : 0;
+        const credits = Number(billing['credit_used'] ?? billing['credits_used'] ?? 0) || 0;
+        const message = typeof payload['message'] === 'string' ? payload['message'] : null;
+        const success = response.http_status >= 200 && response.http_status < 400 && payload['status'] !== 'error' && Boolean(response.synced_search_id) && !response.sync_error;
         if (success && response.synced_search_id) sourceIds.push(response.synced_search_id);
         else errors.push(`${platform}: ${message || `HTTP ${response.http_status}`}${response.sync_error ? ' (gagal menyimpan hasil)' : ''}`);
         totalResults += success ? count : 0;
@@ -327,20 +338,20 @@ function CustomToolsPage() {
   const availableSources = sources.filter(source => platformFilter === 'all' || source.platform === platformFilter);
   const activeTool = selectedTool && !creating ? selectedTool : null;
   const dashboardSources = activeTool ? sources.filter(source => activeTool.source_search_ids.includes(source.id)) : selectedSourcesData;
-  const dashboardItems = dashboardSources.flatMap(source => getItems(asRecord(source.response_json)).map(item => ({ ...item, __platform: source.platform, __created_at: source.created_at, __source_query: [asRecord(source.params_json).keyword, asRecord(source.params_json).username, asRecord(source.params_json).name].filter(value => typeof value === 'string').join(' ').toLowerCase() })));
+  const dashboardItems: Array<Record<string, unknown>> = dashboardSources.flatMap(source => getItems(asRecord(source.response_json)).map(item => ({ ...item, __platform: source.platform, __created_at: source.created_at, __source_query: [asRecord(source.params_json)['keyword'], asRecord(source.params_json)['username'], asRecord(source.params_json)['name']].filter(value => typeof value === 'string').join(' ').toLowerCase() })));
   const dashboardTotal = dashboardSources.reduce((sum, source) => sum + (source.result_count || 0), 0);
   const platformSummary = Object.entries(dashboardSources.reduce<Record<string, number>>((acc, source) => { acc[source.platform] = (acc[source.platform] ?? 0) + source.result_count; return acc; }, {}));
-  const competitorQuery = String(activeTool?.analysis_config?.competitor_name ?? '').toLowerCase();
-  const brandItems = dashboardItems.filter(item => !competitorQuery || !String(item.__source_query ?? '').includes(competitorQuery));
-  const competitorItems = dashboardItems.filter(item => !!competitorQuery && String(item.__source_query ?? '').includes(competitorQuery));
+  const competitorQuery = String(activeTool?.analysis_config?.['competitor_name'] ?? '').toLowerCase();
+  const brandItems = dashboardItems.filter(item => !competitorQuery || !String(item['__source_query'] ?? '').includes(competitorQuery));
+  const competitorItems = dashboardItems.filter(item => !!competitorQuery && String(item['__source_query'] ?? '').includes(competitorQuery));
   const brandAnalysis = intelligence(brandItems);
   const competitorAnalysis = intelligence(competitorItems);
   const trendMax = Math.max(1,...brandAnalysis.days.map(([,count])=>count));
   const visibleDashboardItems = [...dashboardItems]
-    .filter(item => feedPlatformFilter === 'all' || String(item.__platform) === feedPlatformFilter)
+    .filter(item => feedPlatformFilter === 'all' || String(item['__platform']) === feedPlatformFilter)
     .sort((a,b) => {
       const dateOf = (item: Record<string, unknown>) => {
-        const value = item.published_at ?? item.publish_date ?? item.created_at ?? item.__created_at;
+        const value = item['published_at'] ?? item['publish_date'] ?? item['created_at'] ?? item['__created_at'];
         const parsed = typeof value === 'number' ? new Date(value > 1e12 ? value : value * 1000) : new Date(String(value ?? 0));
         return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
       };
@@ -383,7 +394,7 @@ function CustomToolsPage() {
           <div className="mt-5 grid gap-4 md:grid-cols-2"><label className="grid gap-1.5 text-xs font-medium">Tool name<Input value={name} onChange={e => setName(e.target.value)} placeholder="Contoh: Brand Reputation Monitor"/></label><label className="grid gap-1.5 text-xs font-medium">Brand / Topic / Keyword<Input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Contoh: SocioScope, kopi, pemilu"/></label><label className="grid gap-1.5 text-xs font-medium">Description<Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Tujuan analisis (opsional)"/></label><label className="grid gap-1.5 text-xs font-medium">Competitor name (optional)<Input value={competitorName} onChange={e => setCompetitorName(e.target.value)} placeholder="Nama kompetitor untuk perbandingan"/></label><label className="grid gap-1.5 text-xs font-medium">Subject type<select value={subjectType} onChange={e => setSubjectType(e.target.value as typeof subjectType)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="brand">My Brand</option><option value="topic">My Topic</option><option value="keyword">My Keyword</option></select></label></div>
           <div className="mt-5"><h3 className="text-sm font-semibold">Live SocioAPI platforms</h3><p className="mt-1 text-xs text-muted-foreground">Pilih platform yang akan dipanggil saat tombol Run dijalankan. Pencarian memakai keyword Custom Tool dan rentang 7 hari terakhir.</p><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(platformLabels).filter(([key]) => key !== 'core').map(([key,label]) => <label key={key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3 text-xs"><input type="checkbox" checked={selectedPlatforms.includes(key)} onChange={e => setSelectedPlatforms(current => e.target.checked ? [...current,key] : current.filter(item => item !== key))} className="h-4 w-4 accent-primary"/><span>{label}</span></label>)}</div></div>
           <div className="mt-5"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Select saved data sources</h3><div className="flex gap-2"><select value={platformFilter} onChange={e => setPlatformFilter(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-xs"><option value="all">All platforms</option>{Object.entries(platformLabels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select><span className="text-xs text-muted-foreground">{selectedSources.length} selected</span></div></div>
-            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{availableSources.length ? availableSources.map(source => <label key={source.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 hover:border-primary/50"><input type="checkbox" checked={selectedSources.includes(source.id)} onChange={e => setSelectedSources(current => e.target.checked ? [...current, source.id] : current.filter(id => id !== source.id))} className="h-4 w-4 accent-primary"/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{platformLabels[source.platform] ?? source.platform} · {source.action.replaceAll('_',' ')}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{display(asRecord(source.params_json).keyword ?? asRecord(source.params_json).username ?? asRecord(source.params_json).name)} · {new Date(source.created_at).toLocaleString('id-ID')}</span></span><span className="text-xs text-muted-foreground">{source.result_count} results</span></label>) : <p className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Belum ada data monitoring tersimpan yang dapat dipilih. Jalankan pencarian terlebih dahulu.</p>}</div>
+            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">{availableSources.length ? availableSources.map(source => <label key={source.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3 hover:border-primary/50"><input type="checkbox" checked={selectedSources.includes(source.id)} onChange={e => setSelectedSources(current => e.target.checked ? [...current, source.id] : current.filter(id => id !== source.id))} className="h-4 w-4 accent-primary"/><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{platformLabels[source.platform] ?? source.platform} · {source.action.replaceAll('_',' ')}</span><span className="mt-1 block truncate text-[11px] text-muted-foreground">{display(asRecord(source.params_json)['keyword'] ?? asRecord(source.params_json)['username'] ?? asRecord(source.params_json)['name'])} · {new Date(source.created_at).toLocaleString('id-ID')}</span></span><span className="text-xs text-muted-foreground">{source.result_count} results</span></label>) : <p className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Belum ada data monitoring tersimpan yang dapat dipilih. Jalankan pencarian terlebih dahulu.</p>}</div>
           </div>
           <div className="mt-5 flex justify-end"><Button onClick={() => void saveTool()} disabled={saving}>{saving ? <Loader2 className="animate-spin"/> : <Sparkles size={15}/>}Save & Build Dashboard</Button></div>
         </section>}
@@ -395,22 +406,22 @@ function CustomToolsPage() {
               <div className="flex items-center gap-2"><span className="rounded-full border border-border px-3 py-1 text-xs">{visibleDashboardItems.length} / {dashboardItems.length} postingan</span><select aria-label="Filter platform postingan" value={feedPlatformFilter} onChange={event => setFeedPlatformFilter(event.target.value)} className="h-9 rounded-md border border-input bg-background px-3 text-xs"><option value="all">Semua platform</option>{platformSummary.map(([platform]) => <option key={platform} value={platform}>{platformLabels[platform] ?? platform}</option>)}</select></div>
             </div>
             {visibleDashboardItems.length ? <div className="mt-4 grid gap-3 xl:grid-cols-2">{visibleDashboardItems.slice(0,50).map((item,index) => {
-              const author = String(item.author_name ?? item.author_username ?? 'Akun tidak diketahui');
-              const username = typeof item.author_username === 'string' ? item.author_username : null;
-              const postText = item.text ?? item.caption ?? item.title ?? item.description ?? item.content ?? item.message;
-              const hashtags = Array.isArray(item.hashtags) ? item.hashtags.filter((tag): tag is string => typeof tag === 'string').slice(0,8) : [];
-              const postUrl = safePostUrl(item.url ?? item.permalink ?? item.post_url);
-              const published = item.published_at ?? item.publish_date ?? item.created_at ?? item.__created_at;
-              const likes = Number(item.likes ?? item.like_count ?? 0) || 0;
-              const comments = Number(item.comments ?? item.comment_count ?? item.replies ?? 0) || 0;
-              const shares = Number(item.shares ?? item.share_count ?? 0) || 0;
-              const views = Number(item.views ?? item.view_count ?? 0) || 0;
-              return <article key={String(item.__platform) + ':' + String(item.original_id ?? item.id ?? index)} className="rounded-lg border border-border p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold">{platformLabels[String(item.__platform)] ?? item.__platform}</span><time className="text-[10px] text-muted-foreground">{formatPostDate(published)}</time></div>
+              const author = String(item['author_name'] ?? item['author_username'] ?? 'Akun tidak diketahui');
+              const username = typeof item['author_username'] === 'string' ? item['author_username'] : null;
+              const postText = item['text'] ?? item['caption'] ?? item['title'] ?? item['description'] ?? item['content'] ?? item['message'];
+              const hashtags = Array.isArray(item['hashtags']) ? item['hashtags'].filter((tag): tag is string => typeof tag === 'string').slice(0,8) : [];
+              const postUrl = safePostUrl(item['url'] ?? item['permalink'] ?? item['post_url']);
+              const published = item['published_at'] ?? item['publish_date'] ?? item['created_at'] ?? item['__created_at'];
+              const likes = Number(item['likes'] ?? item['like_count'] ?? 0) || 0;
+              const comments = Number(item['comments'] ?? item['comment_count'] ?? item['replies'] ?? 0) || 0;
+              const shares = Number(item['shares'] ?? item['share_count'] ?? 0) || 0;
+              const views = Number(item['views'] ?? item['view_count'] ?? 0) || 0;
+              return <article key={String(item['__platform']) + ':' + String(item['original_id'] ?? item['id'] ?? index)} className="rounded-lg border border-border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold">{platformLabels[String(item['__platform'])] ?? String(item['__platform'])}</span><time className="text-[10px] text-muted-foreground">{formatPostDate(published)}</time></div>
                 <div className="mt-3 flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{author}</p>{username && <p className="truncate text-xs text-muted-foreground">@{username}</p>}</div>{postUrl && <a href={postUrl} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline">Buka postingan <ExternalLink size={12}/></a>}</div>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{display(postText ?? 'Konten ini tidak memiliki teks/caption.')}</p>
                 {hashtags.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{hashtags.map((tag,i)=><span key={tag+i} className="rounded-full bg-secondary px-2 py-1 text-[10px]">#{tag.replace(/^#/,'')}</span>)}</div>}
-                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-3 text-[10px] text-muted-foreground"><span className="inline-flex items-center gap-1"><Heart size={12}/>{likes.toLocaleString('id-ID')}</span><span className="inline-flex items-center gap-1"><MessageCircle size={12}/>{comments.toLocaleString('id-ID')}</span><span className="inline-flex items-center gap-1"><Repeat2 size={12}/>{shares.toLocaleString('id-ID')}</span>{views > 0 && <span className="inline-flex items-center gap-1"><Eye size={12}/>{views.toLocaleString('id-ID')}</span>}<span className="ml-auto">Engagement {Number(item.engagement ?? likes+comments+shares).toLocaleString('id-ID')}</span></div>
+                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-3 text-[10px] text-muted-foreground"><span className="inline-flex items-center gap-1"><Heart size={12}/>{likes.toLocaleString('id-ID')}</span><span className="inline-flex items-center gap-1"><MessageCircle size={12}/>{comments.toLocaleString('id-ID')}</span><span className="inline-flex items-center gap-1"><Repeat2 size={12}/>{shares.toLocaleString('id-ID')}</span>{views > 0 && <span className="inline-flex items-center gap-1"><Eye size={12}/>{views.toLocaleString('id-ID')}</span>}<span className="ml-auto">Engagement {Number(item['engagement'] ?? likes+comments+shares).toLocaleString('id-ID')}</span></div>
               </article>;
             })}</div> : <div className="mt-5 rounded-lg border border-dashed border-border py-12 text-center"><Database className="mx-auto text-muted-foreground" size={24}/><p className="mt-3 text-sm font-medium">Belum ada postingan tersimpan untuk ditampilkan</p><p className="mt-1 text-xs text-muted-foreground">Jalankan pencarian live SocioAPI dan pastikan hasil berhasil disimpan ke database.</p></div>}
             {visibleDashboardItems.length > 50 && <p className="mt-3 text-center text-xs text-muted-foreground">Menampilkan 50 postingan terbaru dari {visibleDashboardItems.length} hasil.</p>}
@@ -432,8 +443,9 @@ function CustomToolsPage() {
           <div className="mt-4 grid gap-4 lg:grid-cols-2"><div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Sentiment distribution</h4><div className="mt-4 space-y-3">{(['positive','neutral','negative'] as const).map(key=><div key={key}><div className="mb-1 flex justify-between text-xs capitalize"><span>{key}</span><span>{brandAnalysis.sentiments[key]} · {(key==='positive'?brandAnalysis.positivePct:key==='negative'?brandAnalysis.negativePct:brandAnalysis.neutralPct).toFixed(1)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${key==='positive'?brandAnalysis.positivePct:key==='negative'?brandAnalysis.negativePct:brandAnalysis.neutralPct}%`}}/></div></div>)}</div><p className="mt-3 text-[10px] text-muted-foreground">Klasifikasi menggunakan kata/frasa positif dan negatif Bahasa Indonesia & Inggris. Sarkasme, konteks, dan negasi kompleks perlu verifikasi manusia.</p></div>
           <div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Trend detection · daily volume</h4>{brandAnalysis.days.length?<div className="mt-4 space-y-2">{brandAnalysis.days.slice(-14).map(([day,count])=><div key={day} className="flex items-center gap-2 text-[10px]"><span className="w-20 shrink-0 text-muted-foreground">{day}</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width:`${count/trendMax*100}%`}}/></div><span className="w-6 text-right">{count}</span></div>)}</div>:<p className="mt-4 text-xs text-muted-foreground">Belum ada tanggal publikasi yang dapat dianalisis.</p>}<p className="mt-3 text-xs text-muted-foreground">Perubahan volume 7 hari vs 7 hari sebelumnya: {brandAnalysis.trend===null?'Data belum cukup':`${brandAnalysis.trend>0?'+':''}${brandAnalysis.trend}%`}</p></div></div>
           <div className="mt-4 grid gap-4 lg:grid-cols-2"><div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Top topics & keywords</h4><div className="mt-3 flex flex-wrap gap-2">{brandAnalysis.topTerms.length?brandAnalysis.topTerms.map(([term,count])=><span key={term} className="rounded-full bg-secondary px-3 py-1 text-xs">#{term} <span className="text-muted-foreground">{count}</span></span>):<p className="text-xs text-muted-foreground">Belum ada kata kunci.</p>}</div></div><div className="rounded-lg border border-border p-4"><h4 className="text-sm font-semibold">Crisis intelligence signals</h4><p className="mt-1 text-xs text-muted-foreground">Deteksi kata pemicu isu, bukan konfirmasi insiden.</p><div className="mt-3 max-h-44 space-y-2 overflow-y-auto">{brandAnalysis.crisis.length?brandAnalysis.crisis.slice(0,8).map((signal,i)=><div key={i} className="rounded-md bg-secondary/50 p-2"><div className="mb-1 flex flex-wrap gap-1">{signal.hits.map(hit=><span key={hit} className="rounded bg-background px-2 py-0.5 text-[10px]">{hit}</span>)}<span className="ml-auto text-[10px] text-muted-foreground">{signal.platform}</span></div><p className="text-xs">{signal.text}</p></div>):<p className="text-xs text-muted-foreground">Tidak ditemukan kata pemicu pada data yang dipilih.</p>}</div></div></div>
-          <div className="mt-4 rounded-lg border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-semibold">Competitor Analysis</h4><p className="text-xs text-muted-foreground">{activeTool.analysis_config?.competitor_name? `Perbandingan indikatif terhadap ${String(activeTool.analysis_config.competitor_name)}`:'Tambahkan nama kompetitor saat membuat atau mengedit tool.'}</p></div></div>{activeTool.analysis_config?.competitor_name?<div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-md bg-secondary/50 p-3"><p className="text-xs text-muted-foreground">{activeTool.subject}</p><p className="mt-1 text-2xl font-bold">{brandAnalysis.total}</p><p className="text-[10px] text-muted-foreground">records · reputation {brandAnalysis.reputation??'—'}/100</p><p className="mt-1 text-xs">Positive {brandAnalysis.positivePct.toFixed(1)}% · Negative {brandAnalysis.negativePct.toFixed(1)}%</p></div><div className="rounded-md bg-secondary/50 p-3"><p className="text-xs text-muted-foreground">{String(activeTool.analysis_config.competitor_name)}</p><p className="mt-1 text-2xl font-bold">{competitorAnalysis.total}</p><p className="text-[10px] text-muted-foreground">records · reputation {competitorAnalysis.reputation??'—'}/100</p><p className="mt-1 text-xs">Positive {competitorAnalysis.positivePct.toFixed(1)}% · Negative {competitorAnalysis.negativePct.toFixed(1)}%</p></div></div>:<p className="mt-3 text-xs text-muted-foreground">Untuk hasil kompetitor yang valid, pilih juga data monitoring yang memang dicari menggunakan keyword atau akun kompetitor.</p>}</div>
+          <div className="mt-4 rounded-lg border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-semibold">Competitor Analysis</h4><p className="text-xs text-muted-foreground">{activeTool.analysis_config?.['competitor_name']? `Perbandingan indikatif terhadap ${String(activeTool.analysis_config['competitor_name'])}`:'Tambahkan nama kompetitor saat membuat atau mengedit tool.'}</p></div></div>{activeTool.analysis_config?.['competitor_name']?<div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-md bg-secondary/50 p-3"><p className="text-xs text-muted-foreground">{activeTool.subject}</p><p className="mt-1 text-2xl font-bold">{brandAnalysis.total}</p><p className="text-[10px] text-muted-foreground">records · reputation {brandAnalysis.reputation??'—'}/100</p><p className="mt-1 text-xs">Positive {brandAnalysis.positivePct.toFixed(1)}% · Negative {brandAnalysis.negativePct.toFixed(1)}%</p></div><div className="rounded-md bg-secondary/50 p-3"><p className="text-xs text-muted-foreground">{String(activeTool.analysis_config['competitor_name'])}</p><p className="mt-1 text-2xl font-bold">{competitorAnalysis.total}</p><p className="text-[10px] text-muted-foreground">records · reputation {competitorAnalysis.reputation??'—'}/100</p><p className="mt-1 text-xs">Positive {competitorAnalysis.positivePct.toFixed(1)}% · Negative {competitorAnalysis.negativePct.toFixed(1)}%</p></div></div>:<p className="mt-3 text-xs text-muted-foreground">Untuk hasil kompetitor yang valid, pilih juga data monitoring yang memang dicari menggunakan keyword atau akun kompetitor.</p>}</div>
         </div><div className="mt-5 rounded-lg border border-border p-4"><h3 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 size={15}/>Data by platform</h3>{platformSummary.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{platformSummary.map(([key,count]) => <div key={key}><div className="mb-1 flex justify-between text-xs"><span>{platformLabels[key] ?? key}</span><span>{count} postingan</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{width: (dashboardTotal ? Math.min(100,count/dashboardTotal*100) : 0) + '%'}}/></div></div>)}</div> : <p className="mt-4 text-xs text-muted-foreground">Belum ada sumber data dipilih.</p>}</div>
+        </section>}
         {!creating && !activeTool && <section className="mt-7"><div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Wrench size={16}/>Your custom tools</div>{loading ? <div className="flex justify-center py-16 text-sm text-muted-foreground"><Loader2 className="mr-2 animate-spin"/>Loading workspace…</div> : tools.length ? <div className="grid gap-3 md:grid-cols-2">{tools.map(tool => <article key={tool.id} className="rounded-xl border border-border bg-card p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><span className="text-[10px] font-semibold uppercase tracking-wider text-primary">{tool.subject_type} intelligence</span><h2 className="mt-1 truncate text-base font-bold">{tool.name}</h2><p className="mt-1 text-xs text-muted-foreground">{tool.subject} · {tool.platforms.length} platforms · {tool.source_search_ids.length} data sources</p><p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{tool.description || 'Custom social intelligence dashboard'}</p></div><div className="flex gap-1"><Button size="icon" variant="ghost" onClick={() => editTool(tool)} aria-label="Edit tool">Edit</Button><Button size="icon" variant="ghost" className="text-destructive" onClick={() => void deleteTool(tool)} aria-label="Delete tool"><Trash2 size={14}/></Button></div></div><Button className="mt-4 w-full" variant="outline" onClick={() => { setAiResult(null); setSelectedTool(tool); setCreating(false); }}>Open dashboard</Button></article>)}</div> : <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center"><Wrench size={28} className="mx-auto text-muted-foreground"/><h2 className="mt-3 text-base font-bold">Start building your intelligence tools</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Create your first tool using existing monitoring searches. Your saved data is reused, so opening a dashboard does not spend new SocioAPI credits.</p><Button className="mt-5" onClick={resetForm}><Plus size={15}/>Create your first tool</Button></div>}</section>}
       </main>
     </div>

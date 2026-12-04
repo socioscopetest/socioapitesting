@@ -71,7 +71,7 @@ function ApiTestingPage() {
     <div className="min-h-screen lg:flex">
       <AppSidebar />
 
-      <div className="min-w-0 flex-1">
+      <div className="app-main min-w-0 flex-1">
         <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
           <div className="flex items-center gap-2 text-sm font-semibold"><FlaskConical className="h-4 w-4 text-primary"/>SocioScope Testing</div>
           <Button variant="outline" size="sm" onClick={()=>setSidebarOpen(value=>!value)} aria-label={sidebarOpen?'Tutup menu':'Buka menu'}>{sidebarOpen?<X className="h-4 w-4"/>:<Menu className="h-4 w-4"/>}Menu</Button>

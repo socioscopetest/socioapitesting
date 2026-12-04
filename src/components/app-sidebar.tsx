@@ -1,5 +1,20 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Activity, Bookmark, Wrench, FlaskConical, BookOpen, Globe2 } from 'lucide-react';
+import {
+  Activity, Bookmark, Wrench, FlaskConical, FileText, Globe2, Music2,
+  Instagram, Facebook, Youtube, AtSign, Newspaper, Radio, CircleHelp, UserRound, Coins,
+} from 'lucide-react';
+
+const platforms = [
+  { label: 'TikTok', icon: Music2 },
+  { label: 'Instagram', icon: Instagram },
+  { label: 'Facebook', icon: Facebook },
+  { label: 'YouTube', icon: Youtube },
+  { label: 'Threads', icon: AtSign },
+  { label: 'X / Twitter', icon: Activity },
+  { label: 'News', icon: Newspaper },
+  { label: 'TV Broadcast', icon: Radio },
+  { label: 'Radio Broadcast', icon: Radio },
+];
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: state => state.location.pathname });
@@ -9,18 +24,34 @@ export function AppSidebar() {
     { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
     { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
   ] as const;
+
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">
-    <div className="sidebar-brand-row"><Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5}/></Link></div>
+    <div className="sidebar-brand-row">
+      <Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5}/></Link>
+      <div className="credit-badge sidebar-credit-badge" title="Saldo SocioAPI ditampilkan pada Dashboard setelah sinkronisasi billing.">
+        <Coins size={14}/><strong className="font-mono">—</strong>
+      </div>
+    </div>
     <nav className="sidebar-primary-nav" aria-label="Menu utama">
-      {items.map(item => { const Icon = item.icon; const active = pathname === item.to; return <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={`sidebar-nav-item ${active ? 'sidebar-nav-active' : ''}`}><Icon size={16}/><span>{item.label}</span></Link>; })}
+      {items.map(item => {
+        const Icon = item.icon;
+        const active = pathname === item.to;
+        return <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={`sidebar-nav-item ${active ? 'sidebar-nav-active' : ''}`}>
+          <Icon size={16}/><span>{item.label}</span>
+        </Link>;
+      })}
     </nav>
     <div className="sidebar-platforms">
       <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
       <div className="sidebar-source-count">9 supported sources</div>
-      {['TikTok','Instagram','Facebook','YouTube','Threads','X / Twitter','News','TV Broadcast','Radio Broadcast'].map(label => <div key={label} className="sidebar-platform-item"><span>{label}</span><span className="sidebar-supported">●</span></div>)}
+      {platforms.map(({ label, icon: Icon }) => <div key={label} className="sidebar-platform-item">
+        <Icon size={16}/><span>{label}</span><span className="sidebar-supported">●</span>
+      </div>)}
     </div>
     <div className="sidebar-bottom">
-      <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><BookOpen size={16}/><span>Dokumentasi SocioAPI</span></a>
+      <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><FileText size={16}/><span>Dokumentasi SocioAPI</span></a>
+      <Link to="/" className="sidebar-nav-item"><CircleHelp size={16}/><span>Bantuan</span></Link>
+      <Link to="/" className="sidebar-nav-item"><UserRound size={16}/><span>Akun workspace</span></Link>
     </div>
   </aside>;
 }

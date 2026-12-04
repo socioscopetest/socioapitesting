@@ -328,6 +328,7 @@ function Index() {
         <Button variant="ghost" className="sidebar-nav-item sidebar-nav-active" onClick={() => { window.history.replaceState(null, '', '/'); document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }); }}><LayoutDashboard size={16}/><span>Dashboard</span></Button>
         <Link to="/saved-searches" className="sidebar-nav-item"><Bookmark size={16}/><span>Saved searches</span></Link>
         <Link to="/custom-tools" className="sidebar-nav-item"><Wrench size={16}/><span>Custom Tools</span></Link>
+        <Link to="/api-testing" className="sidebar-nav-item"><FlaskConical size={16}/><span>SocioAPI Testing Lab</span></Link>
       </div>
       <div className="sidebar-platforms">
         <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>

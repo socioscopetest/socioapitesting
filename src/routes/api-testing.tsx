@@ -18,7 +18,7 @@ function ApiTestingPage() {
   const [livePlatform,setLivePlatform] = useState<Platform>('instagram');
   const [liveKeyword,setLiveKeyword] = useState('socioapi testing');
   const [liveBusy,setLiveBusy] = useState(false);
-  const [liveReport,setLiveReport] = useState<{httpStatus:number;resultCount:number;reportedCredits:number|null;checks:Array<{label:string;passed:boolean;detail:string}>;message:string}|null>(null);
+  const [liveReport,setLiveReport] = useState<{httpStatus:number;resultCount:number;reportedCredits:number|null;billingDelta:number|null;checks:Array<{label:string;passed:boolean;detail:string}>;message:string}|null>(null);
   const negativeCount = results.filter(item => item.category === 'negative').length;
   const passed = results.filter(item => item.passed).length;
   const grouped = useMemo(() => {
@@ -41,17 +41,19 @@ function ApiTestingPage() {
       const charge = billing.credit_used ?? billing.credits_used;
       const reportedCredits = typeof charge === 'number' && Number.isFinite(charge) ? charge : null;
       const saved = response.synced_search_id ? await verifyMonitoringSearchPersistence({ data: { id: response.synced_search_id } }) : { ok: false as const, found: false, message: 'Server tidak mengembalikan ID record tersimpan.' };
+      const after = await getSocioAPIBilling();
+      const billingDelta = before.ok && after.ok ? Number((before.billing.remaining_credits - after.billing.remaining_credits).toFixed(4)) : null;
       const apiOk = response.http_status >= 200 && response.http_status < 300 && payload.status !== 'error' && (typeof payload.status_code !== 'number' || payload.status_code < 400);
-      setLiveReport({ httpStatus: response.http_status, resultCount: data.length, reportedCredits, message: typeof payload.message === 'string' ? payload.message : 'Probe selesai.', checks: [
+      setLiveReport({ httpStatus: response.http_status, resultCount: data.length, reportedCredits, billingDelta, message: typeof payload.message === 'string' ? payload.message : 'Probe selesai.', checks: [
         { label: 'HTTP response', passed: response.http_status >= 200 && response.http_status < 300, detail: 'HTTP ' + response.http_status },
         { label: 'SocioAPI application status', passed: apiOk, detail: String(payload.status ?? payload.status_code ?? 'Status tidak tersedia') },
         { label: 'Response data shape', passed: Array.isArray(payload.data), detail: Array.isArray(payload.data) ? data.length + ' item pada data[]; data kosong tidak otomatis gagal.' : 'Field data[] tidak ditemukan.' },
         { label: 'Supabase persistence readback', passed: saved.ok && saved.found, detail: saved.found ? 'Record berhasil dibaca ulang untuk pengguna yang sama.' : saved.message },
         { label: 'Explicit credit usage', passed: reportedCredits !== null, detail: reportedCredits === null ? 'SocioAPI tidak melaporkan credit_used secara eksplisit.' : reportedCredits + ' kredit dilaporkan oleh response.' },
-        { label: 'Billing balance snapshot', passed: before.ok, detail: before.ok ? 'Saldo awal: ' + before.billing.remaining_credits + '. Saldo akhir dapat dibandingkan melalui endpoint billing.' : 'Saldo awal tidak dapat dibaca: ' + before.message },
+        { label: 'Billing balance snapshot', passed: billingDelta !== null, detail: billingDelta === null ? 'Saldo sebelum/sesudah tidak lengkap.' : 'Perubahan saldo teramati: ' + billingDelta + ' kredit; dapat mencakup aktivitas lain yang berjalan bersamaan.' },
       ] });
     } catch (error) {
-      setLiveReport({ httpStatus: 0, resultCount: 0, reportedCredits: null, message: error instanceof Error ? error.message : 'Live probe gagal.', checks: [{ label: 'Live integration probe', passed: false, detail: error instanceof Error ? error.message : 'Unknown error' }] });
+      setLiveReport({ httpStatus: 0, resultCount: 0, reportedCredits: null, billingDelta: null, message: error instanceof Error ? error.message : 'Live probe gagal.', checks: [{ label: 'Live integration probe', passed: false, detail: error instanceof Error ? error.message : 'Unknown error' }] });
     } finally { setLiveBusy(false); }
   }
   return <main className="min-h-screen bg-background text-foreground">
@@ -92,7 +94,7 @@ function ApiTestingPage() {
           <input aria-label="Keyword live test" className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm" value={liveKeyword} onChange={event=>setLiveKeyword(event.target.value)} maxLength={200} placeholder="Keyword pengujian"/>
           <Button onClick={runLiveProbe} disabled={liveBusy || !liveKeyword.trim()}>{liveBusy?'Menjalankan…':'Jalankan 1 Live Test'}</Button>
         </div>
-        {liveReport && <div className="mt-4 space-y-3"><div className="grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">HTTP</p><p className="text-xl font-semibold">{liveReport.httpStatus || '—'}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Hasil ditemukan</p><p className="text-xl font-semibold">{liveReport.resultCount}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Credit usage dilaporkan</p><p className="text-xl font-semibold">{liveReport.reportedCredits ?? 'Tidak tersedia'}</p></div></div><p className="text-sm text-muted-foreground">{liveReport.message}</p>{liveReport.checks.map((check,index)=><div key={index} className="flex items-start gap-3 rounded-lg border p-3"><span className="mt-0.5">{check.passed?<CheckCircle2 className="h-5 w-5 text-emerald-600"/>:<XCircle className="h-5 w-5 text-destructive"/>}</span><div><p className="text-sm font-medium">{check.label}</p><p className="text-xs text-muted-foreground">{check.detail}</p></div></div>)}</div>}
+        {liveReport && <div className="mt-4 space-y-3"><div className="grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">HTTP</p><p className="text-xl font-semibold">{liveReport.httpStatus || '—'}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Hasil ditemukan</p><p className="text-xl font-semibold">{liveReport.resultCount}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Credit dilaporkan / delta saldo</p><p className="text-xl font-semibold">{liveReport.reportedCredits ?? '—'} / {liveReport.billingDelta ?? '—'}</p></div></div><p className="text-sm text-muted-foreground">{liveReport.message}</p>{liveReport.checks.map((check,index)=><div key={index} className="flex items-start gap-3 rounded-lg border p-3"><span className="mt-0.5">{check.passed?<CheckCircle2 className="h-5 w-5 text-emerald-600"/>:<XCircle className="h-5 w-5 text-destructive"/>}</span><div><p className="text-sm font-medium">{check.label}</p><p className="text-xs text-muted-foreground">{check.detail}</p></div></div>)}</div>}
       </section>
       <section className="space-y-4"><div><h2 className="text-lg font-semibold">Endpoint Coverage Registry</h2><p className="text-sm text-muted-foreground">Daftar berikut merefleksikan route yang saat ini tertanam di aplikasi. Status dokumentasi tetap belum terverifikasi sampai dicocokkan dengan katalog resmi SocioAPI.</p></div>
         {grouped.map(([category,items])=><div key={category} className="overflow-hidden rounded-xl border bg-card"><div className="border-b px-4 py-3 font-semibold capitalize">{category.replaceAll('-',' ')} <span className="ml-2 text-xs font-normal text-muted-foreground">{items.length} route</span></div><div className="divide-y">{items.map(endpoint=><div key={endpoint.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><div><p className="text-sm font-medium">{endpoint.platform.toUpperCase()} · {endpoint.label}</p><p className="font-mono text-xs text-muted-foreground">{endpoint.path}</p><p className="mt-1 text-xs text-muted-foreground">Wajib: {endpoint.required.join(', ') || 'tidak ada'}</p></div><span className="rounded-full border px-2 py-1 text-xs text-amber-700">Terintegrasi · docs belum diverifikasi</span></div>)}</div></div>)}

@@ -377,3 +377,22 @@ export const checkSocioAPIJobStream = createServerFn({ method: 'POST' })
       clearTimeout(timeout);
     }
   });
+
+/** Reads back one saved search owned by the authenticated user for live E2E verification. */
+export const verifyMonitoringSearchPersistence = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().trim().min(1).max(100) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from('monitoring_searches')
+      .select('id, platform, action, http_status, credits_used, result_count, created_at, response_json')
+      .eq('id', data.id)
+      .eq('user_id', context.userId)
+      .maybeSingle();
+    if (error) {
+      console.error('Unable to verify monitoring search persistence:', error.message);
+      return { ok: false as const, found: false, message: 'Tidak dapat membaca ulang record dari Supabase.' };
+    }
+    if (!row) return { ok: true as const, found: false, message: 'Record tidak ditemukan untuk pengguna yang sedang login.' };
+    return { ok: true as const, found: true, record: row };
+  });

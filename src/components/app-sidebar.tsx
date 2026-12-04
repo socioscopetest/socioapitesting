@@ -16,7 +16,7 @@ const platforms = [
   { label: 'Radio Broadcast', icon: Radio },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ credits = null }: { credits?: number | null }) {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const items = [
     { to: '/', label: 'Dashboard', icon: Activity },
@@ -29,7 +29,7 @@ export function AppSidebar() {
     <div className="sidebar-brand-row">
       <Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5}/></Link>
       <div className="credit-badge sidebar-credit-badge" title="Saldo SocioAPI ditampilkan pada Dashboard setelah sinkronisasi billing.">
-        <Coins size={14}/><strong className="font-mono">—</strong>
+        <Coins size={14}/><strong className="font-mono">{credits === null ? "N/A" : credits.toLocaleString("en-US", { maximumFractionDigits: 2 })}</strong>
       </div>
     </div>
     <nav className="sidebar-primary-nav" aria-label="Menu utama">

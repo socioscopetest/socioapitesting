@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Activity, ShieldAlert, CheckCircle2, XCircle, Database, Globe, FlaskConical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { runLocalTestSuite, implementedEndpointRegistry, type LocalTestResult } from '@/features/monitoring/testing';
@@ -43,6 +44,6 @@ function ApiTestingPage() {
     </div>
   </main>;
 }
-function Metric({icon,label,value,detail}:{icon:React.ReactNode;label:string;value:string;detail:string}) {
+function Metric({icon,label,value,detail}:{icon:ReactNode;label:string;value:string;detail:string}) {
  return <div className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="mt-3 text-2xl font-bold">{value}</p><p className="mt-1 text-xs text-muted-foreground">{detail}</p></div>;
 }

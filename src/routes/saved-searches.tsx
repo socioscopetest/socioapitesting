@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { AppSidebar } from '@/components/app-sidebar';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, ArrowLeft, Bookmark, Database, Loader2, RefreshCw, Search, Clock3, Coins, Trash2, ChevronLeft, ChevronRight, CircleCheck, CircleAlert, Zap, Globe2, Layers, FileText, UserRound, Radio, Wrench } from 'lucide-react';
@@ -127,27 +128,8 @@ function SavedSearchesPage() {
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   return <div className="min-h-screen">
-    <aside className="app-rail" aria-label="Navigasi dashboard">
-      <div className="sidebar-brand-row"><Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5} /></Link><div className="credit-badge sidebar-credit-badge" title={billingError || 'Saldo SocioAPI · sinkronisasi otomatis setiap 60 detik'}><Coins size={14} /><strong className="font-mono">{credits === null ? (billingLoading ? '…' : 'N/A') : credits.toLocaleString('en-US', { maximumFractionDigits: 2 })}</strong></div></div>
-      <nav className="sidebar-primary-nav" aria-label="Menu utama">
-        <Link to="/" className="sidebar-nav-item"><Activity size={16}/><span>Dashboard</span></Link>
-        <Link to="/saved-searches" aria-current="page" className="sidebar-nav-item sidebar-nav-active"><Bookmark size={16}/><span>Saved searches</span></Link>
-        <Link to="/custom-tools" className="sidebar-nav-item"><Wrench size={16}/><span>Custom Tools</span></Link>
-      </nav>
-      <div className="sidebar-platforms">
-        <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
-        <div className="sidebar-source-count">9 supported sources</div>
-        {[
-          ['TikTok','♪'],['Instagram','◎'],['Facebook','f'],['YouTube','▶'],['Threads','@'],['X / Twitter','@'],['News','▤'],['TV Broadcast','◉'],['Radio Broadcast','◉']
-        ].map(([label,mark]) => <Link key={label} to="/" className="sidebar-platform-item"><span className="w-4 text-center text-muted-foreground">{mark}</span><span>{label}</span><span className="sidebar-supported">●</span></Link>)}
-        <div className="sidebar-section-heading sidebar-core-heading"><Layers size={13}/><span>SOCIOAPI CORE</span></div>
-        <Link to="/" className="sidebar-platform-item"><FileText size={16}/><span>Post Omnichannel</span></Link>
-        <Link to="/" className="sidebar-platform-item"><UserRound size={16}/><span>Profile Omnichannel</span></Link>
-        <Link to="/" className="sidebar-platform-item"><Radio size={16}/><span>TV/Radio Broadcast</span></Link>
-        <Link to="/" className="sidebar-platform-item"><Activity size={16}/><span>Check Status Request Data</span></Link>
-      </div>
-      <div className="sidebar-bottom"><Link to="/" className="sidebar-nav-item"><ArrowLeft size={16}/><span>Kembali ke Dashboard</span></Link></div>
-    </aside>
+    <AppSidebar />
+
     <div className="app-main">
       <header className="topbar"><div className="flex items-center gap-2 text-[11px]"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><span className="font-semibold">Saved searches</span></div><Link to="/" className="text-xs text-muted-foreground hover:text-foreground">Dashboard →</Link></header>
       <main className="dashboard mx-auto w-full max-w-6xl px-5 py-9 md:px-8">

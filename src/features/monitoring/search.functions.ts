@@ -396,3 +396,74 @@ export const verifyMonitoringSearchPersistence = createServerFn({ method: 'POST'
     if (!row) return { ok: true as const, found: false, message: 'Record tidak ditemukan untuk pengguna yang sedang login.' };
     return { ok: true as const, found: true, record: row };
   });
+
+
+/** Stores Daily Digest query QA separately from production digest editions. */
+export const saveDigestQueryValidation = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    query_id: z.string().trim().min(1).max(40),
+    category: z.string().trim().min(1).max(120),
+    subtopic: z.string().trim().min(1).max(200),
+    query_expression: z.string().trim().min(1).max(1000),
+    window_start: z.string().datetime(),
+    window_end: z.string().datetime(),
+    http_status: z.number().int().nullable(),
+    api_status: z.string().max(100).nullable(),
+    result_count: z.number().int().min(0),
+    credits_reported: z.number().nullable(),
+    billing_before: z.number().nullable(),
+    billing_after: z.number().nullable(),
+    billing_delta: z.number().nullable(),
+    sample_articles: z.array(z.record(z.string(), z.unknown())).max(20),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const { data: row, error } = await db.from('digest_query_validations').insert({
+      ...data,
+      user_id: context.userId,
+      relevance_decision: 'pending',
+      activation_status: 'disabled',
+    }).select('id, query_id, created_at, relevance_decision, activation_status').single();
+    if (error) {
+      console.error('Unable to save digest query validation:', error.message);
+      throw new Error('Hasil validasi tidak dapat disimpan ke database.');
+    }
+    return { ok: true as const, validation: row };
+  });
+
+export const listDigestQueryValidations = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as any;
+    const { data, error } = await db.from('digest_query_validations')
+      .select('id, query_id, category, subtopic, query_expression, window_start, window_end, http_status, api_status, result_count, credits_reported, billing_before, billing_after, billing_delta, sample_articles, relevance_decision, relevance_notes, activation_status, created_at')
+      .eq('user_id', context.userId)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw new Error('Riwayat validasi Daily Digest tidak dapat dibaca.');
+    return { validations: data ?? [] };
+  });
+
+export const updateDigestQueryValidationDecision = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    id: z.string().uuid(),
+    relevance_decision: z.enum(['relevant', 'needs_revision', 'irrelevant']),
+    relevance_notes: z.string().max(2000).optional(),
+    activation_status: z.enum(['disabled', 'approved']),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    if (data.activation_status === 'approved' && data.relevance_decision !== 'relevant') {
+      throw new Error('Query hanya dapat diaktifkan setelah keputusan relevansi = relevant.');
+    }
+    const db = context.supabase as any;
+    const { data: row, error } = await db.from('digest_query_validations')
+      .update({ relevance_decision: data.relevance_decision, relevance_notes: data.relevance_notes ?? null, activation_status: data.activation_status })
+      .eq('id', data.id)
+      .eq('user_id', context.userId)
+      .select('id, relevance_decision, activation_status')
+      .maybeSingle();
+    if (error || !row) throw new Error('Keputusan validasi tidak dapat disimpan.');
+    return { ok: true as const, validation: row };
+  });

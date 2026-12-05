@@ -6,7 +6,7 @@ import { asRecord } from '@/features/monitoring/data';
 import { digestQueryRegistry } from '@/features/digest/query-registry';
 import { apifyRequest } from './apify.server';
 import {
-  APIFY_ACTOR_ID, APIFY_ACTOR_NAME, buildActorInput, isTerminal, mapArticle, nextRunState,
+  APIFY_ACTOR_ID, APIFY_ACTOR_NAME, buildActorInput, buildBusinessTopicInput, businessTopicRunSchema, isTerminal, mapArticle, nextRunState,
   parseRunCost, partitionDuplicates, queryEditSchema, runRequestSchema,
 } from './logic';
 
@@ -59,6 +59,24 @@ export const startApifyQaRun = createServerFn({ method: 'POST' })
     const status = nextRunState('READY', body['status']);
     const { data: saved, error: saveError } = await context.supabase.from('apify_digest_runs').insert({
       user_id: context.userId, query_id: query.id, environment: 'qa', apify_run_id: str(body['id']),
+      actor_id: APIFY_ACTOR_ID, actor_name: APIFY_ACTOR_NAME, dataset_id: str(body['defaultDatasetId']),
+      status, input: input as JsonObj, started_at: str(body['startedAt']), status_message: str(body['statusMessage']),
+    }).select('id').single();
+    if (saveError) throw new Error(`Run dimulai di Apify (${str(body['id'])}) tetapi gagal disimpan: ${saveError.message}`);
+    return { id: saved.id, status };
+  });
+
+
+/** Starts a QA-only scrape of Google's official Business topic; no keyword registry row is involved. */
+export const startApifyBusinessTopicQaRun = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => businessTopicRunSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const input = buildBusinessTopicInput(data);
+    const body = asRecord(asRecord(await apifyRequest(`/acts/${APIFY_ACTOR_ID}/runs?maxItems=${input['maxItems']}`, { method: 'POST', body: input }))['data']);
+    const status = nextRunState('READY', body['status']);
+    const { data: saved, error: saveError } = await context.supabase.from('apify_digest_runs').insert({
+      user_id: context.userId, query_id: null, environment: 'qa', apify_run_id: str(body['id']),
       actor_id: APIFY_ACTOR_ID, actor_name: APIFY_ACTOR_NAME, dataset_id: str(body['defaultDatasetId']),
       status, input: input as JsonObj, started_at: str(body['startedAt']), status_message: str(body['statusMessage']),
     }).select('id').single();

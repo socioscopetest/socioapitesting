@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  APIFY_LANGUAGE, buildActorInput, dedupeKey, isTerminal, nextRunState,
+  APIFY_LANGUAGE, buildActorInput, buildBusinessTopicInput, dedupeKey, isTerminal, nextRunState,
   normalizeUrl, parseRunCost, partitionDuplicates, runRequestSchema, assertEnvironment,
 } from './logic';
 
@@ -22,6 +22,19 @@ describe('Digest Apify logic', () => {
     expect(input.fetchArticlePage).toBe(false);
     expect(input).not.toHaveProperty('country');
     expect(input).not.toHaveProperty('openEndedDateRange');
+  });
+
+  it('uses the official Google News BUSINESS topic without a keyword query', () => {
+    const input=buildBusinessTopicInput({maxItems:20,dateFrom:'2026-12-01',dateTo:'2026-12-06'});
+    expect(input.query).toBe('');
+    expect(input.topics).toEqual(['BUSINESS']);
+    expect(input.language).toBe('ID:id');
+    expect(input.maxItems).toBe(20);
+    expect(input.fetchArticleDetails).toBe(false);
+    expect(input.fetchArticlePage).toBe(false);
+    expect(input.dateFrom).toBe('2026-12-01');
+    expect(input.dateTo).toBe('2026-12-06');
+    expect(input).not.toHaveProperty('country');
   });
 
   it('maps supported open-ended range as a duration string, not a boolean', () => {

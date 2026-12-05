@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
-  Activity, Bookmark, Wrench, FlaskConical, FileText, Globe2, Music2, Newspaper,
+  Activity, Bookmark, Wrench, FlaskConical, FileText, Globe2, Music2,
   Instagram, Facebook, Youtube, AtSign, Newspaper, Radio, CircleHelp, UserRound, Coins,
 } from 'lucide-react';
 

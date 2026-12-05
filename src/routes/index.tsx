@@ -14,6 +14,7 @@ import { checkSocioAPIHost, checkSocioAPIRequestStatus, checkSocioAPIJobStream, 
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
 import { ResultCard } from '@/features/monitoring/results';
 import { AuthDialog } from '@/features/auth/auth-dialog';
+import { AppSidebar } from '@/components/app-sidebar';
 import { asRecord, display, getItems, numberValue, creditsUsed, dateWIB, emptyResult, responseError, latencyDisplay, emptyResultsMessage, type Platform, type Action, type ApiResult, type Item, type SavedInstagramSearch } from '@/features/monitoring/data';
 
 export const Route = createFileRoute('/')({
@@ -322,14 +323,15 @@ function Index() {
     <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} onLovableSignIn={signIn} />
   </div>;
   return <div className="min-h-screen">
-    <aside className="app-rail" aria-label="Navigasi dashboard">
-      <div className="sidebar-brand-row"><a href="#dashboard" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5} /></a><div className="credit-badge sidebar-credit-badge" title={billingError || [billingDetails?.package_name, billingDetails ? "Used " + billingDetails.current_usage.toLocaleString("en-US") + " / " + billingDetails.monthly_limit.toLocaleString("en-US") : "", billingSyncedAt ? "Updated " + new Date(billingSyncedAt).toLocaleString() : "Not synchronized"].filter(Boolean).join(" · ")}><Coins size={14} /><strong className="font-mono">{credits === null ? (billingLoading ? "…" : "N/A") : credits.toLocaleString("en-US", { maximumFractionDigits: 2 })}</strong></div></div>
-      <div className="sidebar-primary-nav">
-        <Button variant="ghost" className="sidebar-nav-item sidebar-nav-active" onClick={() => { window.history.replaceState(null, '', '/'); document.getElementById('dashboard')?.scrollIntoView({ behavior: 'smooth' }); }}><LayoutDashboard size={16}/><span>Dashboard</span></Button>
-        <Link to="/saved-searches" className="sidebar-nav-item"><Bookmark size={16}/><span>Saved searches</span></Link>
-        <Link to="/custom-tools" className="sidebar-nav-item"><Wrench size={16}/><span>Custom Tools</span></Link>
-        <Link to="/api-testing" className="sidebar-nav-item"><FlaskConical size={16}/><span>SocioAPI Testing Lab</span></Link>
-      </div>
+    <AppSidebar
+      credits={credits}
+      creditTitle={billingError || [billingDetails?.package_name, billingDetails ? "Used " + billingDetails.current_usage.toLocaleString("en-US") + " / " + billingDetails.monthly_limit.toLocaleString("en-US") : "", billingSyncedAt ? "Updated " + new Date(billingSyncedAt).toLocaleString() : "Not synchronized"].filter(Boolean).join(" · ")}
+      footerContent={<>
+        <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><FileText size={16}/><span>Dokumentasi SocioAPI</span></a>
+        <Button variant="ghost" className="sidebar-nav-item" onClick={() => setHelp(true)}><CircleHelp size={16}/><span>Bantuan</span></Button>
+        <Button variant="ghost" className="sidebar-nav-item" onClick={() => setAuthOpen(true)}><UserRound size={16}/><span>{user ? 'Akun workspace' : 'Masuk'}</span></Button>
+      </>}
+    >
       <div className="sidebar-platforms">
         <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
         <div className="sidebar-source-count">9 supported sources</div>
@@ -404,12 +406,7 @@ function Index() {
         </div>}
         <Button type="button" variant="ghost" className={`sidebar-platform-item sidebar-status-item ${statusCheckMode ? 'sidebar-platform-active' : ''}`} onClick={() => { setStatusCheckMode(true); setResult(emptyResult()); setError(''); }} disabled={loading || statusLoading} aria-current={statusCheckMode ? 'page' : undefined}><Activity size={16}/><span>Check Status Request Data</span></Button>
       </div>
-      <div className="sidebar-bottom">
-        <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><FileText size={16}/><span>Dokumentasi SocioAPI</span></a>
-        <Button variant="ghost" className="sidebar-nav-item" onClick={() => setHelp(true)}><CircleHelp size={16}/><span>Bantuan</span></Button>
-        <Button variant="ghost" className="sidebar-nav-item" onClick={() => setAuthOpen(true)}><UserRound size={16}/><span>{user ? 'Akun workspace' : 'Masuk'}</span></Button>
-      </div>
-    </aside>
+    </AppSidebar>
     <div className="app-main">
       <header className="topbar"><div className="flex min-w-0 items-center gap-3"><div className="hidden items-center gap-2.5 text-[11px] xl:flex"><span className="text-muted-foreground">Workspace</span><ChevronRight size={12} className="text-muted-foreground" /><span className="font-semibold">Social Monitoring</span></div></div><div className="flex items-center gap-4"><span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><ShieldCheck size={13} className="text-primary" /> Secure connection</span><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} title={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} onClick={() => void updateTheme(theme === 'light' ? 'dark' : 'light')}><span className="sr-only">{theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'}</span>{theme === 'light' ? <Moon /> : <Sun />}</Button><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Notifikasi" title="Notifikasi" onClick={() => setNotifications(true)}><Bell /></Button><div className="h-5 border-l border-border" /><Button variant="ghost" size="icon" className="rounded-full bg-secondary text-[10px]" aria-label="Akun workspace" onClick={() => setAuthOpen(true)}>{user ? user.slice(0, 2).toUpperCase() : 'SC'}</Button></div></header>
       <main className="dashboard" id="dashboard">

@@ -39,10 +39,12 @@ export function buildActorInput(expression: string, req: Pick<RunRequest, 'maxIt
     maxItems: Math.min(QA_MAX_ITEMS, Math.max(1, Math.trunc(req.maxItems))),
     fetchArticleDetails: false,
     fetchArticlePage: false,
-    openEndedDateRange: req.openEndedDateRange,
   };
-  if (req.dateFrom) input['dateFrom'] = req.dateFrom;
-  if (req.dateTo && !req.openEndedDateRange) input['dateTo'] = req.dateTo;
+  if (req.openEndedDateRange) input['openEndedDateRange'] = '7d';
+  else {
+    if (req.dateFrom) input['dateFrom'] = req.dateFrom;
+    if (req.dateTo) input['dateTo'] = req.dateTo;
+  }
   return input;
 }
 

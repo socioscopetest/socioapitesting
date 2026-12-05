@@ -25,6 +25,7 @@ export function AppSidebar({ credits = null, creditTitle, children, footerConten
     { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
     { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
     { to: '/daily-digest', label: 'Daily Digest', icon: Newspaper },
+    { to: '/digest-apify', label: 'Digest Apify', icon: Newspaper },
   ] as const;
 
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">

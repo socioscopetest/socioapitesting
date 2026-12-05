@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchGoogleNewsBusinessSnapshot } from './google-news-business.functions';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, CheckCircle2, Plus, RefreshCw, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 
@@ -84,6 +85,21 @@ export function GoogleNewsBusinessEditor() {
     loadSnapshots().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat snapshot.'); });
     return () => { active = false; };
   }, [loadSnapshots]);
+
+  async function fetchLiveSnapshot() {
+    const confirmed = window.confirm(
+      'PENGAMBILAN LIVE GOOGLE NEWS BISNIS\\n\\nHalaman Google News Bisnis akan diambil melalui browser Firecrawl. Setiap scrape dapat menggunakan kredit Firecrawl pada akun yang API key-nya dikonfigurasi di Vercel Preview.\\n\\nHasil akan disimpan sebagai snapshot QA baru dan tidak mengubah Daily Digest atau SocioAPI. Lanjutkan?'
+    );
+    if (!confirmed) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await fetchGoogleNewsBusinessSnapshot({ data: { confirmCredits: true } });
+      await loadSnapshots(result.snapshotId);
+      setNotice('Pengambilan live berhasil: ' + result.cardCount + ' card dan ' + result.articleCount + ' artikel tersimpan. Kredit Firecrawl: ' + (result.creditsUsed ?? 'tidak dilaporkan') + '.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Pengambilan Google News gagal.');
+    } finally { setBusy(false); }
+  }
 
   async function importSnapshot() {
     setBusy(true); setError(''); setNotice('');
@@ -211,11 +227,14 @@ export function GoogleNewsBusinessEditor() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="font-semibold">Google News Bisnis · Native card editor</h2>
           <p className="mt-1 text-sm text-muted-foreground">Snapshot tersimpan terpisah dari Article Store Apify. Editor ini tidak mengubah Daily Digest atau SocioAPI.</p></div>
-        <Button size="sm" variant="outline" onClick={() => void loadSnapshots().catch(cause => setError(String(cause)))} disabled={busy}><RefreshCw size={14} className="mr-2"/>Muat ulang</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => void fetchLiveSnapshot()} disabled={busy}><RefreshCw size={14} className="mr-2"/>{busy ? 'Mengambil…' : 'Ambil Berita Live'}</Button>
+          <Button size="sm" variant="outline" onClick={() => void loadSnapshots().catch(cause => setError(String(cause)))} disabled={busy}><RefreshCw size={14} className="mr-2"/>Muat ulang</Button>
+        </div>
       </div>
       <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
-        <strong>Pengambilan live satu klik belum terhubung.</strong>
-        <p className="mt-1 text-muted-foreground">Extractor Playwright QA menghasilkan struktur card yang benar. Sampai tersedia browser runtime server yang aman untuk menjalankannya, impor hasil JSON extractor di bawah ini. Tidak ada berita contoh atau hasil palsu yang ditampilkan.</p>
+        <strong>Browser-backed live capture · QA</strong>
+        <p className="mt-1 text-muted-foreground">Pengambilan menggunakan Firecrawl Browser API dengan halaman Google News Bisnis live. FIRECRAWL_API_KEY wajib tersedia di environment Preview Vercel. Setiap pengambilan dapat memakai kredit Firecrawl. Hanya tiga artikel pertama per card yang diambil otomatis.</p>
       </div>
       <label className="mt-4 block text-sm font-medium">Impor JSON dari extractor QA</label>
       <textarea value={importJson} onChange={event => setImportJson(event.target.value)} rows={5}

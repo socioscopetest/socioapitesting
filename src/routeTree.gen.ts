@@ -10,24 +10,15 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CustomToolsRouteImport } from './routes/custom-tools'
-import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as ApiTestingRouteImport } from './routes/api-testing'
+import { Route as CustomToolsRouteImport } from './routes/custom-tools'
 import { Route as DailyDigestRouteImport } from './routes/daily-digest'
+import { Route as DigestApifyRouteImport } from './routes/digest-apify'
+import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CustomToolsRoute = CustomToolsRouteImport.update({
-  id: '/custom-tools',
-  path: '/custom-tools',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SavedSearchesRoute = SavedSearchesRouteImport.update({
-  id: '/saved-searches',
-  path: '/saved-searches',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTestingRoute = ApiTestingRouteImport.update({
@@ -35,48 +26,86 @@ const ApiTestingRoute = ApiTestingRouteImport.update({
   path: '/api-testing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CustomToolsRoute = CustomToolsRouteImport.update({
+  id: '/custom-tools',
+  path: '/custom-tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DailyDigestRoute = DailyDigestRouteImport.update({
   id: '/daily-digest',
   path: '/daily-digest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DigestApifyRoute = DigestApifyRouteImport.update({
+  id: '/digest-apify',
+  path: '/digest-apify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SavedSearchesRoute = SavedSearchesRouteImport.update({
+  id: '/saved-searches',
+  path: '/saved-searches',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/custom-tools': typeof CustomToolsRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/api-testing': typeof ApiTestingRoute
+  '/custom-tools': typeof CustomToolsRoute
   '/daily-digest': typeof DailyDigestRoute
+  '/digest-apify': typeof DigestApifyRoute
+  '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/custom-tools': typeof CustomToolsRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/api-testing': typeof ApiTestingRoute
+  '/custom-tools': typeof CustomToolsRoute
   '/daily-digest': typeof DailyDigestRoute
+  '/digest-apify': typeof DigestApifyRoute
+  '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/custom-tools': typeof CustomToolsRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/api-testing': typeof ApiTestingRoute
+  '/custom-tools': typeof CustomToolsRoute
   '/daily-digest': typeof DailyDigestRoute
+  '/digest-apify': typeof DigestApifyRoute
+  '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/custom-tools' | '/saved-searches' | '/api-testing' | '/daily-digest'
+  fullPaths:
+    | '/'
+    | '/api-testing'
+    | '/custom-tools'
+    | '/daily-digest'
+    | '/digest-apify'
+    | '/saved-searches'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/custom-tools' | '/saved-searches' | '/api-testing' | '/daily-digest'
-  id: '__root__' | '/' | '/custom-tools' | '/saved-searches' | '/api-testing' | '/daily-digest'
+  to:
+    | '/'
+    | '/api-testing'
+    | '/custom-tools'
+    | '/daily-digest'
+    | '/digest-apify'
+    | '/saved-searches'
+  id:
+    | '__root__'
+    | '/'
+    | '/api-testing'
+    | '/custom-tools'
+    | '/daily-digest'
+    | '/digest-apify'
+    | '/saved-searches'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CustomToolsRoute: typeof CustomToolsRoute
-  SavedSearchesRoute: typeof SavedSearchesRoute
   ApiTestingRoute: typeof ApiTestingRoute
+  CustomToolsRoute: typeof CustomToolsRoute
   DailyDigestRoute: typeof DailyDigestRoute
+  DigestApifyRoute: typeof DigestApifyRoute
+  SavedSearchesRoute: typeof SavedSearchesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -88,25 +117,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/custom-tools': {
-      id: '/custom-tools'
-      path: '/custom-tools'
-      fullPath: '/custom-tools'
-      preLoaderRoute: typeof CustomToolsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/saved-searches': {
-      id: '/saved-searches'
-      path: '/saved-searches'
-      fullPath: '/saved-searches'
-      preLoaderRoute: typeof SavedSearchesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api-testing': {
       id: '/api-testing'
       path: '/api-testing'
       fullPath: '/api-testing'
       preLoaderRoute: typeof ApiTestingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/custom-tools': {
+      id: '/custom-tools'
+      path: '/custom-tools'
+      fullPath: '/custom-tools'
+      preLoaderRoute: typeof CustomToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/daily-digest': {
@@ -116,15 +138,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DailyDigestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/digest-apify': {
+      id: '/digest-apify'
+      path: '/digest-apify'
+      fullPath: '/digest-apify'
+      preLoaderRoute: typeof DigestApifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/saved-searches': {
+      id: '/saved-searches'
+      path: '/saved-searches'
+      fullPath: '/saved-searches'
+      preLoaderRoute: typeof SavedSearchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CustomToolsRoute: CustomToolsRoute,
-  SavedSearchesRoute: SavedSearchesRoute,
   ApiTestingRoute: ApiTestingRoute,
+  CustomToolsRoute: CustomToolsRoute,
   DailyDigestRoute: DailyDigestRoute,
+  DigestApifyRoute: DigestApifyRoute,
+  SavedSearchesRoute: SavedSearchesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

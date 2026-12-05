@@ -14,6 +14,368 @@ export type Database = {
   }
   public: {
     Tables: {
+      apify_digest_articles: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          environment: string
+          google_news_url: string | null
+          guid: string | null
+          id: string
+          image_url: string | null
+          last_seen_at: string
+          published_at: string | null
+          publisher_url: string | null
+          query_id: string | null
+          raw: NonNullable<Json>
+          run_id: string | null
+          seen_count: number
+          source: string | null
+          source_url: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          environment?: string
+          google_news_url?: string | null
+          guid?: string | null
+          id?: string
+          image_url?: string | null
+          last_seen_at?: string
+          published_at?: string | null
+          publisher_url?: string | null
+          query_id?: string | null
+          raw?: NonNullable<Json>
+          run_id?: string | null
+          seen_count?: number
+          source?: string | null
+          source_url?: string | null
+          title?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          environment?: string
+          google_news_url?: string | null
+          guid?: string | null
+          id?: string
+          image_url?: string | null
+          last_seen_at?: string
+          published_at?: string | null
+          publisher_url?: string | null
+          query_id?: string | null
+          raw?: NonNullable<Json>
+          run_id?: string | null
+          seen_count?: number
+          source?: string | null
+          source_url?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "apify_digest_articles_query_id_fkey"
+            columns: ["query_id"]
+            isOneToOne: false
+            referencedRelation: "apify_digest_queries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "apify_digest_articles_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "apify_digest_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      apify_digest_cluster_articles: {
+        Row: {
+          article_id: string
+          assigned_by: string
+          cluster_id: string
+          created_at: string
+          environment: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          article_id: string
+          assigned_by?: string
+          cluster_id: string
+          created_at?: string
+          environment: string
+          user_id: string
+        }
+        Update: {
+          article_id?: string
+          assigned_by?: string
+          cluster_id?: string
+          created_at?: string
+          environment?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "apify_digest_cluster_articles_article_id_environment_fkey"
+            columns: ["article_id", "environment"]
+            isOneToOne: false
+            referencedRelation: "apify_digest_articles"
+            referencedColumns: ["id", "environment"]
+          },
+          {
+            foreignKeyName: "apify_digest_cluster_articles_cluster_id_environment_fkey"
+            columns: ["cluster_id", "environment"]
+            isOneToOne: false
+            referencedRelation: "apify_digest_clusters"
+            referencedColumns: ["id", "environment"]
+          },
+        ]
+      }
+      apify_digest_clusters: {
+        Row: {
+          created_at: string
+          environment: string
+          id: string
+          keywords: string[]
+          method: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          environment?: string
+          id?: string
+          keywords?: string[]
+          method?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          environment?: string
+          id?: string
+          keywords?: string[]
+          method?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      apify_digest_queries: {
+        Row: {
+          category: string
+          created_at: string
+          expression: string
+          id: string
+          production_enabled: boolean
+          query_key: string
+          rationale: string
+          status: string
+          subtopic: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          expression: string
+          id?: string
+          production_enabled?: boolean
+          query_key: string
+          rationale?: string
+          status?: string
+          subtopic: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          expression?: string
+          id?: string
+          production_enabled?: boolean
+          query_key?: string
+          rationale?: string
+          status?: string
+          subtopic?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      apify_digest_query_validations: {
+        Row: {
+          created_at: string
+          expression: string
+          from_status: string | null
+          id: string
+          note: string
+          query_id: string
+          to_status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expression: string
+          from_status?: string | null
+          id?: string
+          note?: string
+          query_id: string
+          to_status: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expression?: string
+          from_status?: string | null
+          id?: string
+          note?: string
+          query_id?: string
+          to_status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "apify_digest_query_validations_query_id_fkey"
+            columns: ["query_id"]
+            isOneToOne: false
+            referencedRelation: "apify_digest_queries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      apify_digest_runs: {
+        Row: {
+          actor_id: string
+          actor_name: string
+          apify_run_id: string | null
+          cost_usd: number | null
+          created_at: string
+          dataset_id: string | null
+          duplicate_count: number
+          environment: string
+          error_message: string | null
+          finished_at: string | null
+          id: string
+          imported_at: string | null
+          input: NonNullable<Json>
+          inserted_count: number
+          item_count: number
+          query_id: string | null
+          started_at: string | null
+          stats: NonNullable<Json>
+          status: string
+          status_message: string | null
+          updated_at: string
+          usage: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          actor_name: string
+          apify_run_id?: string | null
+          cost_usd?: number | null
+          created_at?: string
+          dataset_id?: string | null
+          duplicate_count?: number
+          environment?: string
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          imported_at?: string | null
+          input?: NonNullable<Json>
+          inserted_count?: number
+          item_count?: number
+          query_id?: string | null
+          started_at?: string | null
+          stats?: NonNullable<Json>
+          status?: string
+          status_message?: string | null
+          updated_at?: string
+          usage?: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          actor_name?: string
+          apify_run_id?: string | null
+          cost_usd?: number | null
+          created_at?: string
+          dataset_id?: string | null
+          duplicate_count?: number
+          environment?: string
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          imported_at?: string | null
+          input?: NonNullable<Json>
+          inserted_count?: number
+          item_count?: number
+          query_id?: string | null
+          started_at?: string | null
+          stats?: NonNullable<Json>
+          status?: string
+          status_message?: string | null
+          updated_at?: string
+          usage?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "apify_digest_runs_query_id_fkey"
+            columns: ["query_id"]
+            isOneToOne: false
+            referencedRelation: "apify_digest_queries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      apify_digest_settings: {
+        Row: {
+          created_at: string
+          default_max_items: number
+          fetch_article_details: boolean
+          fetch_article_page: boolean
+          id: string
+          production_unlocked: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          default_max_items?: number
+          fetch_article_details?: boolean
+          fetch_article_page?: boolean
+          id?: string
+          production_unlocked?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          default_max_items?: number
+          fetch_article_details?: boolean
+          fetch_article_page?: boolean
+          id?: string
+          production_unlocked?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       custom_tool_runs: {
         Row: {
           completed_at: string | null

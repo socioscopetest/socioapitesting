@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CustomToolsRouteImport } from './routes/custom-tools'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
+import { Route as ApiTestingRouteImport } from './routes/api-testing'
+import { Route as DailyDigestRouteImport } from './routes/daily-digest'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,16 +30,30 @@ const SavedSearchesRoute = SavedSearchesRouteImport.update({
   path: '/saved-searches',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTestingRoute = ApiTestingRouteImport.update({
+  id: '/api-testing',
+  path: '/api-testing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DailyDigestRoute = DailyDigestRouteImport.update({
+  id: '/daily-digest',
+  path: '/daily-digest',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/custom-tools': typeof CustomToolsRoute
   '/saved-searches': typeof SavedSearchesRoute
+  '/api-testing': typeof ApiTestingRoute
+  '/daily-digest': typeof DailyDigestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/custom-tools': typeof CustomToolsRoute
   '/saved-searches': typeof SavedSearchesRoute
+  '/api-testing': typeof ApiTestingRoute
+  '/daily-digest': typeof DailyDigestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -47,16 +63,18 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/custom-tools' | '/saved-searches'
+  fullPaths: '/' | '/custom-tools' | '/saved-searches' | '/api-testing' | '/daily-digest'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/custom-tools' | '/saved-searches'
-  id: '__root__' | '/' | '/custom-tools' | '/saved-searches'
+  to: '/' | '/custom-tools' | '/saved-searches' | '/api-testing' | '/daily-digest'
+  id: '__root__' | '/' | '/custom-tools' | '/saved-searches' | '/api-testing' | '/daily-digest'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CustomToolsRoute: typeof CustomToolsRoute
   SavedSearchesRoute: typeof SavedSearchesRoute
+  ApiTestingRoute: typeof ApiTestingRoute
+  DailyDigestRoute: typeof DailyDigestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +100,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SavedSearchesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api-testing': {
+      id: '/api-testing'
+      path: '/api-testing'
+      fullPath: '/api-testing'
+      preLoaderRoute: typeof ApiTestingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/daily-digest': {
+      id: '/daily-digest'
+      path: '/daily-digest'
+      fullPath: '/daily-digest'
+      preLoaderRoute: typeof DailyDigestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +121,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CustomToolsRoute: CustomToolsRoute,
   SavedSearchesRoute: SavedSearchesRoute,
+  ApiTestingRoute: ApiTestingRoute,
+  DailyDigestRoute: DailyDigestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

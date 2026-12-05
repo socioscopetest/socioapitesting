@@ -8,7 +8,7 @@ export function parseDigestPublishedDate(value: unknown): Date | null {
 
   if (typeof value !== 'string' || !value.trim()) return null;
   const normalized = value.trim();
-  if (/^\\d{10}(?:\\d{3})?$/.test(normalized)) {
+  if (/^\d{10}(?:\d{3})?$/.test(normalized)) {
     const numeric = Number(normalized);
     const timestamp = normalized.length === 10 ? numeric * 1000 : numeric;
     const parsed = new Date(timestamp);

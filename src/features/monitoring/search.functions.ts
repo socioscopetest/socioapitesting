@@ -137,6 +137,35 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
  * Checks DNS/TLS/HTTP reachability of the SocioAPI host only.
  * It deliberately sends no API key and does not call a billable API route.
  */
+/** Authenticates the server-side Apify token without starting an Actor run. */
+export const checkApifyConnection = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const token = process.env['APIFY_API_TOKEN']?.trim();
+    if (!token) return { ok: false, message: 'APIFY_API_TOKEN belum dikonfigurasi pada environment server.' };
+    try {
+      const response = await fetch('https://api.apify.com/v2/users/me', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(10000),
+        redirect: 'manual',
+      });
+      const body = asRecord(await response.json().catch(() => ({})));
+      if (!response.ok) {
+        const detail = typeof body['error'] === 'object' && body['error'] !== null
+          ? asRecord(body['error'])['message'] : body['message'];
+        return { ok: false, http_status: response.status, message: typeof detail === 'string' ? detail.slice(0, 300) : `Apify menolak autentikasi (HTTP ${response.status}).` };
+      }
+      const data = asRecord(body['data']);
+      const username = typeof data['username'] === 'string' ? data['username'] : undefined;
+      const plan = typeof data['plan'] === 'string' ? data['plan'] : undefined;
+      return { ok: true, http_status: response.status, username, plan, message: 'Token diterima oleh Apify. Tidak ada Actor yang dijalankan.' };
+    } catch (cause) {
+      const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
+      return { ok: false, message: timedOut ? 'Pemeriksaan Apify timeout setelah 10 detik.' : 'Server tidak dapat menjangkau endpoint akun Apify.' };
+    }
+  });
+
 export const checkSocioAPIHost = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async () => {

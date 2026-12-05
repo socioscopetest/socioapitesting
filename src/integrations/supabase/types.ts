@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.18"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -388,6 +388,7 @@ export type Database = {
           request_config: NonNullable<Json>
           result_summary: NonNullable<Json>
           source_search_ids: string[]
+          started_at: string
           status: string
           total_results: number
           user_id: string
@@ -404,6 +405,7 @@ export type Database = {
           request_config?: NonNullable<Json>
           result_summary?: NonNullable<Json>
           source_search_ids?: string[]
+          started_at?: string
           status?: string
           total_results?: number
           user_id: string
@@ -419,6 +421,7 @@ export type Database = {
           request_config?: NonNullable<Json>
           result_summary?: NonNullable<Json>
           source_search_ids?: string[]
+          started_at?: string
           status?: string
           total_results?: number
           user_id?: string
@@ -440,7 +443,7 @@ export type Database = {
           description: string
           id: string
           name: string
-          platforms: string[]
+          platforms: NonNullable<Json>
           source_search_ids: string[]
           subject: string
           subject_type: string
@@ -454,10 +457,10 @@ export type Database = {
           description?: string
           id?: string
           name: string
-          platforms?: string[]
+          platforms?: NonNullable<Json>
           source_search_ids?: string[]
           subject: string
-          subject_type?: string
+          subject_type: string
           updated_at?: string
           user_id: string
         }
@@ -467,10 +470,243 @@ export type Database = {
           description?: string
           id?: string
           name?: string
-          platforms?: string[]
+          platforms?: NonNullable<Json>
           source_search_ids?: string[]
           subject?: string
           subject_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      digest_query_validations: {
+        Row: {
+          activation_status: string
+          api_status: string | null
+          billing_after: number | null
+          billing_before: number | null
+          billing_delta: number | null
+          category: string
+          created_at: string
+          credits_reported: number | null
+          http_status: number | null
+          id: string
+          query_expression: string
+          query_id: string
+          relevance_decision: string
+          relevance_notes: string | null
+          result_count: number
+          sample_articles: NonNullable<Json>
+          subtopic: string
+          user_id: string
+          window_end: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          activation_status?: string
+          api_status?: string | null
+          billing_after?: number | null
+          billing_before?: number | null
+          billing_delta?: number | null
+          category: string
+          created_at?: string
+          credits_reported?: number | null
+          http_status?: number | null
+          id?: string
+          query_expression: string
+          query_id: string
+          relevance_decision?: string
+          relevance_notes?: string | null
+          result_count?: number
+          sample_articles?: NonNullable<Json>
+          subtopic: string
+          user_id: string
+          window_end: string
+          window_start: string
+        }
+        Update: {
+          activation_status?: string
+          api_status?: string | null
+          billing_after?: number | null
+          billing_before?: number | null
+          billing_delta?: number | null
+          category?: string
+          created_at?: string
+          credits_reported?: number | null
+          http_status?: number | null
+          id?: string
+          query_expression?: string
+          query_id?: string
+          relevance_decision?: string
+          relevance_notes?: string | null
+          result_count?: number
+          sample_articles?: NonNullable<Json>
+          subtopic?: string
+          user_id?: string
+          window_end?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      google_news_business_articles: {
+        Row: {
+          article_type: string
+          article_url: string
+          card_id: string
+          created_at: string
+          id: string
+          image_url: string | null
+          is_edited: boolean
+          original_image_url: string | null
+          original_published_at: string | null
+          original_publisher: string | null
+          original_title: string | null
+          original_url: string | null
+          position: number
+          published_at: string | null
+          publisher: string | null
+          snapshot_id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          article_type: string
+          article_url: string
+          card_id: string
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_edited?: boolean
+          original_image_url?: string | null
+          original_published_at?: string | null
+          original_publisher?: string | null
+          original_title?: string | null
+          original_url?: string | null
+          position: number
+          published_at?: string | null
+          publisher?: string | null
+          snapshot_id: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          article_type?: string
+          article_url?: string
+          card_id?: string
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_edited?: boolean
+          original_image_url?: string | null
+          original_published_at?: string | null
+          original_publisher?: string | null
+          original_title?: string | null
+          original_url?: string | null
+          position?: number
+          published_at?: string | null
+          publisher?: string | null
+          snapshot_id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_news_business_articles_card_fk"
+            columns: ["card_id", "snapshot_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "google_news_business_cards"
+            referencedColumns: ["id", "snapshot_id", "user_id"]
+          },
+        ]
+      }
+      google_news_business_cards: {
+        Row: {
+          card_order: number
+          created_at: string
+          google_cluster_id: string | null
+          google_cluster_url: string | null
+          id: string
+          lead_original_title: string | null
+          snapshot_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          card_order: number
+          created_at?: string
+          google_cluster_id?: string | null
+          google_cluster_url?: string | null
+          id?: string
+          lead_original_title?: string | null
+          snapshot_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          card_order?: number
+          created_at?: string
+          google_cluster_id?: string | null
+          google_cluster_url?: string | null
+          id?: string
+          lead_original_title?: string | null
+          snapshot_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_news_business_cards_snapshot_id_fkey"
+            columns: ["snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "google_news_business_snapshots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_news_business_snapshots: {
+        Row: {
+          category_name: string
+          created_at: string
+          extraction_metadata: NonNullable<Json>
+          fetched_at: string
+          id: string
+          source_name: string
+          source_url: string
+          status: string
+          total_cards: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_name?: string
+          created_at?: string
+          extraction_metadata?: NonNullable<Json>
+          fetched_at?: string
+          id?: string
+          source_name?: string
+          source_url: string
+          status?: string
+          total_cards?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category_name?: string
+          created_at?: string
+          extraction_metadata?: NonNullable<Json>
+          fetched_at?: string
+          id?: string
+          source_name?: string
+          source_url?: string
+          status?: string
+          total_cards?: number
           updated_at?: string
           user_id?: string
         }
@@ -518,12 +754,19 @@ export type Database = {
           action: string
           created_at: string
           credits_used: number | null
+          error_message: string | null
           http_status: number
           id: string
+          job_id: string | null
           params_json: NonNullable<Json>
           platform: string
           response_json: NonNullable<Json>
           result_count: number
+          sync_status: string
+          synced_at: string | null
+          updated_at: string
+          upstream_platform: string | null
+          upstream_username: string | null
           user_id: string
         }
         ComputedFields: never
@@ -531,24 +774,38 @@ export type Database = {
           action: string
           created_at?: string
           credits_used?: number | null
+          error_message?: string | null
           http_status: number
           id?: string
+          job_id?: string | null
           params_json?: NonNullable<Json>
           platform: string
           response_json: NonNullable<Json>
           result_count?: number
+          sync_status?: string
+          synced_at?: string | null
+          updated_at?: string
+          upstream_platform?: string | null
+          upstream_username?: string | null
           user_id: string
         }
         Update: {
           action?: string
           created_at?: string
           credits_used?: number | null
+          error_message?: string | null
           http_status?: number
           id?: string
+          job_id?: string | null
           params_json?: NonNullable<Json>
           platform?: string
           response_json?: NonNullable<Json>
           result_count?: number
+          sync_status?: string
+          synced_at?: string | null
+          updated_at?: string
+          upstream_platform?: string | null
+          upstream_username?: string | null
           user_id?: string
         }
         Relationships: []

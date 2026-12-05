@@ -77,8 +77,13 @@ function DigestApifyPage() {
 
   useEffect(() => {
     let active=true;
-    Promise.all([refresh(),checkApifyConnection()]).then(([,connectionResult])=>{if(active)setConnection(connectionResult);})
-      .catch(cause=>{if(active)setError(errText(cause));})
+    (async()=>{
+      const {data:existing,error:queryError}=await db.from('apify_digest_queries').select('id').limit(1);
+      if(queryError)throw new Error(queryError.message);
+      if(!existing?.length)await seedApifyQueries();
+      const [,connectionResult]=await Promise.all([refresh(),checkApifyConnection()]);
+      if(active)setConnection(connectionResult);
+    })().catch(cause=>{if(active)setError(errText(cause));})
       .finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[refresh]);

@@ -9,6 +9,9 @@
  * - .UwIKyb entries are related perspectives in the same cluster
  * - a.jKHa4e links to Google's "more coverage" page for that cluster
  *
+ * The `articles` array is the complete numbered list for a card: lead first
+ * (position 1), followed by related coverage in Google DOM order.
+ *
  * These selectors are implementation details of Google News and must be
  * revalidated before production use.
  */
@@ -46,7 +49,9 @@ export async function extractGoogleNewsBusinessCards(page) {
         return {
           order,
           lead: articles[0] || null,
-          related: articles.slice(1),
+          // Render this list as 1..N: the lead story is deliberately repeated
+          // here as item 1, followed by Google's related articles.
+          articles,
           articleCount: articles.length,
           moreCoverageUrl: moreCoverage?.href || null,
         };

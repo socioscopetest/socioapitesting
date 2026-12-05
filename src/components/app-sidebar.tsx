@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
-  Activity, Bookmark, Wrench, FlaskConical, FileText, Globe2, Music2,
+  Activity, Bookmark, Wrench, FlaskConical, FileText, Globe2, Music2, Newspaper,
   Instagram, Facebook, Youtube, AtSign, Newspaper, Radio, CircleHelp, UserRound, Coins,
 } from 'lucide-react';
 
@@ -24,6 +24,7 @@ export function AppSidebar({ credits = null, creditTitle, children, footerConten
     { to: '/saved-searches', label: 'Saved searches', icon: Bookmark },
     { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
     { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
+    { to: '/daily-digest', label: 'Daily Digest', icon: Newspaper },
   ] as const;
 
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">

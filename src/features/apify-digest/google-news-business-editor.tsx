@@ -181,6 +181,12 @@ export function GoogleNewsBusinessEditor() {
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
+      for (const article of card.articles) {
+        if (!article.title.trim() || !article.article_url.trim()) throw new Error('Setiap artikel wajib memiliki judul dan URL.');
+        let url: URL;
+        try { url = new URL(article.article_url); } catch { throw new Error('URL artikel tidak valid.'); }
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('URL artikel harus menggunakan HTTP atau HTTPS.');
+      }
       const retainedIds = card.articles.map(article => article.id).filter(Boolean);
       const deleteQuery = db.from('google_news_business_articles').delete().eq('card_id', card.id);
       const { error: deleteError } = retainedIds.length

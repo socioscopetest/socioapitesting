@@ -62,3 +62,30 @@ The extracted cluster/article hierarchy corresponds to the rendered Google News 
 5. Review permitted access, rate limits, and operational/legal constraints before production automation.
 
 No paid Apify Actor was run and no scraping credits were used for this browser prototype.
+
+
+## QA card editor integration
+
+The QA branch now includes a dedicated **Google News Cards** tab in `/digest-apify` and a reusable editor at `src/features/apify-digest/google-news-business-editor.tsx`.
+
+- Imports the JSON array returned by `extractGoogleNewsBusinessCards(page)` into a new user-owned snapshot.
+- Stores each native cluster as a card and only the first three Google entries as automatic articles.
+- Allows editing title, URL, publisher, and publication time for positions 1–3.
+- Keeps the original extracted values for restore.
+- Adds/removes manual entries at position 4 and later.
+- Saves card/article edits in the three dedicated Supabase tables and reloads from the database.
+- Keeps this workspace separate from the Apify flat Article Store, Daily Digest, and SocioAPI.
+
+### Additional SQL required for article images
+
+The initial user-run SQL created the three tables without image URL columns. Before using the new editor, run this additive SQL in Supabase SQL Editor:
+
+```sql
+ALTER TABLE public.google_news_business_articles
+  ADD COLUMN IF NOT EXISTS original_image_url TEXT,
+  ADD COLUMN IF NOT EXISTS image_url TEXT;
+```
+
+### Remaining integration boundary
+
+The browser extractor is still a QA Playwright script that accepts a Playwright Page. The Vercel application does not yet have a configured server-side browser runtime or browser provider. The editor therefore imports the extractor's JSON output; it does **not** claim that the one-click live fetch is connected. Do not replace this with the flat Apify dataset, because that would lose Google's native story-cluster membership.

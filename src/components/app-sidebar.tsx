@@ -1,4 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import {
   Activity, Bookmark, Wrench, FlaskConical, FileText, Globe2, Music2,
   Instagram, Facebook, Youtube, AtSign, Newspaper, Radio, CircleHelp, UserRound, Coins,
@@ -16,7 +17,7 @@ const platforms = [
   { label: 'Radio Broadcast', icon: Radio },
 ];
 
-export function AppSidebar({ credits = null }: { credits?: number | null }) {
+export function AppSidebar({ credits = null, creditTitle, children, footerContent }: { credits?: number | null; creditTitle?: string; children?: ReactNode; footerContent?: ReactNode }) {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const items = [
     { to: '/', label: 'Dashboard', icon: Activity },
@@ -28,7 +29,7 @@ export function AppSidebar({ credits = null }: { credits?: number | null }) {
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">
     <div className="sidebar-brand-row">
       <Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5}/></Link>
-      <div className="credit-badge sidebar-credit-badge" title="Saldo SocioAPI ditampilkan pada Dashboard setelah sinkronisasi billing.">
+      <div className="credit-badge sidebar-credit-badge" title={creditTitle ?? "Saldo SocioAPI ditampilkan setelah sinkronisasi billing."}>
         <Coins size={14}/><strong className="font-mono">{credits === null ? "N/A" : credits.toLocaleString("en-US", { maximumFractionDigits: 2 })}</strong>
       </div>
     </div>
@@ -41,17 +42,17 @@ export function AppSidebar({ credits = null }: { credits?: number | null }) {
         </Link>;
       })}
     </nav>
-    <div className="sidebar-platforms">
+    {children ?? (<div className="sidebar-platforms">
       <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
       <div className="sidebar-source-count">9 supported sources</div>
       {platforms.map(({ label, icon: Icon }) => <div key={label} className="sidebar-platform-item">
         <Icon size={16}/><span>{label}</span><span className="sidebar-supported">●</span>
       </div>)}
-    </div>
-    <div className="sidebar-bottom">
+    </div>) }
+    {footerContent ?? (<div className="sidebar-bottom">
       <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><FileText size={16}/><span>Dokumentasi SocioAPI</span></a>
       <Link to="/" className="sidebar-nav-item"><CircleHelp size={16}/><span>Bantuan</span></Link>
       <Link to="/" className="sidebar-nav-item"><UserRound size={16}/><span>Akun workspace</span></Link>
-    </div>
+    </div>) }
   </aside>;
 }

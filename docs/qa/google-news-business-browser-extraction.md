@@ -42,10 +42,12 @@ Example first cluster:
 ## Display contract update
 Each card exposes:
 - `lead`: the lead article as a convenient featured-item reference.
-- `articles`: the complete ordered numbered list, with the lead article repeated as **item 1**, followed by related coverage in Google DOM order.
-- `articleCount`: count of entries in that numbered list (including the lead article).
+- `articles`: a maximum of **three automatically populated entries**: **#1** lead article, **#2** first related article, and **#3** second related article, preserving Google DOM order.
+- `articleCount`: count of automatic entries (maximum 3).
+- `manualArticles`: initially empty; the UI appends user-entered articles here as **#4 onward**.
+- `omittedGoogleArticleCount`: number of additional Google related entries intentionally not included in the automatic list.
 
-The UI should render `articles` as 1..N and must not prepend a second duplicate lead outside the list. This explicitly satisfies the requirement that the main article appears at number 1 in the related-articles list.
+The UI must not auto-fill positions #4 onward. It should provide manual input rows for article title and URL (with optional publisher/date metadata), plus an action to add another manual article. Manual entries are user-provided and must remain distinguishable from Google-extracted entries. Do not prepend a second duplicate lead outside the numbered list.
 
 ## Comparison and decision
 The extracted cluster/article hierarchy corresponds to the rendered Google News Business page's card layout and preserves DOM order and membership. This is materially different from the current Apify Actor output, which is a flat list and cannot represent these cluster boundaries.
@@ -54,8 +56,9 @@ The extracted cluster/article hierarchy corresponds to the rendered Google News 
 
 ## Remaining validation before database/UI integration
 1. Test scrolling/lazy-loaded content and determine whether the extractor captures the full page or only initially loaded cards.
-2. Add resilient fallbacks and a selector-drift detector; Google CSS classes are undocumented and can change.
-3. Confirm the exact required semantics: Google exposes story clusters (lead headline + related coverage), not an independently named topic taxonomy per cluster.
-4. Review permitted access, rate limits, and operational/legal constraints before production automation.
+2. Implement and validate the manual article-entry UI in the application; this QA extractor only reserves the `manualArticles` data field.
+3. Add resilient fallbacks and a selector-drift detector; Google CSS classes are undocumented and can change.
+4. Confirm the exact required semantics: Google exposes story clusters (lead headline + related coverage), not an independently named topic taxonomy per cluster.
+5. Review permitted access, rate limits, and operational/legal constraints before production automation.
 
 No paid Apify Actor was run and no scraping credits were used for this browser prototype.

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, CheckCircle2, Circle, Clock3, Database, FlaskConical, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -141,7 +142,7 @@ function DailyDigestPage() {
     </div></div></div></main>;
 }
 
-function Metric({icon,label,value,detail}:{icon:React.ReactNode;label:string;value:string;detail:string}) {
+function Metric({icon,label,value,detail}:{icon:ReactNode;label:string;value:string;detail:string}) {
   return <div className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="mt-2 text-xl font-semibold">{value}</p><p className="mt-1 text-xs text-muted-foreground">{detail}</p></div>;
 }
 function Mini({label,value}:{label:string;value:string}) { return <div className="rounded-md border p-2"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-sm font-semibold">{value}</p></div>; }

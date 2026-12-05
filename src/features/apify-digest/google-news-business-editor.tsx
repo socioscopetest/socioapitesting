@@ -161,6 +161,12 @@ export function GoogleNewsBusinessEditor() {
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
+      const retainedIds = card.articles.map(article => article.id).filter(Boolean);
+      const deleteQuery = db.from('google_news_business_articles').delete().eq('card_id', card.id);
+      const { error: deleteError } = retainedIds.length
+        ? await deleteQuery.not('id', 'in', '(' + retainedIds.join(',') + ')')
+        : await deleteQuery;
+      if (deleteError) throw new Error(deleteError.message);
       for (const article of card.articles) {
         if (!article.title.trim() || !article.article_url.trim()) throw new Error('Setiap artikel wajib memiliki judul dan URL.');
         let url: URL;
@@ -187,12 +193,6 @@ export function GoogleNewsBusinessEditor() {
           if (insertError) throw new Error(insertError.message);
           article.id = inserted.id;
         }
-      }
-      const ids = card.articles.map(article => article.id).filter(Boolean);
-      if (ids.length) {
-        const { error: deleteError } = await db.from('google_news_business_articles').delete()
-          .eq('card_id', card.id).not('id', 'in', `(${ids.join(',')})`);
-        if (deleteError) throw new Error(deleteError.message);
       }
       setNotice(`Card #${card.card_order} dan ${card.articles.length} artikel berhasil disimpan.`);
       await loadSnapshots(selectedSnapshot);

@@ -19,6 +19,7 @@ type ValidationRow = {
 const jakartaDate = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const numeric = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
+const publishedDate = (article: Record<string, unknown>): Date | null => { const value = article.published_at ?? article.created_at ?? article.date; if (typeof value !== 'string' && typeof value !== 'number') return null; const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? null : parsed; };
 
 export const Route = createFileRoute('/daily-digest')({
   head: () => ({ meta: [{ title: 'Daily Digest — News Discovery | SocioScope' }, { name: 'description', content: 'Master subtopic registry and controlled SocioAPI News query validation.' }] }),
@@ -72,6 +73,7 @@ function DailyDigestPage() {
       let payload: Record<string, unknown> = {};
       try { payload = record(JSON.parse(response.payloadJSON)); } catch { /* malformed JSON remains visible as failed status */ }
       const articles = Array.isArray(payload.data) ? payload.data.map(record) : [];
+      const inWindow = articles.filter(article => { const published = publishedDate(article); return published !== null && published >= start && published <= end; });
       const billingObject = record(payload.billing);
       const reported = numeric(billingObject.credit_used ?? billingObject.credits_used);
       const after = await getSocioAPIBilling().catch(() => null);
@@ -91,10 +93,10 @@ function DailyDigestPage() {
       const saved = await saveDigestQueryValidation({ data: {
         query_id: query.id, category: query.category, subtopic: query.subtopic, query_expression: query.expression,
         window_start: start.toISOString(), window_end: end.toISOString(), http_status: response.http_status,
-        api_status: apiStatus, result_count: articles.length, credits_reported: reported,
+        api_status: apiStatus, result_count: inWindow.length, credits_reported: reported,
         billing_before: beforeBalance, billing_after: afterBalance, billing_delta: delta, sample_articles: samples,
       } });
-      setMessage(`${query.id} selesai. Hasil ${articles.length}; validasi disimpan terpisah dari edisi produksi.`);
+      setMessage(`${query.id} selesai. Kandidat API: ${articles.length}; terbit dalam 24 jam: ${inWindow.length}; tanpa tanggal valid: ${articles.filter(article => publishedDate(article) === null).length}. Validasi disimpan terpisah dari edisi produksi.`);
       await refresh();
       const next = queries.findIndex((item, index) => index > activeIndex && !latestByQuery.has(item.id));
       if (next >= 0) setActiveIndex(next);
@@ -134,7 +136,7 @@ function DailyDigestPage() {
       <section className="space-y-3"><div><h2 className="text-lg font-semibold">Hasil & keputusan relevansi</h2><p className="text-sm text-muted-foreground">Periksa sampel artikel secara manual sebelum menyetujui query. Status relevan menyetujui query registry; tidak menambahkan artikel ke edisi produksi.</p></div>
         {loading ? <p className="text-sm text-muted-foreground">Memuat riwayat validasi…</p> : currentHistory.length===0 ? <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada hasil validasi untuk kategori ini. Jalankan query pertama untuk memulai.</div> : currentHistory.map(row=><article key={row.id} className="rounded-xl border bg-card p-4 space-y-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs text-muted-foreground">{row.query_id} · {new Date(row.created_at).toLocaleString('id-ID')}</p><h3 className="font-semibold">{row.subtopic}</h3><code className="text-xs text-muted-foreground">{row.query_expression}</code></div><div className="flex gap-2 text-xs"><span className="rounded-full border px-2 py-1">HTTP {row.http_status ?? '—'}</span><span className="rounded-full border px-2 py-1">{row.result_count} hasil</span></div></div>
           <div className="grid gap-2 sm:grid-cols-3"><Mini label="Kredit dilaporkan" value={row.credits_reported===null?'Tidak dilaporkan':String(row.credits_reported)}/><Mini label="Delta saldo" value={row.billing_delta===null?'Tidak tersedia':String(row.billing_delta)}/><Mini label="Aktivasi" value={row.activation_status}/></div>
-          {row.sample_articles.length===0?<p className="text-sm text-muted-foreground">Tidak ada sampel artikel untuk ditinjau.</p>:row.sample_articles.map((article,index)=><div key={String(article.id??index)} className="rounded-lg border p-3"><p className="text-sm font-medium">{String(article.title??'Tanpa judul')}</p><p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{String(article.text??'Isi artikel tidak tersedia dari response.')}</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>{String(article.domain??'Domain tidak tersedia')}</span><span>{String(article.published_at??'Tanggal publikasi tidak tersedia')}</span>{typeof article.url==='string'&&<a className="text-primary underline" href={article.url} target="_blank" rel="noreferrer">Buka sumber</a>}</div></div>)}
+          {row.sample_articles.length===0?<p className="text-sm text-muted-foreground">Tidak ada sampel artikel untuk ditinjau.</p>:row.sample_articles.map((article,index)=><div key={String(article.id??index)} className="rounded-lg border p-3"><p className="text-sm font-medium">{String(article.title??'Tanpa judul')}</p><p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{String(article.text??'Isi artikel tidak tersedia dari response.')}</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground"><span>{String(article.domain??'Domain tidak tersedia')}</span><span>{String(article.published_at??'Tanggal publikasi tidak tersedia')}</span><span className={article.window_match===true?'text-emerald-600':'text-amber-600'}>{article.window_match===true?'Dalam 24 jam':'Di luar / tanggal tak tervalidasi'}</span>{typeof article.url==='string'&&<a className="text-primary underline" href={article.url} target="_blank" rel="noreferrer">Buka sumber</a>}</div></div>)}
           <textarea aria-label={`Catatan relevansi ${row.query_id}`} className="min-h-20 w-full rounded-md border bg-background p-3 text-sm" placeholder="Catatan pemeriksaan relevansi (opsional)" value={notes[row.id]??row.relevance_notes??''} onChange={event=>setNotes(old=>({...old,[row.id]:event.target.value}))}/>
           <div className="flex flex-wrap gap-2"><Button size="sm" onClick={()=>void decide(row,'relevant')}>Relevan · Setujui query</Button><Button size="sm" variant="outline" onClick={()=>void decide(row,'needs_revision')}>Perlu revisi</Button><Button size="sm" variant="destructive" onClick={()=>void decide(row,'irrelevant')}>Tidak relevan</Button></div>
         </article>)}

@@ -39,6 +39,14 @@ Example first cluster:
 - Related: Kompas.com, KONTAN, Bareksa.com
 - Google News "more coverage" link preserved separately.
 
+## Display contract update
+Each card exposes:
+- `lead`: the lead article as a convenient featured-item reference.
+- `articles`: the complete ordered numbered list, with the lead article repeated as **item 1**, followed by related coverage in Google DOM order.
+- `articleCount`: count of entries in that numbered list (including the lead article).
+
+The UI should render `articles` as 1..N and must not prepend a second duplicate lead outside the list. This explicitly satisfies the requirement that the main article appears at number 1 in the related-articles list.
+
 ## Comparison and decision
 The extracted cluster/article hierarchy corresponds to the rendered Google News Business page's card layout and preserves DOM order and membership. This is materially different from the current Apify Actor output, which is a flat list and cannot represent these cluster boundaries.
 

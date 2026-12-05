@@ -9,7 +9,7 @@ const articleSchema = z.object({
   url: z.string().url().max(4000),
   publisher: z.string().max(300).nullable().optional(),
   publishedAt: z.string().nullable().optional(),
-  imageUrl: z.string().url().nullable().optional(),
+  imageUrl: z.string().nullable().optional(),
 });
 
 const extractedCardSchema = z.object({
@@ -104,7 +104,7 @@ export const fetchGoogleNewsBusinessSnapshot = createServerFn({ method: 'POST' }
           waitFor: 2500,
           location: { country: 'ID', languages: ['id'] },
         }),
-        signal: AbortSignal.timeout(90000),
+        signal: AbortSignal.timeout(60000),
         cache: 'no-store',
         redirect: 'manual',
       });
@@ -192,8 +192,8 @@ export const fetchGoogleNewsBusinessSnapshot = createServerFn({ method: 'POST' }
         original_url: article.url,
         original_publisher: article.publisher ?? null,
         original_published_at: article.publishedAt ?? null,
-        original_image_url: article.imageUrl ?? null,
-        image_url: article.imageUrl ?? null,
+        original_image_url: article.imageUrl && /^https:\/\//i.test(article.imageUrl) ? article.imageUrl : null,
+        image_url: article.imageUrl && /^https:\/\//i.test(article.imageUrl) ? article.imageUrl : null,
         title: article.title,
         article_url: article.url,
         publisher: article.publisher ?? null,

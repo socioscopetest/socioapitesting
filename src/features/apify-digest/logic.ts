@@ -24,6 +24,30 @@ export const runRequestSchema = z.object({
 }).refine(v => !v.dateFrom || !v.dateTo || v.dateFrom <= v.dateTo, { message: 'dateFrom harus sebelum dateTo', path: ['dateTo'] });
 export type RunRequest = z.infer<typeof runRequestSchema>;
 
+/** Dedicated Google News Business topic feed; deliberately has no keyword query. */
+export const businessTopicRunSchema = z.object({
+  environment: z.literal('qa', { message: 'Hanya mode QA yang dapat dijalankan saat ini.' }),
+  maxItems: z.number().int().min(1).max(QA_MAX_ITEMS),
+  dateFrom: isoDate.optional(),
+  dateTo: isoDate.optional(),
+  confirmCharges: z.literal(true, { message: 'Konfirmasi biaya Apify diperlukan.' }),
+}).refine(v => !v.dateFrom || !v.dateTo || v.dateFrom <= v.dateTo, { message: 'dateFrom harus sebelum dateTo', path: ['dateTo'] });
+export type BusinessTopicRunRequest = z.infer<typeof businessTopicRunSchema>;
+
+export function buildBusinessTopicInput(req: Pick<BusinessTopicRunRequest, 'maxItems' | 'dateFrom' | 'dateTo'>) {
+  const input: Record<string, string | number | boolean | string[]> = {
+    query: '',
+    topics: ['BUSINESS'],
+    language: APIFY_LANGUAGE,
+    maxItems: Math.min(QA_MAX_ITEMS, Math.max(1, Math.trunc(req.maxItems))),
+    fetchArticleDetails: false,
+    fetchArticlePage: false,
+  };
+  if (req.dateFrom) input['dateFrom'] = req.dateFrom;
+  if (req.dateTo) input['dateTo'] = req.dateTo;
+  return input;
+}
+
 export const queryEditSchema = z.object({
   id: z.string().uuid(),
   expression: z.string().trim().min(1).max(500),

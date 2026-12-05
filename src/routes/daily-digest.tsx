@@ -5,6 +5,7 @@ import { Activity, CheckCircle2, Circle, Clock3, Database, FlaskConical, Search,
 import { Button } from '@/components/ui/button';
 import { AppSidebar } from '@/components/app-sidebar';
 import { digestCategories, digestQueryRegistry, type DigestQuery } from '@/features/digest/query-registry';
+import { parseDigestPublishedDate } from '@/features/digest/date-window';
 import { getSocioAPIBilling, searchSocioAPI, saveDigestQueryValidation, listDigestQueryValidations, updateDigestQueryValidationDecision } from '@/features/monitoring/search.functions';
 
 type ValidationRow = {
@@ -19,7 +20,7 @@ type ValidationRow = {
 const jakartaDate = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const numeric = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
-const publishedDate = (article: Record<string, unknown>): Date | null => { const value = article.published_at ?? article.created_at ?? article.date; if (typeof value !== 'string' && typeof value !== 'number') return null; const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? null : parsed; };
+const publishedDate = (article: Record<string, unknown>): Date | null => parseDigestPublishedDate(article.published_at) ?? parseDigestPublishedDate(article.created_at) ?? parseDigestPublishedDate(article.date);
 
 export const Route = createFileRoute('/daily-digest')({
   head: () => ({ meta: [{ title: 'Daily Digest — News Discovery | SocioScope' }, { name: 'description', content: 'Master subtopic registry and controlled SocioAPI News query validation.' }] }),

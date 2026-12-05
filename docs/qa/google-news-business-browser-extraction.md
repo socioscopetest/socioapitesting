@@ -89,3 +89,30 @@ ALTER TABLE public.google_news_business_articles
 ### Remaining integration boundary
 
 The browser extractor is still a QA Playwright script that accepts a Playwright Page. The Vercel application does not yet have a configured server-side browser runtime or browser provider. The editor therefore imports the extractor's JSON output; it does **not** claim that the one-click live fetch is connected. Do not replace this with the flat Apify dataset, because that would lose Google's native story-cluster membership.
+
+
+## Live browser capture integration
+
+The QA editor now includes **Ambil Berita Live**, backed by the Firecrawl Browser Scrape API.
+
+- The authenticated TanStack server function is `fetchGoogleNewsBusinessSnapshot`.
+- It requests a fresh browser-backed scrape (`maxAge: 0`) of the official Google News Indonesia Business topic page.
+- The extraction prompt is constrained to native `.W8yrY` card boundaries and `.gPFEn` article links; positions 1–3 only are persisted automatically.
+- The server validates Google News `/read/` article URLs, stores a new private snapshot, then inserts its cards and articles. Failed child inserts mark the snapshot `partial`.
+- Firecrawl credentials remain server-only. Add `FIRECRAWL_API_KEY` to the Vercel **Preview** environment for this QA branch; do not expose it as a `VITE_*` variable and do not add it to Production.
+- Each click can consume Firecrawl credits; the UI asks for confirmation before invoking the scrape.
+- The live scraper does not call Apify and does not write to Daily Digest or SocioAPI.
+
+### Database prerequisite
+
+Run the additive SQL in Supabase SQL Editor before using live capture or saving images:
+
+```sql
+ALTER TABLE public.google_news_business_articles
+  ADD COLUMN IF NOT EXISTS original_image_url TEXT,
+  ADD COLUMN IF NOT EXISTS image_url TEXT;
+```
+
+### Validation status
+
+The Firecrawl browser scrape was verified against the live Google News Business page and returned rendered HTML with the native Google News article/card selectors. The in-app JSON extraction and Supabase persistence still require a Vercel Preview deployment with `FIRECRAWL_API_KEY` configured, followed by an authenticated end-to-end click test.

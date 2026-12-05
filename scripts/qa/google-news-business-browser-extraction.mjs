@@ -9,8 +9,8 @@
  * - .UwIKyb entries are related perspectives in the same cluster
  * - a.jKHa4e links to Google's "more coverage" page for that cluster
  *
- * The `articles` array is the complete numbered list for a card: lead first
- * (position 1), followed by related coverage in Google DOM order.
+ * The automatic `articles` list is capped at three entries: lead first,
+ * then the first two related stories. Additional entries are manual-only.
  *
  * These selectors are implementation details of Google News and must be
  * revalidated before production use.
@@ -40,19 +40,22 @@ export async function extractGoogleNewsBusinessCards(page) {
 
     return cards
       .map((card, order) => {
-        const articles = [...card.querySelectorAll("a.gPFEn")]
+        const extractedArticles = [...card.querySelectorAll("a.gPFEn")]
           .map(extractArticle)
           .filter((article) => article.title && article.url);
+        const articles = extractedArticles.slice(0, 3);
 
         const moreCoverage = card.querySelector("a.jKHa4e");
 
         return {
           order,
           lead: articles[0] || null,
-          // Render this list as 1..N: the lead story is deliberately repeated
-          // here as item 1, followed by Google's related articles.
+          // Automatic list: #1 lead + #2 and #3 related articles.
           articles,
           articleCount: articles.length,
+          // The UI adds user-entered items here; never auto-fill #4 onward.
+          manualArticles: [],
+          omittedGoogleArticleCount: Math.max(0, extractedArticles.length - 3),
           moreCoverageUrl: moreCoverage?.href || null,
         };
       })

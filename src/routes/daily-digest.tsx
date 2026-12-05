@@ -80,12 +80,13 @@ function DailyDigestPage() {
       const beforeBalance = before?.ok ? before.billing.remaining_credits : null;
       const afterBalance = after?.ok ? after.billing.remaining_credits : null;
       const delta = beforeBalance !== null && afterBalance !== null ? Number((beforeBalance - afterBalance).toFixed(4)) : null;
-      const samples = articles.slice(0, 20).map(article => ({
+      const samples = inWindow.slice(0, 20).map(article => ({
         id: article.id ?? article.event_id ?? null,
         title: article.title ?? article.headline ?? null,
         text: typeof article.text === 'string' ? article.text.slice(0, 3000) : null,
         url: article.url ?? null,
-        published_at: article.published_at ?? article.created_at ?? null,
+        published_at: article.published_at ?? article.created_at ?? article.date ?? null,
+        window_match: true,
         domain: article.domain ?? null,
         author_name: article.author_name ?? null,
       }));
@@ -96,7 +97,7 @@ function DailyDigestPage() {
         api_status: apiStatus, result_count: inWindow.length, credits_reported: reported,
         billing_before: beforeBalance, billing_after: afterBalance, billing_delta: delta, sample_articles: samples,
       } });
-      setMessage(`${query.id} selesai. Kandidat API: ${articles.length}; terbit dalam 24 jam: ${inWindow.length}; tanpa tanggal valid: ${articles.filter(article => publishedDate(article) === null).length}. Validasi disimpan terpisah dari edisi produksi.`);
+      setMessage(`${query.id} selesai. Kandidat API: ${articles.length}; terbit dalam 24 jam: ${inWindow.length}; di luar rentang: ${articles.length - inWindow.length}. Validasi disimpan terpisah dari edisi produksi.`);
       await refresh();
       const next = queries.findIndex((item, index) => index > activeIndex && !latestByQuery.has(item.id));
       if (next >= 0) setActiveIndex(next);

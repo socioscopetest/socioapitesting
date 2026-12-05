@@ -11,6 +11,8 @@ type ArticleDraft = {
   original_url: string;
   original_publisher: string;
   original_published_at: string;
+  original_image_url: string;
+  image_url: string;
   title: string;
   article_url: string;
   publisher: string;
@@ -18,7 +20,7 @@ type ArticleDraft = {
 };
 type CardDraft = { id: string; card_order: number; lead_original_title: string | null; articles: ArticleDraft[] };
 type SnapshotRow = { id: string; fetched_at: string; total_cards: number; source_url: string; status: string };
-type ExtractedArticle = { title?: string; url?: string; publisher?: string | null; publishedAt?: string | null };
+type ExtractedArticle = { title?: string; url?: string; publisher?: string | null; publishedAt?: string | null; imageUrl?: string | null };
 type ExtractedCard = { order?: number; lead?: ExtractedArticle | null; articles?: ExtractedArticle[]; moreCoverageUrl?: string | null };
 
 const db = supabase as any;
@@ -39,6 +41,7 @@ function toArticleDraft(row: any): ArticleDraft {
     id: row.id, position: row.position, article_type: row.article_type,
     original_title: row.original_title ?? '', original_url: row.original_url ?? '',
     original_publisher: row.original_publisher ?? '', original_published_at: row.original_published_at ?? '',
+    original_image_url: row.original_image_url ?? '', image_url: row.image_url ?? '',
     title: row.title ?? '', article_url: row.article_url ?? '', publisher: row.publisher ?? '',
     published_at: toLocalInput(row.published_at),
   };
@@ -113,6 +116,7 @@ export function GoogleNewsBusinessEditor() {
           article_type: articleIndex === 0 ? 'google_lead' : 'google_related',
           original_title: article.title ?? '', original_url: article.url ?? '',
           original_publisher: article.publisher ?? '', original_published_at: article.publishedAt ?? null,
+          original_image_url: article.imageUrl ?? null, image_url: article.imageUrl ?? null,
           title: article.title ?? '', article_url: article.url ?? '',
           publisher: article.publisher ?? '', published_at: article.publishedAt ?? null,
         }));
@@ -178,6 +182,7 @@ export function GoogleNewsBusinessEditor() {
           original_title: article.original_title || null, original_url: article.original_url || null,
           original_publisher: article.original_publisher || null,
           original_published_at: article.original_published_at || null,
+          original_image_url: article.original_image_url || null, image_url: article.image_url || null,
           title: article.title.trim(), article_url: article.article_url.trim(),
           publisher: article.publisher.trim() || null, published_at: toIso(article.published_at),
           is_edited: article.article_type !== 'manual' && (
@@ -254,6 +259,7 @@ export function GoogleNewsBusinessEditor() {
             <div><label className="block text-xs font-medium">Publisher</label><input value={article.publisher} onChange={event => updateArticle(card.id, article.position, { publisher: event.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"/></div>
             <div><label className="block text-xs font-medium">Waktu publikasi</label><input type="datetime-local" value={article.published_at} onChange={event => updateArticle(card.id, article.position, { published_at: event.target.value })} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"/></div>
           </div>
+          {article.image_url && <img src={article.image_url} alt="Gambar artikel" className="mt-3 max-h-40 rounded-md object-cover" loading="lazy" />}
           {article.article_type !== 'manual' && <p className="mt-2 text-xs text-muted-foreground">Nilai asli tersimpan dan dapat dipulihkan kapan saja.</p>}
         </div>)}
       </div>

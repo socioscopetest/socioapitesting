@@ -60,6 +60,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/custom-tools': typeof CustomToolsRoute
   '/saved-searches': typeof SavedSearchesRoute
+  '/api-testing': typeof ApiTestingRoute
+  '/daily-digest': typeof DailyDigestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath

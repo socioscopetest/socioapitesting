@@ -27,13 +27,13 @@ create table if not exists public.digest_editions (
  editorial_confirmed_at timestamptz, generated_at timestamptz, published_at timestamptz,
  metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
- unique(id,user_id)
+ 
 );
 create table if not exists public.digest_categories (
  id uuid primary key default gen_random_uuid(), edition_id uuid not null references public.digest_editions(id) on delete cascade,
  user_id uuid not null references auth.users(id) on delete cascade, name text not null,
  sort_order integer not null default 1 check(sort_order>=1), created_at timestamptz not null default now(),
- updated_at timestamptz not null default now(), unique(id,edition_id,user_id), unique(id,user_id)
+ updated_at timestamptz not null default now(), unique(id,edition_id,user_id)
 );
 create table if not exists public.digest_topics (
  id uuid primary key default gen_random_uuid(), edition_id uuid not null references public.digest_editions(id) on delete cascade,
@@ -42,7 +42,7 @@ create table if not exists public.digest_topics (
  summary text not null default '', insight text not null default '', sort_order integer not null default 1 check(sort_order>=1),
  editorial_status text not null default 'draft' check(editorial_status in ('draft','confirmed','generated','edited')),
  generation_feedback text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
- unique(id,edition_id,user_id), unique(id,user_id),
+ unique(id,edition_id,user_id),
  foreign key(category_id,edition_id,user_id) references public.digest_categories(id,edition_id,user_id) on delete cascade
 );
 create table if not exists public.digest_articles (
@@ -53,7 +53,7 @@ create table if not exists public.digest_articles (
  domain_registry_id uuid references public.digest_source_domains(id) on delete set null,
  dedupe_key text not null, raw_payload jsonb not null default '{}'::jsonb check(jsonb_typeof(raw_payload)='object'),
  storage_path text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
- unique(user_id,dedupe_key), unique(id,user_id)
+ unique(user_id,dedupe_key)
 );
 create table if not exists public.digest_topic_sources (
  id uuid primary key default gen_random_uuid(), topic_id uuid not null references public.digest_topics(id) on delete cascade,

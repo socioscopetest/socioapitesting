@@ -9,13 +9,13 @@ import { searchSocioAPI, getSocioAPIBilling, verifyMonitoringSearchPersistence }
 import type { Platform } from '@/features/monitoring/data';
 
 export const Route = createFileRoute('/api-testing')({
-  head: () => ({ meta: [{ title: 'SocioAPI Testing Lab — SocioScope' }, { name: 'description', content: 'Endpoint coverage and positive/negative tests for SocioAPI.' }] }),
+  head: () => ({ meta: [{ title: 'SocioAPI Testing Lab — SocioScope' }, { name: 'description', content: 'Endpoint coverage and positive/negative tests for SocioAPI.' }, { property: 'og:title', content: 'SocioAPI Testing Lab — SocioScope' }, { property: 'og:description', content: 'Endpoint coverage and positive/negative tests for SocioAPI.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
   component: ApiTestingPage,
 });
 
 function ApiTestingPage() {
   const [sidebarCredits,setSidebarCredits] = useState<number | null>(null);
-  useEffect(() => { let active = true; void getSocioAPIBilling().then(response => { if (active && response.ok) setSidebarCredits(response.billing.remaining_credits); }).catch(() => undefined); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void getSocioAPIBilling().then(response => { if (active && response.ok) setSidebarCredits(response.billing['remaining_credits']); }).catch(() => undefined); return () => { active = false; }; }, []);
   const [results,setResults] = useState<LocalTestResult[]>([]);
   const [ran,setRan] = useState(false);
   const [livePlatform,setLivePlatform] = useState<Platform>('instagram');
@@ -39,18 +39,18 @@ function ApiTestingPage() {
       const response = await searchSocioAPI({ data: { platform: livePlatform, action: 'search_post', params: { keyword: liveKeyword.trim(), page: '1' } } });
       let payload: Record<string, unknown> = {};
       try { const parsed: unknown = JSON.parse(response.payloadJSON); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>; } catch { /* invalid response remains a failed contract */ }
-      const data = Array.isArray(payload.data) ? payload.data : [];
-      const billing = payload.billing && typeof payload.billing === 'object' && !Array.isArray(payload.billing) ? payload.billing as Record<string, unknown> : {};
-      const charge = billing.credit_used ?? billing.credits_used;
+      const data = Array.isArray(payload['data']) ? payload['data'] : [];
+      const billing = payload['billing'] && typeof payload['billing'] === 'object' && !Array.isArray(payload['billing']) ? payload['billing'] as Record<string, unknown> : {};
+      const charge = billing['credit_used'] ?? billing['credits_used'];
       const reportedCredits = typeof charge === 'number' && Number.isFinite(charge) ? charge : null;
       const saved = response.synced_search_id ? await verifyMonitoringSearchPersistence({ data: { id: response.synced_search_id } }) : { ok: false as const, found: false, message: 'Server tidak mengembalikan ID record tersimpan.' };
       const after = await getSocioAPIBilling();
-      const billingDelta = before.ok && after.ok ? Number((before.billing.remaining_credits - after.billing.remaining_credits).toFixed(4)) : null;
-      const apiOk = response.http_status >= 200 && response.http_status < 300 && payload.status !== 'error' && (typeof payload.status_code !== 'number' || payload.status_code < 400);
-      setLiveReport({ httpStatus: response.http_status, resultCount: data.length, reportedCredits, billingDelta, message: typeof payload.message === 'string' ? payload.message : 'Probe selesai.', checks: [
+      const billingDelta = before.ok && after.ok ? Number((before.billing['remaining_credits'] - after.billing['remaining_credits']).toFixed(4)) : null;
+      const apiOk = response.http_status >= 200 && response.http_status < 300 && payload['status'] !== 'error' && (typeof payload['status_code'] !== 'number' || payload['status_code'] < 400);
+      setLiveReport({ httpStatus: response.http_status, resultCount: data.length, reportedCredits, billingDelta, message: typeof payload['message'] === 'string' ? payload['message'] : 'Probe selesai.', checks: [
         { label: 'HTTP response', passed: response.http_status >= 200 && response.http_status < 300, detail: 'HTTP ' + response.http_status },
-        { label: 'SocioAPI application status', passed: apiOk, detail: String(payload.status ?? payload.status_code ?? 'Status tidak tersedia') },
-        { label: 'Response data shape', passed: Array.isArray(payload.data), detail: Array.isArray(payload.data) ? data.length + ' item pada data[]; data kosong tidak otomatis gagal.' : 'Field data[] tidak ditemukan.' },
+        { label: 'SocioAPI application status', passed: apiOk, detail: String(payload['status'] ?? payload['status_code'] ?? 'Status tidak tersedia') },
+        { label: 'Response data shape', passed: Array.isArray(payload['data']), detail: Array.isArray(payload['data']) ? data.length + ' item pada data[]; data kosong tidak otomatis gagal.' : 'Field data[] tidak ditemukan.' },
         { label: 'Supabase persistence readback', passed: saved.ok && saved.found, detail: saved.found ? 'Record berhasil dibaca ulang untuk pengguna yang sama.' : saved.message },
         { label: 'Explicit credit usage', passed: reportedCredits !== null, detail: reportedCredits === null ? 'SocioAPI tidak melaporkan credit_used secara eksplisit.' : reportedCredits + ' kredit dilaporkan oleh response.' },
         { label: 'Billing balance snapshot', passed: billingDelta !== null, detail: billingDelta === null ? 'Saldo sebelum/sesudah tidak lengkap.' : 'Perubahan saldo teramati: ' + billingDelta + ' kredit; dapat mencakup aktivitas lain yang berjalan bersamaan.' },

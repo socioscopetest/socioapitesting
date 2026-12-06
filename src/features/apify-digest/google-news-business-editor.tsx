@@ -55,13 +55,14 @@ const normalizePublishedAt = (value: string | null | undefined, referenceTime = 
     bulan: 2_592_000_000, month: 2_592_000_000, months: 2_592_000_000,
     tahun: 31_536_000_000, year: 31_536_000_000, years: 31_536_000_000,
   };
-  const multiplier = multipliers[match[2]];
+  const unit = match[2];
+  const multiplier = unit ? multipliers[unit] : undefined;
   return Number.isFinite(amount) && multiplier ? new Date(referenceTime.getTime() - amount * multiplier).toISOString() : null;
 };
 const toIso = (value: string) => { if (!value) return null; const date = new Date(value); return Number.isNaN(date.getTime()) ? null : date.toISOString(); };
 const emptyManual = (position: number): ArticleDraft => ({
   position, article_type: 'manual', original_title: '', original_url: '', original_publisher: '', original_published_at: '',
-  title: '', article_url: '', publisher: '', published_at: '',
+  original_image_url: '', image_url: '', title: '', article_url: '', publisher: '', published_at: '',
 });
 
 function toArticleDraft(row: any): ArticleDraft {
@@ -147,6 +148,7 @@ export function GoogleNewsBusinessEditor() {
       if (snapshotError) throw new Error(snapshotError.message);
       for (let index = 0; index < valid.length; index++) {
         const sourceCard = valid[index];
+        if (!sourceCard) continue;
         const cardArticles = (sourceCard.articles ?? []).slice(0, 3);
         const { data: savedCard, error: cardError } = await db.from('google_news_business_cards').insert({
           snapshot_id: snapshot.id, user_id: auth.user.id, card_order: index + 1,
@@ -160,8 +162,8 @@ export function GoogleNewsBusinessEditor() {
           article_type: articleIndex === 0 ? 'google_lead' : 'google_related',
           original_title: article.title ?? '', original_url: article.url ?? '',
           original_publisher: article.publisher ?? '', original_published_at: normalizePublishedAt(article.publishedAt, importedAt),
-          original_image_url: article.imageUrl && /^https?:\\/\\//i.test(article.imageUrl) ? article.imageUrl : null,
-          image_url: article.imageUrl && /^https?:\\/\\//i.test(article.imageUrl) ? article.imageUrl : null,
+          original_image_url: article.imageUrl && /^https?:\/\//i.test(article.imageUrl) ? article.imageUrl : null,
+          image_url: article.imageUrl && /^https?:\/\//i.test(article.imageUrl) ? article.imageUrl : null,
           title: article.title ?? '', article_url: article.url ?? '',
           publisher: article.publisher ?? '', published_at: normalizePublishedAt(article.publishedAt, importedAt),
         }));

@@ -107,7 +107,7 @@ function intelligence(items: Array<Record<string, unknown>>) {
 }
 
 export const Route = createFileRoute('/custom-tools')({
-  head: () => ({ meta: [{ title: 'Custom Tools — SocioScope' }, { name: 'description', content: 'Build custom social intelligence tools from your saved monitoring data.' }] }),
+  head: () => ({ meta: [{ title: 'Custom Tools — SocioScope' }, { name: 'description', content: 'Build custom social intelligence tools from your saved monitoring data.' }, { property: 'og:title', content: 'Custom Tools — SocioScope' }, { property: 'og:description', content: 'Build custom social intelligence tools from your saved monitoring data.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
   component: CustomToolsPage,
 });
 

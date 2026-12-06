@@ -52,7 +52,7 @@ function normalizePublishedAt(value: string | null | undefined, referenceTime: D
     bulan: 2_592_000_000, month: 2_592_000_000, months: 2_592_000_000,
     tahun: 31_536_000_000, year: 31_536_000_000, years: 31_536_000_000,
   };
-  const multiplier = multipliers[unit];
+  const multiplier = unit ? multipliers[unit] : undefined;
   return Number.isFinite(amount) && multiplier ? new Date(referenceTime.getTime() - amount * multiplier).toISOString() : null;
 }
 

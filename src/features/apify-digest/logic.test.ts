@@ -15,31 +15,31 @@ describe('Digest Apify logic', () => {
 
   it('maps Indonesia language/region and disables paid add-ons', () => {
     const input=buildActorInput('IHSG OR Rupiah',{maxItems:10,openEndedDateRange:false});
-    expect(input.language).toBe(APIFY_LANGUAGE);
-    expect(input.language).toBe('ID:id');
-    expect(input.maxItems).toBe(10);
-    expect(input.fetchArticleDetails).toBe(false);
-    expect(input.fetchArticlePage).toBe(false);
+    expect(input['language']).toBe(APIFY_LANGUAGE);
+    expect(input['language']).toBe('ID:id');
+    expect(input['maxItems']).toBe(10);
+    expect(input['fetchArticleDetails']).toBe(false);
+    expect(input['fetchArticlePage']).toBe(false);
     expect(input).not.toHaveProperty('country');
     expect(input).not.toHaveProperty('openEndedDateRange');
   });
 
   it('uses the official Google News BUSINESS topic without a keyword query', () => {
     const input=buildBusinessTopicInput({maxItems:20,dateFrom:'2026-12-01',dateTo:'2026-12-06'});
-    expect(input.query).toBe('');
-    expect(input.topics).toEqual(['BUSINESS']);
-    expect(input.language).toBe('ID:id');
-    expect(input.maxItems).toBe(20);
-    expect(input.fetchArticleDetails).toBe(false);
-    expect(input.fetchArticlePage).toBe(false);
-    expect(input.dateFrom).toBe('2026-12-01');
-    expect(input.dateTo).toBe('2026-12-06');
+    expect(input['query']).toBe('');
+    expect(input['topics']).toEqual(['BUSINESS']);
+    expect(input['language']).toBe('ID:id');
+    expect(input['maxItems']).toBe(20);
+    expect(input['fetchArticleDetails']).toBe(false);
+    expect(input['fetchArticlePage']).toBe(false);
+    expect(input['dateFrom']).toBe('2026-12-01');
+    expect(input['dateTo']).toBe('2026-12-06');
     expect(input).not.toHaveProperty('country');
   });
 
   it('maps supported open-ended range as a duration string, not a boolean', () => {
     const input=buildActorInput('IHSG',{maxItems:5,openEndedDateRange:true,dateFrom:'2026-01-01'});
-    expect(input.openEndedDateRange).toBe('7d');
+    expect(input['openEndedDateRange']).toBe('7d');
     expect(input).not.toHaveProperty('dateFrom');
   });
 

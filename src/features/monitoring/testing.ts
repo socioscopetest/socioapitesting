@@ -28,7 +28,7 @@ export const implementedEndpointRegistry: EndpointDefinition[] = [
     { id: `${platform}.request-profile`, platform, action: 'request_profile' as Action, label: 'Request Profile', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/profile`, required: ['username'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
   ]),
   ...(['search-groups','timeline-group','members-group'] as const).map((name, index) => ({
-    id: `facebook.${name}`, platform: 'facebook' as Platform, action: (['request_search_groups','request_timeline_group','request_members_group'] as Action[])[index],
+    id: `facebook.${name}`, platform: 'facebook' as Platform, action: (index === 0 ? 'request_search_groups' : index === 1 ? 'request_timeline_group' : 'request_members_group') as Action,
     label: name.replaceAll('-', ' '), category: 'social-request' as TestCategory, path: `/api/v1/social-media/facebook/${name}`,
     required: [index === 0 ? 'keyword' : 'target_id'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState,
   })),
@@ -140,18 +140,18 @@ export function validateTestInput(platform:Platform, action:Action, params:Recor
   if (required && !params[required]?.trim()) errors.push(`${required} wajib diisi.`);
   if (action.startsWith('request_') && ['youtube','threads','facebook','twitter'].includes(platform) && action !== 'request_search_groups' && action !== 'request_timeline_group' && action !== 'request_members_group' && action !== 'request_post' && action !== 'request_profile') {
     const rule = urlRules[platform];
-    if (rule && params.url?.trim()) {
+    if (rule && params['url']?.trim()) {
       try {
-        const url = new URL(params.url.trim());
+        const url = new URL(params['url'].trim());
         if (url.protocol !== 'https:' || !rule.hosts.includes(url.hostname.toLowerCase()) || !rule.path.test(url.pathname)) errors.push(`URL tidak sesuai platform ${platform}.`);
       } catch { errors.push('URL tidak valid.'); }
     }
   }
   if ((platform === 'youtube' || platform === 'threads') && action.startsWith('request_')) {
-    if (!/^(?:[1-9]|[1-9]\d|100)$/.test(params.count ?? '')) errors.push('Count harus berupa angka 1–100.');
+    if (!/^(?:[1-9]|[1-9]\d|100)$/.test(params['count'] ?? '')) errors.push('Count harus berupa angka 1–100.');
   }
   if (platform === 'facebook' && ['request_search_groups','request_timeline_group','request_members_group'].includes(action)) {
-    if (!/^(?:[1-9]|[1-9]\d|100)$/.test(params.count ?? '')) errors.push('Count harus berupa angka 1–100.');
+    if (!/^(?:[1-9]|[1-9]\d|100)$/.test(params['count'] ?? '')) errors.push('Count harus berupa angka 1–100.');
   }
   if (['request_search_groups','request_timeline_group','request_members_group'].includes(action) && platform !== 'facebook') errors.push('Endpoint Group hanya tersedia untuk Facebook.');
   if (platform === 'news' && action !== 'search_post') errors.push('News hanya mendukung Search Articles.');

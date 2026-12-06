@@ -31,7 +31,34 @@ const toLocalInput = (value: string | null | undefined) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
-const toIso = (value: string) => value ? new Date(value).toISOString() : null;
+const normalizePublishedAt = (value: string | null | undefined, referenceTime = new Date()): string | null => {
+  if (!value?.trim()) return null;
+  const raw = value.trim();
+  const absolute = new Date(raw);
+  if (!Number.isNaN(absolute.getTime())) return absolute.toISOString();
+  const normalized = raw.toLowerCase().replace(/\\s+/g, ' ').trim();
+  if (/^(kemarin|yesterday)$/.test(normalized)) {
+    const date = new Date(referenceTime);
+    date.setDate(date.getDate() - 1);
+    return date.toISOString();
+  }
+  if (/^(baru saja|baru-baru ini|just now|moments ago)$/.test(normalized)) return referenceTime.toISOString();
+  const match = normalized.match(/(\\d+)\\s*(detik|second|seconds|sec|menit|minute|minutes|min|jam|hour|hours|hr|hari|day|days|minggu|week|weeks|bulan|month|months|tahun|year|years)\\s*(yang\\s*)?(lalu|ago)?/);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  const multipliers: Record<string, number> = {
+    detik: 1_000, second: 1_000, seconds: 1_000, sec: 1_000,
+    menit: 60_000, minute: 60_000, minutes: 60_000, min: 60_000,
+    jam: 3_600_000, hour: 3_600_000, hours: 3_600_000, hr: 3_600_000,
+    hari: 86_400_000, day: 86_400_000, days: 86_400_000,
+    minggu: 604_800_000, week: 604_800_000, weeks: 604_800_000,
+    bulan: 2_592_000_000, month: 2_592_000_000, months: 2_592_000_000,
+    tahun: 31_536_000_000, year: 31_536_000_000, years: 31_536_000_000,
+  };
+  const multiplier = multipliers[match[2]];
+  return Number.isFinite(amount) && multiplier ? new Date(referenceTime.getTime() - amount * multiplier).toISOString() : null;
+};
+const toIso = (value: string) => { if (!value) return null; const date = new Date(value); return Number.isNaN(date.getTime()) ? null : date.toISOString(); };
 const emptyManual = (position: number): ArticleDraft => ({
   position, article_type: 'manual', original_title: '', original_url: '', original_publisher: '', original_published_at: '',
   title: '', article_url: '', publisher: '', published_at: '',
@@ -105,6 +132,7 @@ export function GoogleNewsBusinessEditor() {
     setBusy(true); setError(''); setNotice('');
     try {
       const parsed: unknown = JSON.parse(importJson);
+      const importedAt = new Date();
       if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('JSON harus berupa array card hasil extractor dan tidak boleh kosong.');
       const extracted = parsed as ExtractedCard[];
       const valid = extracted.filter(card => Array.isArray(card.articles) && card.articles.length > 0);
@@ -131,10 +159,11 @@ export function GoogleNewsBusinessEditor() {
           position: articleIndex + 1,
           article_type: articleIndex === 0 ? 'google_lead' : 'google_related',
           original_title: article.title ?? '', original_url: article.url ?? '',
-          original_publisher: article.publisher ?? '', original_published_at: article.publishedAt ?? null,
-          original_image_url: article.imageUrl ?? null, image_url: article.imageUrl ?? null,
+          original_publisher: article.publisher ?? '', original_published_at: normalizePublishedAt(article.publishedAt, importedAt),
+          original_image_url: article.imageUrl && /^https?:\\/\\//i.test(article.imageUrl) ? article.imageUrl : null,
+          image_url: article.imageUrl && /^https?:\\/\\//i.test(article.imageUrl) ? article.imageUrl : null,
           title: article.title ?? '', article_url: article.url ?? '',
-          publisher: article.publisher ?? '', published_at: article.publishedAt ?? null,
+          publisher: article.publisher ?? '', published_at: normalizePublishedAt(article.publishedAt, importedAt),
         }));
         if (rows.length) {
           const { error: articlesError } = await db.from('google_news_business_articles').insert(rows);

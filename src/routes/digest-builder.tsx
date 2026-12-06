@@ -98,6 +98,13 @@ function DigestBuilderPage() {
     return () => { active = false; };
   }, []);
 
+  async function markStructureDirty() {
+    if (!edition || !['confirmed','ready','generating'].includes(edition.status)) return;
+    const { error: updateError } = await db.from('digest_editions').update({ status: 'draft', editorial_confirmed_at: null, updated_at: new Date().toISOString() }).eq('id', edition.id);
+    if (updateError) throw updateError;
+    setEdition({ ...edition, status: 'draft', editorial_confirmed_at: null });
+  }
+
   async function createEdition() {
     setBusy(true); setError(''); setNotice('');
     try {
@@ -117,6 +124,7 @@ function DigestBuilderPage() {
   }
 
   async function addCategory() {
+    await markStructureDirty();
     if (!edition || !newCategory.trim()) return;
     setBusy(true);
     try {
@@ -129,6 +137,7 @@ function DigestBuilderPage() {
   }
 
   async function addTopic(categoryId: string) {
+    await markStructureDirty();
     if (!edition || !newTopic.trim()) return;
     setBusy(true);
     try {
@@ -353,6 +362,7 @@ function DigestBuilderPage() {
   }
 
   async function linkArticle() {
+    await markStructureDirty();
     if (!selectedTopic || !selectedArticle) { setError('Pilih Topik Ide Pokok dan artikel terlebih dahulu.'); return; }
     setBusy(true); setError('');
     try {
@@ -395,6 +405,7 @@ function DigestBuilderPage() {
   }
 
   async function moveCategory(categoryId: string, direction: -1|1) {
+    await markStructureDirty();
     const index=categories.findIndex(item=>item.id===categoryId); const next=index+direction;
     if(index<0||next<0||next>=categories.length) return;
     setBusy(true);
@@ -404,6 +415,7 @@ function DigestBuilderPage() {
   }
 
   async function moveTopic(topicId: string, direction: -1|1) {
+    await markStructureDirty();
     const topic=topics.find(item=>item.id===topicId); if(!topic) return;
     const siblings=topics.filter(item=>item.category_id===topic.category_id).sort((a,b)=>((a as any).sort_order??0)-((b as any).sort_order??0));
     const index=siblings.findIndex(item=>item.id===topicId), next=index+direction;
@@ -434,8 +446,8 @@ function DigestBuilderPage() {
   }
 
   return <main className="min-h-screen bg-background text-foreground"><div className="min-h-screen lg:flex"><AppSidebar/><div className="app-main min-w-0 flex-1"><div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-    <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted-foreground">Daily Executive Digest</p><h1 className="mt-1 text-3xl font-bold">Digest Builder</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Ambil SERP secara live, kurasi sumber, susun kategori dan Topik Ide Pokok, lalu konfirmasi struktur sebelum generasi AI.</p></div><a href="/digest-data" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Arsip Digest</a></header>
-    <div className="grid gap-2 md:grid-cols-4">{['Input Berita','Kategori & Topik','Generate Digest','TOC Builder','Edit & Export'].map((label,index)=><button key={label} onClick={()=>setStep(index+1)} className={`rounded-lg border p-3 text-left ${step===index+1?'border-primary bg-primary/5':''}`}><span className="text-xs text-muted-foreground">STEP {index+1}</span><strong className="mt-1 block text-sm">{label}</strong></button>)}</div>
+    <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted-foreground">Daily Executive Digest</p><h1 className="mt-1 text-3xl font-bold">Digest Builder</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Ambil SERP secara live, kurasi sumber, susun kategori dan Topik Ide Pokok, lalu konfirmasi struktur sebelum generasi AI.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>void createEdition()} disabled={busy}>Buat edisi baru</Button><a href="/digest-data" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Arsip Digest</a></div></header>
+    <div className="grid gap-2 md:grid-cols-5">{['Input Berita','Kategori & Topik','Generate Digest','TOC Builder','Edit & Export'].map((label,index)=><button key={label} onClick={()=>setStep(index+1)} className={`rounded-lg border p-3 text-left ${step===index+1?'border-primary bg-primary/5':''}`}><span className="text-xs text-muted-foreground">STEP {index+1}</span><strong className="mt-1 block text-sm">{label}</strong></button>)}</div>
     {loading ? <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memeriksa database Digest…</div> : !edition ? <section className="rounded-xl border bg-card p-6"><h2 className="text-xl font-semibold">Mulai edisi baru</h2><p className="mt-2 text-sm text-muted-foreground">Satu edisi minimal memiliki tiga kategori. Sistem menyiapkan Ekonomi Nasional, Politik Nasional, dan Internasional sebagai titik awal.</p><Button className="mt-4" onClick={()=>void createEdition()} disabled={busy}>Buat Draft Daily Digest</Button></section> : <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><p className="text-xs text-muted-foreground">EDISI AKTIF · {edition.edition_date}</p><h2 className="font-semibold">{edition.title}</h2></div><span className="rounded-full border px-3 py-1 text-xs">{edition.status}</span></div>
       {step===1&&<div className="grid gap-4 xl:grid-cols-2">
@@ -450,7 +462,7 @@ function DigestBuilderPage() {
         </section>
         <section className="rounded-xl border p-5"><h2 className="font-semibold">Validasi sebelum AI</h2><div className="mt-3 space-y-2">{[{ok:categories.length>=3,label:`Minimal 3 kategori (saat ini ${categories.length})`},{ok:topicsByCategory.every(c=>c.topics.length>=1),label:'Setiap kategori minimal 1 Topik Ide Pokok'},{ok:topics.every(t=>(topicSourceCounts.get(t.id)?.tier1??0)>=1),label:'Setiap topik minimal 1 sumber domain Tier 1'}].map(item=><p key={item.label} className="flex items-center gap-2 text-sm">{item.ok?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:<Circle className="h-4 w-4 text-muted-foreground"/>}{item.label}</p>)}</div><Button className="mt-4" onClick={()=>void confirmStructure()} disabled={!ready||busy}>Konfirmasi Pengelompokan Topik</Button></section>
       </div>}
-      {step===3&&<section className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2"><Sparkles size={18}/><h2 className="font-semibold">Generate Digest dengan Gemini</h2></div><p className="mt-2 text-sm text-muted-foreground">AI hanya menerima kategori, topik, dan artikel yang sudah dipilih serta dikonfirmasi. Untuk setiap topik, AI membuat Ringkasan faktual dan Insight analitis secara terpisah.</p><label className="mt-4 block text-sm font-medium">Feedback / arahan tambahan (opsional)</label><textarea value={generationFeedback} onChange={e=>setGenerationFeedback(e.target.value)} rows={3} className="mt-1 w-full rounded-md border bg-background p-3 text-sm" placeholder="Contoh: fokuskan pada dampak kebijakan terhadap industri dan risiko jangka pendek…"/><div className="mt-4 rounded-lg border bg-muted/30 p-3 text-sm"><p className="font-medium">Pemeriksaan sebelum generasi</p><p className="mt-1 text-muted-foreground">{categories.length} kategori · {topics.length} topik · sumber terhubung {topics.reduce((n,t)=>n+((t as any).sources?.length??0),0)} artikel</p><p className="mt-1 text-xs text-muted-foreground">Model: GEMINI_MODEL (default gemini-2.5-flash). API key hanya dibaca server-side.</p></div><Button className="mt-4" onClick={()=>void runAiGeneration()} disabled={busy||!ready}><Sparkles size={15} className="mr-2"/>{busy?'AI sedang bekerja…':edition.status==='ready'?'Generate ulang dengan feedback':'Generate Digest sekarang'}</Button><p className="mt-3 text-xs text-muted-foreground">Setiap generasi dicatat pada digest_generation_runs. Sistem memeriksa bahwa AI hanya mengembalikan sumber yang sudah ditautkan ke masing-masing topik.</p></section>}
+      {step===3&&<section className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2"><Sparkles size={18}/><h2 className="font-semibold">Generate Digest dengan Gemini</h2></div><p className="mt-2 text-sm text-muted-foreground">AI hanya menerima kategori, topik, dan artikel yang sudah dipilih serta dikonfirmasi. Untuk setiap topik, AI membuat Ringkasan faktual dan Insight analitis secara terpisah.</p><label className="mt-4 block text-sm font-medium">Feedback / arahan tambahan (opsional)</label><textarea value={generationFeedback} onChange={e=>setGenerationFeedback(e.target.value)} rows={3} className="mt-1 w-full rounded-md border bg-background p-3 text-sm" placeholder="Contoh: fokuskan pada dampak kebijakan terhadap industri dan risiko jangka pendek…"/><div className="mt-4 rounded-lg border bg-muted/30 p-3 text-sm"><p className="font-medium">Pemeriksaan sebelum generasi</p><p className="mt-1 text-muted-foreground">{categories.length} kategori · {topics.length} topik · sumber terhubung {topics.reduce((n,t)=>n+((t as any).sources?.length??0),0)} artikel</p><p className="mt-1 text-xs text-muted-foreground">Model: GEMINI_MODEL (default gemini-2.5-flash). API key hanya dibaca server-side.</p></div><Button className="mt-4" onClick={()=>void runAiGeneration()} disabled={busy||!ready||(edition.status!=='confirmed'&&edition.status!=='ready')}><Sparkles size={15} className="mr-2"/>{busy?'AI sedang bekerja…':edition.status==='ready'?'Generate ulang dengan feedback':'Generate Digest sekarang'}</Button><p className="mt-3 text-xs text-muted-foreground">Setiap generasi dicatat pada digest_generation_runs. Sistem memeriksa bahwa AI hanya mengembalikan sumber yang sudah ditautkan ke masing-masing topik.</p></section>}
       {step===4&&<section className="rounded-xl border bg-card p-5"><h2 className="font-semibold">TOC Builder</h2><p className="mt-2 text-sm text-muted-foreground">Atur urutan kategori dan Topik Ide Pokok. Perubahan urutan langsung disimpan ke database.</p>{topicsByCategory.map((cat,index)=><article key={cat.id} className="mt-3 rounded-lg border p-3"><div className="flex items-center justify-between gap-2"><div><span className="text-xs text-muted-foreground">BAGIAN {index+1}</span><h3 className="font-semibold">{cat.name}</h3></div><div className="flex gap-1"><Button size="sm" variant="outline" disabled={busy||index===0} onClick={()=>void moveCategory(cat.id,-1)}>↑</Button><Button size="sm" variant="outline" disabled={busy||index===categories.length-1} onClick={()=>void moveCategory(cat.id,1)}>↓</Button></div></div>{cat.topics.map((topic,topicIndex)=><div key={topic.id} className="mt-2 flex items-center justify-between gap-2 rounded-md bg-muted/40 p-2"><div><p className="text-sm font-medium">{index+1}.{topicIndex+1} {topic.title}</p><p className="text-xs text-muted-foreground">{(topic as any).sources?.length??0} sumber</p></div><div className="flex gap-1"><Button size="sm" variant="outline" disabled={busy||topicIndex===0} onClick={()=>void moveTopic(topic.id,-1)}>↑</Button><Button size="sm" variant="outline" disabled={busy||topicIndex===cat.topics.length-1} onClick={()=>void moveTopic(topic.id,1)}>↓</Button></div></div>)}</article>)}</section>}
       {step===5&&<section className="rounded-xl border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Edit & Export Digest</h2><p className="mt-1 text-sm text-muted-foreground">Edit Ringkasan dan Insight; perubahan disimpan saat kolom kehilangan fokus.</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void copyDigest()}>Copy to clipboard</Button><Button size="sm" variant="outline" onClick={()=>window.print()}>Print / Save PDF</Button></div></div>{topicsByCategory.map(cat=><article key={cat.id} className="mt-4 rounded-lg border p-3"><h3 className="font-semibold">{cat.name}</h3>{cat.topics.map(topic=><div key={topic.id} className="mt-3 space-y-2"><h4 className="font-medium">{topic.title}</h4><label className="block text-sm">Ringkasan</label><textarea defaultValue={topic.summary} onBlur={e=>void saveCopy(topic,'summary',e.target.value)} rows={5} className="w-full rounded-md border bg-background p-3 text-sm"/><label className="block text-sm">Insight</label><textarea defaultValue={topic.insight} onBlur={e=>void saveCopy(topic,'insight',e.target.value)} rows={5} className="w-full rounded-md border bg-background p-3 text-sm"/><div className="rounded-md bg-muted/30 p-3"><p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Sumber Berita</p>{((topic as any).sources??[]).map((source:Article)=><div key={source.id} className="mb-1 text-xs"><a className="text-primary underline" href={source.article_url||'#'} target="_blank" rel="noreferrer">{source.publisher||source.domain||'Media'} — {source.title}</a><span className="ml-2 text-muted-foreground">{source.credibility_tier}</span></div>)}</div></div>)}</article>)}</section>}
     </>}

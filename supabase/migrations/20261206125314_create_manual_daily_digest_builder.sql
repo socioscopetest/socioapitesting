@@ -26,8 +26,7 @@ create table if not exists public.digest_editions (
  workflow_mode text not null default 'manual' check(workflow_mode in ('manual','automated','hybrid')),
  editorial_confirmed_at timestamptz, generated_at timestamptz, published_at timestamptz,
  metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),
- created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
- 
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table if not exists public.digest_categories (
  id uuid primary key default gen_random_uuid(), edition_id uuid not null references public.digest_editions(id) on delete cascade,

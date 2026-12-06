@@ -13,7 +13,7 @@ export const Route = createFileRoute('/digest-builder')({
   component: DigestBuilderPage,
 });
 
-const db = supabase as any;
+const db = supabase as any;\nasync function resolveSourceDomain(host: string, publisherName = '') {\n  const { data, error } = await db.from('digest_source_domains').select('id,domain,credibility_tier,publisher_name').eq('is_active', true);\n  if (error) throw error;\n  const normalizedHost = host.toLowerCase().replace(/^www\\./, '');\n  const normalizedPublisher = publisherName.trim().toLowerCase();\n  return (data ?? []).find((row: any) => normalizedPublisher && row.publisher_name.toLowerCase() === normalizedPublisher) ?? (data ?? []).find((row: any) => normalizedHost === row.domain || normalizedHost.endsWith('.' + row.domain)) ?? null;\n}
 const initialCategories = ['Ekonomi Nasional', 'Politik Nasional', 'Internasional'];
 type Article = { id: string; title: string; article_url: string | null; publisher: string | null; domain: string | null; credibility_tier: string; source_type: string; published_at: string | null };
 type Topic = { id: string; category_id: string; title: string; summary: string; insight: string };
@@ -158,7 +158,7 @@ function DigestBuilderPage() {
       const parsed = new URL(finalUrl);
       if (parsed.protocol !== 'https:') throw new Error('URL artikel harus menggunakan HTTPS.');
       const domain = parsed.hostname.replace(/^www\./,'').toLowerCase();
-      const { data: registry } = await db.from('digest_source_domains').select('id,credibility_tier,publisher_name').eq('domain', domain).eq('is_active', true).maybeSingle();
+      const registry = await resolveSourceDomain(domain, articlePublisher);
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
       const dedupeKey = finalUrl.trim().toLowerCase().replace(/\/$/,'');
@@ -192,7 +192,7 @@ function DigestBuilderPage() {
           const parsed=new URL(url); const domain=parsed.hostname.replace(/^www\./,'').toLowerCase();
           const rawText=typeof item.text==='string'?item.text:'';
           const title=typeof item.title==='string'?item.title:rawText.split(/\r?\n/).map((v:string)=>v.trim()).find(Boolean)||url;
-          const {data:registry}=await db.from('digest_source_domains').select('id,domain,credibility_tier,publisher_name').eq('domain',domain).eq('is_active',true).maybeSingle();
+          const registry=await resolveSourceDomain(domain);
           const {error:saveError}=await db.from('digest_articles').upsert({user_id:auth.user.id,source_type:'socioapi',title,article_url:url,publisher:registry?.publisher_name||domain,domain,body_text:rawText,published_at:item.published_at||item.created_at||row.created_at,credibility_tier:registry?.credibility_tier??'unverified',domain_registry_id:registry?.id??null,dedupe_key:url.toLowerCase().replace(/\/$/,''),raw_payload:{monitoring_search_id:row.id,platform:'news'}},{onConflict:'user_id,dedupe_key'});
           if(saveError) throw saveError; count++;
         }
@@ -246,7 +246,7 @@ function DigestBuilderPage() {
       const extracted = await fetchDigestArticle({ data: { url: canonical } });
       const parsed = new URL(extracted.url || canonical);
       const publisher = article.publisher || article.original_publisher || '';
-      const { data: registry } = await db.from('digest_source_domains').select('id,domain,credibility_tier,publisher_name').ilike('publisher_name', publisher).eq('is_active', true).maybeSingle();
+      const registry=await resolveSourceDomain(parsed.hostname, publisher);
       const domain = registry?.domain || parsed.hostname.replace(/^www\./,'').toLowerCase();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Sesi login tidak ditemukan.');

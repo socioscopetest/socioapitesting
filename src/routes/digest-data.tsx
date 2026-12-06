@@ -20,15 +20,21 @@ function DigestDataPage() {
   useEffect(()=>{ let active=true; (async()=>{
     const {data:auth}=await supabase.auth.getUser();
     if(!auth.user) throw new Error('Silakan login untuk melihat arsip.');
-    const {data,error:queryError}=await db.from('digest_editions').select('*,digest_categories(id,name,sort_order,digest_topics(id,title,summary,insight,sort_order))').eq('user_id',auth.user.id).order('edition_date',{ascending:false}).limit(100);
+    const {data:base,error:queryError}=await db.from('digest_editions').select('*').eq('user_id',auth.user.id).order('edition_date',{ascending:false}).limit(100);
     if(queryError) throw queryError;
-    if(active) setEditions(data??[]);
+    const ids=(base??[]).map((item:any)=>item.id);
+    const {data:categories,error:categoryError}=ids.length?await db.from('digest_categories').select('*').in('edition_id',ids).order('sort_order'):{data:[],error:null};
+    if(categoryError) throw categoryError;
+    const {data:topics,error:topicError}=ids.length?await db.from('digest_topics').select('*').in('edition_id',ids).order('sort_order'):{data:[],error:null};
+    if(topicError) throw topicError;
+    const hydrated=(base??[]).map((edition:any)=>({...edition,digest_categories:(categories??[]).filter((category:any)=>category.edition_id===edition.id).map((category:any)=>({...category,digest_topics:(topics??[]).filter((topic:any)=>topic.category_id===category.id)}))}));
+    if(active) setEditions(hydrated);
   })().catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Gagal memuat arsip.');}).finally(()=>{if(active)setLoading(false);}); return()=>{active=false;};},[]);
   const filtered=useMemo(()=>editions.filter(e=>(status==='all'||e.status===status)&&(`${e.title} ${e.edition_date} ${(e.digest_categories??[]).map((c:any)=>c.name).join(' ')}`).toLowerCase().includes(query.toLowerCase())),[editions,query,status]);
   async function downloadEdition(edition:any) {
     const {data:topics,error:topicError}=await db.from('digest_topics').select('*').eq('edition_id',edition.id).order('sort_order');
     if(topicError){setError(topicError.message);return;}
-    const {data:links,error:linkError}=await db.from('digest_topic_sources').select('topic_id,article_id,digest_articles(*)').in('topic_id',(topics??[]).map((t:any)=>t.id));
+    const {data:links,error:linkError}=await db.from('digest_topic_sources').select('topic_id,article_id,digest_articles!digest_topic_sources_article_owner_fk(*)').in('topic_id',(topics??[]).map((t:any)=>t.id));
     if(linkError){setError(linkError.message);return;}
     const payload={edition,categories:(edition.digest_categories??[]).map((category:any)=>({...category,topics:(topics??[]).filter((t:any)=>t.category_id===category.id).map((topic:any)=>({...topic,sources:(links??[]).filter((l:any)=>l.topic_id===topic.id).map((l:any)=>l.digest_articles)}))}))};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});

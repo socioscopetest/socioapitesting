@@ -24,21 +24,53 @@ const extractedPageSchema = z.object({
   cards: z.array(extractedCardSchema).min(1).max(100),
 });
 
+
+function normalizePublishedAt(value: string | null | undefined, referenceTime: Date): string | null {
+  if (!value?.trim()) return null;
+  const raw = value.trim();
+  const absolute = new Date(raw);
+  if (!Number.isNaN(absolute.getTime())) return absolute.toISOString();
+
+  const normalized = raw.toLowerCase().replace(/\\s+/g, ' ').trim();
+  if (/^(kemarin|yesterday)$/.test(normalized)) {
+    const date = new Date(referenceTime);
+    date.setDate(date.getDate() - 1);
+    return date.toISOString();
+  }
+  if (/^(baru saja|baru-baru ini|just now|moments ago)$/.test(normalized)) return referenceTime.toISOString();
+
+  const match = normalized.match(/(\\d+)\\s*(detik|second|seconds|sec|menit|minute|minutes|min|jam|hour|hours|hr|hari|day|days|minggu|week|weeks|bulan|month|months|tahun|year|years)\\s*(yang\\s*)?(lalu|ago)?/);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  const unit = match[2];
+  const multipliers: Record<string, number> = {
+    detik: 1_000, second: 1_000, seconds: 1_000, sec: 1_000,
+    menit: 60_000, minute: 60_000, minutes: 60_000, min: 60_000,
+    jam: 3_600_000, hour: 3_600_000, hours: 3_600_000, hr: 3_600_000,
+    hari: 86_400_000, day: 86_400_000, days: 86_400_000,
+    minggu: 604_800_000, week: 604_800_000, weeks: 604_800_000,
+    bulan: 2_592_000_000, month: 2_592_000_000, months: 2_592_000_000,
+    tahun: 31_536_000_000, year: 31_536_000_000, years: 31_536_000_000,
+  };
+  const multiplier = multipliers[unit];
+  return Number.isFinite(amount) && multiplier ? new Date(referenceTime.getTime() - amount * multiplier).toISOString() : null;
+}
+
 function record(value: unknown): Record<string, any> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
 }
 
 /**
  * Fetches Google News' rendered Business page through Firecrawl's browser-backed
- * scraper, extracts native story clusters, and persists a private QA snapshot.
- * FIRECRAWL_API_KEY must be configured server-side (Preview environment only).
+ * scraper, extracts native story clusters, and persists a private snapshot.
+ * FIRECRAWL_API_KEY must be configured server-side in the target Vercel environment.
  */
 export const fetchGoogleNewsBusinessSnapshot = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ confirmCredits: z.literal(true) }).parse(input))
   .handler(async ({ context }) => {
     const apiKey = process.env['FIRECRAWL_API_KEY']?.trim();
-    if (!apiKey) throw new Error('FIRECRAWL_API_KEY belum dikonfigurasi di Vercel Preview. Tambahkan secret tersebut sebelum mengambil berita live.');
+    if (!apiKey) throw new Error('FIRECRAWL_API_KEY belum dikonfigurasi pada environment Vercel ini. Tambahkan secret sebelum mengambil berita live.');
 
     let response: Response;
     try {
@@ -130,6 +162,7 @@ export const fetchGoogleNewsBusinessSnapshot = createServerFn({ method: 'POST' }
       throw new Error('Google News berhasil dibuka, tetapi struktur card tidak cocok dengan format yang diharapkan. Snapshot tidak dibuat.');
     }
 
+    const fetchedAt = new Date();
     const cards = parsed.data.cards.map((card, index) => ({
       ...card,
       order: index + 1,
@@ -144,7 +177,7 @@ export const fetchGoogleNewsBusinessSnapshot = createServerFn({ method: 'POST' }
     if (!cards.length) throw new Error('Google News tidak mengembalikan card artikel yang valid. Tidak ada snapshot yang disimpan.');
 
     const db = context.supabase as any;
-    const now = new Date().toISOString();
+    const now = fetchedAt.toISOString();
     const { data: snapshot, error: snapshotError } = await db.from('google_news_business_snapshots').insert({
       user_id: context.userId,
       source_url: SOURCE_URL,
@@ -191,20 +224,20 @@ export const fetchGoogleNewsBusinessSnapshot = createServerFn({ method: 'POST' }
         original_title: article.title,
         original_url: article.url,
         original_publisher: article.publisher ?? null,
-        original_published_at: article.publishedAt ?? null,
+        original_published_at: normalizePublishedAt(article.publishedAt, fetchedAt),
         original_image_url: article.imageUrl && /^https:\/\//i.test(article.imageUrl) ? article.imageUrl : null,
         image_url: article.imageUrl && /^https:\/\//i.test(article.imageUrl) ? article.imageUrl : null,
         title: article.title,
         article_url: article.url,
         publisher: article.publisher ?? null,
-        published_at: article.publishedAt ?? null,
+        published_at: normalizePublishedAt(article.publishedAt, fetchedAt),
       }));
     });
 
     const { error: articlesError } = await db.from('google_news_business_articles').insert(articles);
     if (articlesError) {
       await db.from('google_news_business_snapshots').update({ status: 'partial' }).eq('id', snapshot.id);
-      throw new Error(`Snapshot dan card tersimpan, tetapi artikel gagal disimpan: ${articlesError.message}. Periksa kolom original_image_url dan image_url.`);
+      throw new Error(`Snapshot dan card tersimpan, tetapi artikel gagal disimpan: ${articlesError.message}. Kolom gambar sudah tersedia; periksa format data artikel.`);
     }
 
     return {

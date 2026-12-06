@@ -7,7 +7,7 @@
 - `/digest-apify`: existing Apify QA workspace; retained unchanged.
 
 ## Source responsibilities
-- Google News Business SERP: live browser extraction through the existing authenticated Firecrawl server function. It preserves Google News story-card boundaries and the lead/related article ordering.
+- Google News Business SERP: live browser extraction through the existing authenticated Firecrawl server function. It preserves Google News story-card boundaries, lead article, and the first two related articles; the stored cluster URL opens the remaining perspectives in Google News. Automatic expansion of every additional perspective is a follow-up.
 - Apify Article Store: import from the existing `apify_digest_articles` table. The current stored rows are QA-only, so the UI labels them QA and does not represent them as production-approved.
 - SocioAPI News: import from the user's saved `monitoring_searches` rows where platform=news and action=search_post. This import does not issue a new SocioAPI request or spend SocioAPI credits.
 - Manual URL: Firecrawl server extraction for title and article text. The API key is server-only.

@@ -31,7 +31,7 @@ The three Supabase migrations create:
 
 RLS isolates records by `auth.uid()`. Composite ownership foreign keys prevent a user's topic-source link from pointing at another user's article/topic.
 
-The initial Tier 1 registry includes detik.com, kompas.com, kompas.id, kontan.co.id and bisnis.com as examples supplied by the editorial specification. This is an editable policy registry and should be reviewed by the editorial owner; it is not a universal ranking or certification.
+The initial Tier 1 registry includes detik.com, kompas.com, kompas.id, kontan.co.id and bisnis.com as examples supplied by the editorial specification. This is an initial policy registry managed by the database owner and should be reviewed by the editorial owner; it is not a universal ranking or certification.
 
 ## Environment prerequisites
 Server-side secrets only:

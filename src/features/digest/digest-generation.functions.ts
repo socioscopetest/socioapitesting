@@ -90,7 +90,7 @@ export const generateConfirmedDigest = createServerFn({ method: 'POST' })
       const text = payload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text ?? '').join('');
       if (typeof text !== 'string' || !text.trim()) throw new Error('Gemini tidak mengembalikan konten JSON.');
       const parsed = generatedSchema.parse(JSON.parse(text));
-      if (parsed.topics.length !== (topics ?? []).length) throw new Error('Hasil AI tidak mencakup seluruh Topik Ide Pokok.');
+      if (parsed.topics.length !== (topics ?? []).length) throw new Error('Hasil AI tidak mencakup seluruh Topik Ide Pokok.');\n      const generatedTopicIds = new Set(parsed.topics.map(item => item.topicId));\n      if (generatedTopicIds.size !== topicIds.length || topicIds.some((id: string) => !generatedTopicIds.has(id))) throw new Error('Hasil AI memiliki topik duplikat atau tidak mencakup seluruh Topik Ide Pokok.');
       const validTopicIds = new Set(topicIds);
       for (const item of parsed.topics) {
         if (!validTopicIds.has(item.topicId)) throw new Error('AI mengembalikan topicId yang tidak dikenal.');

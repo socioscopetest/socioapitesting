@@ -178,25 +178,31 @@ function DigestBuilderPage() {
   }
 
   async function autoFetchArticle() {\n    if (!articleUrl.trim()) { setError('Masukkan URL berita terlebih dahulu.'); return; }\n    if (!window.confirm('Ambil isi artikel melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;\n    setBusy(true); setError(''); setNotice('Mengambil metadata dan isi artikel…');\n    try { const result = await fetchDigestArticle({ data: { url: articleUrl.trim() } }); await saveManualArticle(result); }\n    catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal mengambil artikel.'); setNotice(''); }\n    finally { setBusy(false); }\n  }\n\n  async function importBulkUrls() {\n    const urls = bulkUrls.split(/\\r?\\n/).map(value=>value.trim()).filter(Boolean);\n    if (!urls.length) return;\n    if (!window.confirm(`Impor ${urls.length} URL sebagai kandidat sumber? Setiap URL akan diekstrak dan dapat menggunakan kredit Firecrawl.`)) return;\n    setBusy(true); setError(''); let saved=0;\n    try { for (const url of urls) { const result=await fetchDigestArticle({data:{url}}); const parsed=new URL(result.url); const domain=parsed.hostname.replace(/^www\\./,'').toLowerCase(); const {data:registry}=await db.from('digest_source_domains').select('id,credibility_tier,publisher_name').eq('domain',domain).eq('is_active',true).maybeSingle(); const {data:auth}=await supabase.auth.getUser(); if(!auth.user) throw new Error('Sesi login tidak ditemukan.'); const dedupeKey=result.url.toLowerCase().replace(/\\/$/,''); const {error:saveError}=await db.from('digest_articles').upsert({user_id:auth.user.id,source_type:'manual',title:result.title||domain,article_url:result.url,publisher:registry?.publisher_name||domain,domain,credibility_tier:registry?.credibility_tier??'unverified',domain_registry_id:registry?.id??null,dedupe_key:dedupeKey,body_text:result.content,published_at:result.publishedAt,image_url:result.imageUrl,raw_payload:{bulk_import:true}}, {onConflict:'user_id,dedupe_key'}); if(saveError) throw saveError; saved++; } await loadEdition(edition.id); setNotice(`${saved} dari ${urls.length} URL berhasil diimpor.`); setBulkUrls(''); } catch(cause) { setError(cause instanceof Error?cause.message:'Bulk import terhenti.'); setNotice(`${saved} URL sudah tersimpan sebelum terjadi kesalahan.`); } finally { setBusy(false); }\n  }\n\n  async function uploadSourceFiles(files: FileList | null) {\n    if (!files?.length || !edition) return; setBusy(true); setError(''); let count=0;\n    try { const {data:auth}=await supabase.auth.getUser(); if(!auth.user) throw new Error('Sesi login tidak ditemukan.'); for(const file of Array.from(files)) { if(file.size>20*1024*1024) throw new Error(`${file.name} melebihi batas 20 MB.`); const path=`${auth.user.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`; const {error:uploadError}=await supabase.storage.from('digest-source-files').upload(path,file,{contentType:file.type,upsert:false}); if(uploadError) throw uploadError; const dedupeKey=`upload:${path}`; const {error:insertError}=await db.from('digest_articles').insert({user_id:auth.user.id,source_type:'upload',title:file.name,article_url:null,publisher:'Dokumen unggahan',domain:null,credibility_tier:'unverified',dedupe_key:dedupeKey,storage_path:path,raw_payload:{file_name:file.name,mime_type:file.type,size:file.size}}); if(insertError) throw insertError; count++; } await loadEdition(edition.id); setNotice(`${count} dokumen berhasil diunggah dan dicatat di Article Pool. Ekstraksi teks PDF/DOCX masih memerlukan parser dokumen.`); } catch(cause) { setError(cause instanceof Error?cause.message:'Upload dokumen gagal.'); } finally { setBusy(false); }\n  }\n\n  async function importGoogleArticle(article: any) {
+    if (!window.confirm('Ambil isi artikel penuh melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
     setBusy(true); setError('');
     try {
-      const parsed = new URL(article.article_url);
-      const domain = parsed.hostname.replace(/^www\./,'').toLowerCase();
-      const { data: registry } = await db.from('digest_source_domains').select('id,credibility_tier,publisher_name').eq('domain', domain).eq('is_active', true).maybeSingle();
+      const canonical = article.original_url || article.article_url;
+      const extracted = await fetchDigestArticle({ data: { url: canonical } });
+      const parsed = new URL(extracted.url || canonical);
+      const publisher = article.publisher || article.original_publisher || '';
+      const { data: registry } = await db.from('digest_source_domains').select('id,domain,credibility_tier,publisher_name').ilike('publisher_name', publisher).eq('is_active', true).maybeSingle();
+      const domain = registry?.domain || parsed.hostname.replace(/^www\./,'').toLowerCase();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      const canonical = article.original_url || article.article_url;
+      const resolvedUrl = extracted.url || canonical;
       const { data, error: saveError } = await db.from('digest_articles').upsert({
-        user_id: auth.user.id, source_type: 'google_news', title: article.title || article.original_title,
-        article_url: canonical, publisher: article.publisher || article.original_publisher, domain,
-        published_at: article.published_at || article.original_published_at, image_url: article.image_url,
+        user_id: auth.user.id, source_type: 'google_news', title: extracted.title || article.title || article.original_title,
+        article_url: resolvedUrl, publisher: registry?.publisher_name || publisher, domain,
+        published_at: extracted.publishedAt || article.published_at || article.original_published_at,
+        image_url: extracted.imageUrl || article.image_url, body_text: extracted.content,
         credibility_tier: registry?.credibility_tier ?? 'unverified', domain_registry_id: registry?.id ?? null,
-        dedupe_key: canonical.toLowerCase().replace(/\/$/,''), raw_payload: { google_news_snapshot_id: snapshotId, source_article_id: article.id },
+        dedupe_key: resolvedUrl.toLowerCase().replace(/\/$/,''),
+        raw_payload: { google_news_snapshot_id: snapshotId, source_article_id: article.id, original_google_news_url: canonical },
       }, { onConflict: 'user_id,dedupe_key' }).select('*').single();
       if (saveError) throw saveError;
       setArticles(old => [data, ...old.filter(item => item.id !== data.id)]);
       setSelectedArticle(data.id);
-      setNotice(`Artikel ditambahkan ke Article Pool. Domain ${domain}: ${data.credibility_tier}. Sekarang tautkan ke Topik Ide Pokok.`);
+      setNotice(`Artikel dan isi berita berhasil dimasukkan ke Article Pool. Domain: ${domain} · Kredibilitas: ${data.credibility_tier} · Kredit Firecrawl: ${extracted.creditsUsed ?? 'tidak dilaporkan'}.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal mengimpor artikel.'); }
     finally { setBusy(false); }
   }

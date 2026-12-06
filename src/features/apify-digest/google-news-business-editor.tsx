@@ -36,14 +36,14 @@ const normalizePublishedAt = (value: string | null | undefined, referenceTime = 
   const raw = value.trim();
   const absolute = new Date(raw);
   if (!Number.isNaN(absolute.getTime())) return absolute.toISOString();
-  const normalized = raw.toLowerCase().replace(/\\s+/g, ' ').trim();
+  const normalized = raw.toLowerCase().replace(/\s+/g, ' ').trim();
   if (/^(kemarin|yesterday)$/.test(normalized)) {
     const date = new Date(referenceTime);
     date.setDate(date.getDate() - 1);
     return date.toISOString();
   }
   if (/^(baru saja|baru-baru ini|just now|moments ago)$/.test(normalized)) return referenceTime.toISOString();
-  const match = normalized.match(/(\\d+)\\s*(detik|second|seconds|sec|menit|minute|minutes|min|jam|hour|hours|hr|hari|day|days|minggu|week|weeks|bulan|month|months|tahun|year|years)\\s*(yang\\s*)?(lalu|ago)?/);
+  const match = normalized.match(/(\d+)\s*(detik|second|seconds|sec|menit|minute|minutes|min|jam|hour|hours|hr|hari|day|days|minggu|week|weeks|bulan|month|months|tahun|year|years)\s*(yang\s*)?(lalu|ago)?/);
   if (!match) return null;
   const amount = Number(match[1]);
   const multipliers: Record<string, number> = {

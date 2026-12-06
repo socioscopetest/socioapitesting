@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { fetchGoogleNewsBusinessSnapshot } from '@/features/apify-digest/google-news-business.functions';
 import { fetchDigestArticle } from '@/features/digest/digest-builder.functions';
 import { generateConfirmedDigest } from '@/features/digest/digest-generation.functions';
-import { CheckCircle2, Circle, Database, FileText, Plus, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
+import { CheckCircle2, Circle, Database, FileText, Plus, RefreshCw, Sparkles } from 'lucide-react';
 
 export const Route = createFileRoute('/digest-builder')({
   head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Bangun Daily Executive Digest dari SERP, berita manual, dan sumber kredibel.' }] }),

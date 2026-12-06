@@ -171,6 +171,7 @@ function DigestBuilderPage() {
     const finalTitle = extracted?.title || articleTitle;
     const finalUrl = extracted?.url || articleUrl;
     if (!finalTitle.trim() || !finalUrl.trim()) { setError('Judul dan URL artikel wajib diisi.'); return; }
+    await markStructureDirty();
     setBusy(true); setError('');
     try {
       const parsed = new URL(finalUrl);
@@ -319,6 +320,7 @@ function DigestBuilderPage() {
     const article=articles.find(item=>item.id===selectedArticle);
     if(!article?.article_url) { setError('Pilih artikel yang memiliki URL.'); return; }
     if(!window.confirm('Ambil isi artikel melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
+    await markStructureDirty();
     setBusy(true); setError('');
     try {
       const extracted=await fetchDigestArticle({data:{url:article.article_url}});
@@ -333,6 +335,7 @@ function DigestBuilderPage() {
 
   async function importGoogleArticle(article: any) {
     if (!window.confirm('Ambil isi artikel penuh melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
+    await markStructureDirty();
     setBusy(true); setError('');
     try {
       const canonical = article.original_url || article.article_url;

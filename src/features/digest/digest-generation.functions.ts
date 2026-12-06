@@ -48,6 +48,7 @@ export const generateConfirmedDigest = createServerFn({ method: 'POST' })
     for (const topic of topics ?? []) {
       const sources = sourceByTopic.get(topic.id) ?? [];
       if (!sources.some((source: any) => source.credibility_tier === 'tier_1')) throw new Error(`Topik "${topic.title}" belum memiliki minimal satu sumber Tier 1.`);
+      if (!sources.some((source: any) => typeof source.body_text === 'string' && source.body_text.trim().length >= 250)) throw new Error(`Topik "${topic.title}" belum memiliki isi artikel yang cukup. Ambil isi berita dari minimal satu sumber sebelum menjalankan AI.`);
     }
 
     const sourcePayload = (topics ?? []).map((topic: any) => ({

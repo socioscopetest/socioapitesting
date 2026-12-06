@@ -36,7 +36,7 @@ export const generateConfirmedDigest = createServerFn({ method: 'POST' })
 
     const topicIds = (topics ?? []).map((topic: any) => topic.id);
     const { data: links, error: linksError } = topicIds.length
-      ? await db.from('digest_topic_sources').select('topic_id,article_id,digest_articles(id,title,article_url,publisher,domain,published_at,body_text,credibility_tier)').in('topic_id', topicIds)
+      ? await db.from('digest_topic_sources').select('topic_id,article_id,digest_articles!digest_topic_sources_article_owner_fk(id,title,article_url,publisher,domain,published_at,body_text,credibility_tier)').in('topic_id', topicIds)
       : { data: [], error: null };
     if (linksError) throw new Error(linksError.message);
     const sourceByTopic = new Map<string, any[]>();

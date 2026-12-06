@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
-  Activity, Bookmark, Wrench, FlaskConical, FileText, Globe2, Music2,
+  Activity, Bookmark, Wrench, FlaskConical, FileText, Database, Globe2, Music2,
   Instagram, Facebook, Youtube, AtSign, Newspaper, Radio, CircleHelp, UserRound, Coins,
 } from 'lucide-react';
 
@@ -25,6 +25,8 @@ export function AppSidebar({ credits = null, creditTitle, children, footerConten
     { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
     { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
     { to: '/daily-digest', label: 'Daily Digest', icon: Newspaper },
+    { to: '/digest-builder', label: 'Digest Builder', icon: FileText },
+    { to: '/digest-data', label: 'Digest Data', icon: Database },
     { to: '/digest-apify', label: 'Digest Apify', icon: Newspaper },
   ] as const;
 

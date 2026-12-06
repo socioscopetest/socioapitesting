@@ -1,0 +1,50 @@
+# Daily Digest Builder
+
+## Routes
+- `/digest-builder`: manual editorial workflow.
+- `/digest-data`: searchable archive of the user's digest editions.
+- `/daily-digest`: existing SocioAPI query-validation workspace; retained unchanged.
+- `/digest-apify`: existing Apify QA workspace; retained unchanged.
+
+## Source responsibilities
+- Google News Business SERP: live browser extraction through the existing authenticated Firecrawl server function. It preserves Google News story-card boundaries, lead article, and the first two related articles; the stored cluster URL opens the remaining perspectives in Google News. Automatic expansion of every additional perspective is a follow-up.
+- Apify Article Store: import from the existing `apify_digest_articles` table. The current stored rows are QA-only, so the UI labels them QA and does not represent them as production-approved.
+- SocioAPI News: import from the user's saved `monitoring_searches` rows where platform=news and action=search_post. This import does not issue a new SocioAPI request or spend SocioAPI credits.
+- Manual URL: Firecrawl server extraction for title and article text. The API key is server-only.
+- Uploaded PDF/DOCX/TXT: stored in a private Supabase Storage bucket with per-user folder policies. The current UI records file metadata; text extraction for uploaded PDF/DOCX is not yet implemented.
+
+## Editorial rules
+1. One edition requires at least 3 categories.
+2. Every category requires at least 1 Topik Ide Pokok.
+3. Every topic requires at least 1 source classified Tier 1 in `digest_source_domains`.
+4. AI generation is blocked until the user confirms the grouping.
+5. AI generation also requires at least one source body with 250+ characters per topic, to avoid generating a factual summary from headlines alone.
+6. The Gemini server function revalidates ownership, category/topic counts, Tier 1 source membership, and source IDs. It saves a generation run and writes separate Summary and Insight fields.
+7. Regeneration accepts editorial feedback and creates a new generation run.
+
+## Database
+The three Supabase migrations create:
+- `digest_editions`, `digest_categories`, `digest_topics`
+- `digest_articles`, `digest_topic_sources`
+- `digest_source_domains`, `digest_generation_runs`
+- Private `digest-source-files` Storage bucket
+
+RLS isolates records by `auth.uid()`. Composite ownership foreign keys prevent a user's topic-source link from pointing at another user's article/topic.
+
+The initial Tier 1 registry includes detik.com, kompas.com, kompas.id, kontan.co.id and bisnis.com as examples supplied by the editorial specification. This is an initial policy registry managed by the database owner and should be reviewed by the editorial owner; it is not a universal ranking or certification.
+
+## Environment prerequisites
+Server-side secrets only:
+- `FIRECRAWL_API_KEY`: required for live Google News capture and URL/article extraction.
+- `GEMINI_API_KEY`: required for AI generation.
+- `GEMINI_MODEL`: optional; defaults to `gemini-2.5-flash`.
+
+For Preview testing, ensure these variables are available to the feature branch. Existing branch-scoped Preview variables do not automatically apply to a different Git branch.
+
+## Known follow-ups
+- PDF/DOCX text extraction and parsing after upload.
+- WYSIWYG editor, DOCX/PDF export, clipboard export and autosave debounce.
+- Drag-and-drop TOC ordering.
+- Apify production environment promotion policy; QA rows remain explicitly labeled.
+- Import SocioAPI data only from saved successful News searches; live search is a separate user-triggered workflow.
+- Confirm the Firecrawl and Gemini Preview environment configuration and complete authenticated end-to-end tests before promoting to Production.

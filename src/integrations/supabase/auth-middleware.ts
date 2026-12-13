@@ -2,7 +2,7 @@ import { createMiddleware } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
-import { SUPABASE_URL as PUBLIC_SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY as PUBLIC_SUPABASE_KEY } from './config';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config';
 import { supabase as browserSupabase } from './client';
 
 function createSupabaseFetch(supabaseKey: string): typeof fetch {
@@ -26,8 +26,6 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' })
     return next({ headers: { Authorization: `Bearer ${accessToken}` } });
   })
   .server(async ({ next }) => {
-  const SUPABASE_URL = process.env['SUPABASE_URL'] || PUBLIC_SUPABASE_URL;
-  const SUPABASE_PUBLISHABLE_KEY = process.env['SUPABASE_PUBLISHABLE_KEY'] || PUBLIC_SUPABASE_KEY;
   const request = getRequest();
   if (!request?.headers) throw new Error('Unauthorized: No request headers available');
   const authHeader = request.headers.get('authorization');
@@ -39,7 +37,12 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' })
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
   const { data, error } = await supabase.auth.getClaims(token);
-  if (error || !data?.claims) throw new Error('Unauthorized: Invalid token');
+  if (error || !data?.claims) {
+    // Do not leak the token or raw JWT to the client. The configured project is
+    // deliberately shared with the browser client to prevent cross-project JWT validation.
+    console.warn('Supabase server-function JWT validation failed:', error?.message ?? 'No claims returned');
+    throw new Error('Sesi login tidak valid atau sudah kedaluwarsa. Silakan masuk kembali.');
+  }
   if (!data.claims.sub) throw new Error('Unauthorized: No user ID found in token');
   return next({ context: { supabase, userId: data.claims.sub, claims: data.claims } });
 });

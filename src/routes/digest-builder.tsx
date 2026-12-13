@@ -3,26 +3,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { fetchGoogleNewsBusinessSnapshot } from '@/features/apify-digest/google-news-business.functions';
 import { fetchDigestArticle } from '@/features/digest/digest-builder.functions';
 import { generateConfirmedDigest } from '@/features/digest/digest-generation.functions';
-import { CheckCircle2, Circle, Database, FileText, Plus, RefreshCw, Sparkles } from 'lucide-react';
+import { SocioApiTopicDiscovery } from '@/features/digest/SocioApiTopicDiscovery';
+import { CheckCircle2, Circle, Plus, Sparkles } from 'lucide-react';
 
 export const Route = createFileRoute('/digest-builder')({
-  head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Bangun Daily Executive Digest dari SERP, berita manual, dan sumber kredibel.' }] }),
+  head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Bangun Daily Executive Digest dari Topic Cards SocioAPI News dan sumber berita terkurasi.' }] }),
   component: DigestBuilderPage,
 });
 
 const db = supabase as any;
-async function resolveSourceDomain(host: string, publisherName = '') {
-  const { data, error } = await db.from('digest_source_domains').select('id,domain,credibility_tier,publisher_name').eq('is_active', true);
-  if (error) throw error;
-  const normalizedHost = host.toLowerCase().replace(/^www\./, '');
-  const normalizedPublisher = publisherName.trim().toLowerCase();
-  return (data ?? []).find((row: any) => normalizedPublisher && row.publisher_name.toLowerCase() === normalizedPublisher)
-    ?? (data ?? []).find((row: any) => normalizedHost === row.domain || normalizedHost.endsWith('.' + row.domain))
-    ?? null;
-}
 const initialCategories = ['Ekonomi Nasional', 'Politik Nasional', 'Internasional'];
 type Article = { id: string; title: string; article_url: string | null; publisher: string | null; domain: string | null; credibility_tier: string; source_type: string; published_at: string | null; raw_payload?: Record<string, unknown> };
 type Topic = { id: string; category_id: string; title: string; summary: string; insight: string };
@@ -38,18 +29,12 @@ function DigestBuilderPage() {
   const [newCategory, setNewCategory] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [bulkUrls, setBulkUrls] = useState('');
   const [generationFeedback, setGenerationFeedback] = useState('');
-  const [articleTitle, setArticleTitle] = useState('');
-  const [articleUrl, setArticleUrl] = useState('');
-  const [articlePublisher, setArticlePublisher] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState(1);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [snapshotCards, setSnapshotCards] = useState<any[]>([]);
-  const [snapshotId, setSnapshotId] = useState('');
 
   const topicsByCategory = useMemo(() => categories.map(category => ({ ...category, topics: topics.filter(topic => topic.category_id === category.id) })), [categories, topics]);
   const topicSourceCounts = useMemo(() => {
@@ -150,147 +135,6 @@ function DigestBuilderPage() {
     finally { setBusy(false); }
   }
 
-  async function captureGoogleNews() {
-    if (!window.confirm('Ambil SERP Google News Bisnis sekarang? Proses browser Firecrawl dapat menggunakan kredit pada akun yang terhubung. Hasil akan disimpan sebagai snapshot baru.')) return;
-    setBusy(true); setError(''); setNotice('Mengambil halaman Google News Bisnis secara live…');
-    try {
-      const result = await fetchGoogleNewsBusinessSnapshot({ data: { confirmCredits: true } });
-      setSnapshotId(result.snapshotId);
-      const { data: cards, error: cardError } = await db.from('google_news_business_cards').select('id,card_order,lead_original_title,google_cluster_url').eq('snapshot_id', result.snapshotId).order('card_order');
-      if (cardError) throw cardError;
-      const ids = (cards ?? []).map((card: any) => card.id);
-      const { data: rows, error: articleError } = ids.length ? await db.from('google_news_business_articles').select('*').in('card_id', ids).order('position') : { data: [], error: null };
-      if (articleError) throw articleError;
-      setSnapshotCards((cards ?? []).map((card: any) => ({ ...card, articles: (rows ?? []).filter((row: any) => row.card_id === card.id) })));
-      setNotice(`SERP berhasil diambil: ${result.cardCount} kelompok dan ${result.articleCount} artikel. Kredit Firecrawl: ${result.creditsUsed ?? 'tidak dilaporkan'}. Pilih artikel untuk dimasukkan ke topik.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Pengambilan SERP gagal.'); setNotice(''); }
-    finally { setBusy(false); }
-  }
-
-  async function saveManualArticle(extracted?: { title?: string; url?: string; content?: string; publishedAt?: string | null; imageUrl?: string | null }) {
-    const finalTitle = extracted?.title || articleTitle;
-    const finalUrl = extracted?.url || articleUrl;
-    if (!finalTitle.trim() || !finalUrl.trim()) { setError('Judul dan URL artikel wajib diisi.'); return; }
-    await markStructureDirty();
-    setBusy(true); setError('');
-    try {
-      const parsed = new URL(finalUrl);
-      if (parsed.protocol !== 'https:') throw new Error('URL artikel harus menggunakan HTTPS.');
-      const domain = parsed.hostname.replace(/^www\./,'').toLowerCase();
-      const registry = await resolveSourceDomain(domain, articlePublisher);
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      const dedupeKey = finalUrl.trim().toLowerCase().replace(/\/$/,'');
-      const { data, error: saveError } = await db.from('digest_articles').upsert({
-        user_id: auth.user.id, source_type: 'manual', title: finalTitle.trim(), article_url: finalUrl.trim(),
-        publisher: articlePublisher.trim() || registry?.publisher_name || domain, domain,
-        credibility_tier: registry?.credibility_tier ?? 'unverified', domain_registry_id: registry?.id ?? null,
-        dedupe_key: dedupeKey, body_text: extracted?.content ?? '', published_at: extracted?.publishedAt ?? null, image_url: extracted?.imageUrl ?? null, raw_payload: { added_manually: true, auto_fetched: Boolean(extracted) },
-      }, { onConflict: 'user_id,dedupe_key' }).select('*').single();
-      if (saveError) throw saveError;
-      setArticleTitle(''); setArticleUrl(''); setArticlePublisher('');
-      await loadEdition(edition.id);
-      setSelectedArticle(data.id);
-      setNotice(`Artikel disimpan. Klasifikasi domain: ${data.credibility_tier}. ${extracted ? 'Konten berhasil diambil otomatis.' : ''}`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan artikel.'); }
-    finally { setBusy(false); }
-  }
-
-  async function autoFetchArticle() {
-    if (!articleUrl.trim()) { setError('Masukkan URL berita terlebih dahulu.'); return; }
-    if (!window.confirm('Ambil isi artikel melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
-    setBusy(true); setError(''); setNotice('Mengambil metadata dan isi artikel…');
-    try {
-      const result = await fetchDigestArticle({ data: { url: articleUrl.trim() } });
-      await saveManualArticle(result);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Gagal mengambil artikel.');
-      setNotice('');
-    } finally { setBusy(false); }
-  }
-
-  async function importBulkUrls() {
-    const urls = bulkUrls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-    if (!urls.length) return;
-    if (!window.confirm('Impor ' + urls.length + ' URL? Setiap URL diekstrak dan dapat menggunakan kredit Firecrawl.')) return;
-    setBusy(true); setError('');
-    let saved = 0;
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      for (const url of urls) {
-        const result = await fetchDigestArticle({ data: { url } });
-        const parsed = new URL(result.url);
-        const domain = parsed.hostname.replace(/^www\./, '').toLowerCase();
-        const registry = await resolveSourceDomain(domain);
-        const dedupeKey = result.url.toLowerCase().replace(/\/$/, '');
-        const { error: saveError } = await db.from('digest_articles').upsert({
-          user_id: auth.user.id, source_type: 'manual', title: result.title || domain,
-          article_url: result.url, publisher: registry?.publisher_name || domain, domain,
-          credibility_tier: registry?.credibility_tier ?? 'unverified', domain_registry_id: registry?.id ?? null,
-          dedupe_key: dedupeKey, body_text: result.content, published_at: result.publishedAt,
-          image_url: result.imageUrl, raw_payload: { bulk_import: true },
-        }, { onConflict: 'user_id,dedupe_key' });
-        if (saveError) throw saveError;
-        saved++;
-      }
-      await loadEdition(edition.id);
-      setNotice(saved + ' dari ' + urls.length + ' URL berhasil diimpor.');
-      setBulkUrls('');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Bulk import terhenti.');
-      setNotice(saved + ' URL sudah tersimpan sebelum terjadi kesalahan.');
-    } finally { setBusy(false); }
-  }
-
-  async function uploadSourceFiles(files: FileList | null) {
-    if (!files?.length || !edition) return;
-    setBusy(true); setError('');
-    let count = 0;
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      for (const file of Array.from(files)) {
-        if (file.size > 20 * 1024 * 1024) throw new Error(file.name + ' melebihi batas 20 MB.');
-        const path = auth.user.id + '/' + crypto.randomUUID() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const { error: uploadError } = await supabase.storage.from('digest-source-files').upload(path, file, { contentType: file.type, upsert: false });
-        if (uploadError) throw uploadError;
-        const { error: insertError } = await db.from('digest_articles').insert({
-          user_id: auth.user.id, source_type: 'upload', title: file.name, article_url: null,
-          publisher: 'Dokumen unggahan', domain: null, credibility_tier: 'unverified',
-          dedupe_key: 'upload:' + path, storage_path: path,
-          raw_payload: { file_name: file.name, mime_type: file.type, size: file.size },
-        });
-        if (insertError) throw insertError;
-        count++;
-      }
-      await loadEdition(edition.id);
-      setNotice(count + ' dokumen berhasil diunggah. Ekstraksi isi PDF/DOCX masih memerlukan parser dokumen.');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Upload dokumen gagal.');
-    } finally { setBusy(false); }
-  }
-
-  async function importApifyArticleStore() {
-    setBusy(true); setError(''); let count=0;
-    try {
-      const {data:rows,error:rowsError}=await db.from('apify_digest_articles').select('id,title,source,source_url,publisher_url,google_news_url,published_at,raw,environment').eq('environment','qa').order('created_at',{ascending:false}).limit(100);
-      if(rowsError) throw rowsError;
-      const {data:auth}=await supabase.auth.getUser(); if(!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      for(const row of rows??[]) {
-        const raw=row.raw??{}; const url=raw.link||row.publisher_url||row.google_news_url;
-        if(typeof url!=='string'||!url.startsWith('https://')) continue;
-        const domainUrl=typeof row.source_url==='string'?row.source_url:url;
-        const domain=new URL(domainUrl).hostname.replace(/^www\./,'').toLowerCase();
-        const registry=await resolveSourceDomain(domain,row.source||'');
-        const {error:saveError}=await db.from('digest_articles').upsert({user_id:auth.user.id,source_type:'apify',title:row.title||raw.title||url,article_url:url,publisher:row.source||registry?.publisher_name||domain,domain,published_at:row.published_at||raw.publishedAt||null,credibility_tier:registry?.credibility_tier??'unverified',domain_registry_id:registry?.id??null,dedupe_key:url.toLowerCase().replace(/\/$/,''),raw_payload:{apify_article_id:row.id,environment:row.environment,raw}},{onConflict:'user_id,dedupe_key'});
-        if(saveError) throw saveError; count++;
-      }
-      await loadEdition(edition.id); setNotice(String(count)+' artikel dari Apify Article Store (QA) dimasukkan. Data QA tetap diberi label QA; ambil isi artikel sebelum AI.');
-    } catch(cause) { setError(cause instanceof Error?cause.message:'Gagal mengimpor Apify Article Store.'); }
-    finally { setBusy(false); }
-  }
-
   async function enrichSelectedArticle() {
     const article=articles.find(item=>item.id===selectedArticle);
     if(!article?.article_url) { setError('Pilih artikel yang memiliki URL.'); return; }
@@ -305,37 +149,6 @@ function DigestBuilderPage() {
       if(updateError) throw updateError;
       await loadEdition(edition.id); setNotice('Isi artikel berhasil diambil dari '+domain+'. Kredit Firecrawl: '+(extracted.creditsUsed??'tidak dilaporkan')+'.');
     } catch(cause) { setError(cause instanceof Error?cause.message:'Gagal mengambil isi artikel.'); }
-    finally { setBusy(false); }
-  }
-
-  async function importGoogleArticle(article: any) {
-    if (!window.confirm('Ambil isi artikel penuh melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
-    await markStructureDirty();
-    setBusy(true); setError('');
-    try {
-      const canonical = article.original_url || article.article_url;
-      const extracted = await fetchDigestArticle({ data: { url: canonical } });
-      const parsed = new URL(extracted.url || canonical);
-      const publisher = article.publisher || article.original_publisher || '';
-      const registry=await resolveSourceDomain(parsed.hostname, publisher);
-      const domain = registry?.domain || parsed.hostname.replace(/^www\./,'').toLowerCase();
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      const resolvedUrl = extracted.url || canonical;
-      const { data, error: saveError } = await db.from('digest_articles').upsert({
-        user_id: auth.user.id, source_type: 'google_news', title: extracted.title || article.title || article.original_title,
-        article_url: resolvedUrl, publisher: registry?.publisher_name || publisher, domain,
-        published_at: extracted.publishedAt || article.published_at || article.original_published_at,
-        image_url: extracted.imageUrl || article.image_url, body_text: extracted.content,
-        credibility_tier: registry?.credibility_tier ?? 'unverified', domain_registry_id: registry?.id ?? null,
-        dedupe_key: resolvedUrl.toLowerCase().replace(/\/$/,''),
-        raw_payload: { google_news_snapshot_id: snapshotId, source_article_id: article.id, original_google_news_url: canonical },
-      }, { onConflict: 'user_id,dedupe_key' }).select('*').single();
-      if (saveError) throw saveError;
-      setArticles(old => [data, ...old.filter(item => item.id !== data.id)]);
-      setSelectedArticle(data.id);
-      setNotice(`Artikel dan isi berita berhasil dimasukkan ke Article Pool. Domain: ${domain} · Kredibilitas: ${data.credibility_tier} · Kredit Firecrawl: ${extracted.creditsUsed ?? 'tidak dilaporkan'}.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal mengimpor artikel.'); }
     finally { setBusy(false); }
   }
 
@@ -425,14 +238,10 @@ function DigestBuilderPage() {
 
   return <main className="min-h-screen bg-background text-foreground"><div className="min-h-screen lg:flex"><AppSidebar/><div className="app-main min-w-0 flex-1"><div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
     <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted-foreground">Daily Executive Digest</p><h1 className="mt-1 text-3xl font-bold">Digest Builder</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Ambil SERP secara live, kurasi sumber, susun kategori dan Topik Ide Pokok, lalu konfirmasi struktur sebelum generasi AI.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>void createEdition()} disabled={busy}>Buat edisi baru</Button><a href="/digest-data" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Arsip Digest</a></div></header>
-    <div className="grid gap-2 md:grid-cols-5">{['Input Berita','Kategori & Topik','Generate Digest','TOC Builder','Edit & Export'].map((label,index)=><button key={label} onClick={()=>setStep(index+1)} className={`rounded-lg border p-3 text-left ${step===index+1?'border-primary bg-primary/5':''}`}><span className="text-xs text-muted-foreground">STEP {index+1}</span><strong className="mt-1 block text-sm">{label}</strong></button>)}</div>
+    <div className="grid gap-2 md:grid-cols-5">{['Topic Discovery','Kategori & Topik','Generate Digest','TOC Builder','Edit & Export'].map((label,index)=><button key={label} onClick={()=>setStep(index+1)} className={`rounded-lg border p-3 text-left ${step===index+1?'border-primary bg-primary/5':''}`}><span className="text-xs text-muted-foreground">STEP {index+1}</span><strong className="mt-1 block text-sm">{label}</strong></button>)}</div>
     {loading ? <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memeriksa database Digest…</div> : !edition ? <section className="rounded-xl border bg-card p-6"><h2 className="text-xl font-semibold">Mulai edisi baru</h2><p className="mt-2 text-sm text-muted-foreground">Satu edisi minimal memiliki tiga kategori. Sistem menyiapkan Ekonomi Nasional, Politik Nasional, dan Internasional sebagai titik awal.</p><Button className="mt-4" onClick={()=>void createEdition()} disabled={busy}>Buat Draft Daily Digest</Button></section> : <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><p className="text-xs text-muted-foreground">EDISI AKTIF · {edition.edition_date}</p><h2 className="font-semibold">{edition.title}</h2></div><span className="rounded-full border px-3 py-1 text-xs">{edition.status}</span></div>
-      {step===1&&<div className="grid gap-4 xl:grid-cols-2">
-         <section className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2"><Database size={18}/><h2 className="font-semibold">Sumber berita SocioAPI</h2></div><p className="mt-2 text-sm text-muted-foreground">Jalankan query di SocioAPI News Discovery. Setiap pencarian sukses otomatis memasukkan berita bertanggal valid dalam rentang 24 jam ke Article Pool ini—tanpa pencarian ulang dan tanpa impor manual.</p><div className="mt-3"><a href="/daily-digest" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Buka SocioAPI News Discovery</a></div><p className="mt-3 text-xs text-muted-foreground">Artikel SocioAPI disimpan sebagai kandidat sumber. Artikel belum otomatis ditautkan ke topik; kurasi dan keputusan editorial tetap dilakukan di Builder.</p></section>
-        <section className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2"><FileText size={18}/><h2 className="font-semibold">Tambah berita manual melalui URL</h2></div><label className="mt-3 block text-sm">Judul artikel</label><input className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={articleTitle} onChange={e=>setArticleTitle(e.target.value)} placeholder="Judul berita…"/><label className="mt-3 block text-sm">URL artikel</label><input className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={articleUrl} onChange={e=>setArticleUrl(e.target.value)} placeholder="https://…"/><label className="mt-3 block text-sm">Nama media (opsional)</label><input className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm" value={articlePublisher} onChange={e=>setArticlePublisher(e.target.value)} placeholder="Nama penerbit"/><div className="mt-3 flex flex-wrap gap-2"><Button onClick={()=>void autoFetchArticle()} disabled={busy}>Ambil otomatis & simpan</Button><Button variant="outline" onClick={()=>void saveManualArticle()} disabled={busy}>Simpan URL saja</Button></div><p className="mt-2 text-xs text-muted-foreground">Auto-fetch memakai Firecrawl server-side; kunci API tidak dikirim ke browser. Domain dicocokkan dengan Registry Kredibilitas.</p><label className="mt-4 block text-sm font-medium">Bulk import URL (satu URL per baris)</label><textarea value={bulkUrls} onChange={e=>setBulkUrls(e.target.value)} rows={4} className="mt-1 w-full rounded-md border bg-background p-3 text-sm" placeholder="https://media.id/berita-1\nhttps://media.id/berita-2"/><Button className="mt-2" variant="outline" onClick={()=>void importBulkUrls()} disabled={busy||!bulkUrls.trim()}>Impor semua URL</Button><label className="mt-4 block text-sm font-medium">Upload PDF, DOCX, TXT (maks. 20 MB/file)</label><input className="mt-2 block w-full text-sm" type="file" multiple accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={e=>void uploadSourceFiles(e.target.files)}/><p className="mt-1 text-xs text-muted-foreground">File disimpan privat di Supabase Storage. File upload tercatat sebagai sumber; ekstraksi isi PDF/DOCX belum diaktifkan.</p></section>
-
-      </div>}
+      {step===1&&<SocioApiTopicDiscovery editionId={edition.id} onImported={async message=>{await loadEdition(edition.id);setNotice(message);}}/>}
       {step===2&&<div className="space-y-4"><section className="rounded-xl border bg-card p-5"><h2 className="font-semibold">Kategori Digest</h2><p className="mt-1 text-sm text-muted-foreground">Minimal tiga kategori dalam satu edisi.</p><div className="mt-3 flex gap-2"><input value={newCategory} onChange={e=>setNewCategory(e.target.value)} placeholder="Nama kategori baru…" className="h-10 flex-1 rounded-md border bg-background px-3 text-sm"/><Button onClick={()=>void addCategory()} disabled={busy||!newCategory.trim()}><Plus size={15} className="mr-1"/>Tambah</Button></div><div className="mt-3 grid gap-2 sm:grid-cols-3">{categories.map(cat=><div key={cat.id} className="rounded-lg border p-3"><strong>{cat.name}</strong><p className="text-xs text-muted-foreground">{topics.filter(t=>t.category_id===cat.id).length} Topik Ide Pokok</p></div>)}</div></section>
         <section className="rounded-xl border bg-card p-5"><h2 className="font-semibold">Topik Ide Pokok & sumber berita</h2><p className="mt-1 text-sm text-muted-foreground">Setiap kategori minimal satu topik; setiap topik wajib memiliki sedikitnya satu domain Tier 1.</p><div className="mt-3 grid gap-2 md:grid-cols-[1fr_2fr]"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={selectedCategory} onChange={e=>setSelectedCategory(e.target.value)}><option value="">Pilih kategori untuk topik</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><select className="h-10 rounded-md border bg-background px-3 text-sm" value={selectedTopic} onChange={e=>setSelectedTopic(e.target.value)}><option value="">Pilih topik</option>{topicsByCategory.flatMap(c=>c.topics.map(t=><option key={t.id} value={t.id}>{c.name} — {t.title}</option>))}</select><div className="flex gap-2"><input value={newTopic} onChange={e=>setNewTopic(e.target.value)} placeholder="Nama Topik Ide Pokok…" className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"/><Button onClick={()=>void addTopic(selectedCategory)} disabled={busy||!newTopic.trim()||!selectedCategory}>Tambah topik</Button></div></div>
           <div className="mt-3 grid gap-3 lg:grid-cols-2">{topicsByCategory.map(cat=><article key={cat.id} className="rounded-lg border p-3"><h3 className="font-semibold">{cat.name}</h3>{cat.topics.map(topic=><div key={topic.id} className="mt-2 rounded-md bg-muted/40 p-3"><p className="font-medium">{topic.title}</p><p className="text-xs text-muted-foreground">{(topic as any).sources?.length??0} sumber · {(topic as any).sources?.filter((a:Article)=>a.credibility_tier==='tier_1').length??0} Tier 1</p></div>)}</article>)}</div>
@@ -445,6 +254,6 @@ function DigestBuilderPage() {
       {step===5&&<section className="rounded-xl border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Edit & Export Digest</h2><p className="mt-1 text-sm text-muted-foreground">Edit Ringkasan dan Insight; perubahan disimpan saat kolom kehilangan fokus.</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void copyDigest()}>Copy to clipboard</Button><Button size="sm" variant="outline" onClick={()=>window.print()}>Print / Save PDF</Button></div></div>{topicsByCategory.map(cat=><article key={cat.id} className="mt-4 rounded-lg border p-3"><h3 className="font-semibold">{cat.name}</h3>{cat.topics.map(topic=><div key={topic.id} className="mt-3 space-y-2"><h4 className="font-medium">{topic.title}</h4><label className="block text-sm">Ringkasan</label><textarea defaultValue={topic.summary} onBlur={e=>void saveCopy(topic,'summary',e.target.value)} rows={5} className="w-full rounded-md border bg-background p-3 text-sm"/><label className="block text-sm">Insight</label><textarea defaultValue={topic.insight} onBlur={e=>void saveCopy(topic,'insight',e.target.value)} rows={5} className="w-full rounded-md border bg-background p-3 text-sm"/><div className="rounded-md bg-muted/30 p-3"><p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Sumber Berita</p>{((topic as any).sources??[]).map((source:Article)=><div key={source.id} className="mb-1 text-xs"><a className="text-primary underline" href={source.article_url||'#'} target="_blank" rel="noreferrer">{source.publisher||source.domain||'Media'} — {source.title}</a><span className="ml-2 text-muted-foreground">{source.credibility_tier}</span></div>)}</div></div>)}</article>)}</section>}
     </>}
     {notice&&<div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}{error&&<div role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">{error}</div>}
-    <footer className="border-t pt-4 text-xs text-muted-foreground">Database Supabase · RLS per pengguna · SERP live melalui Firecrawl Browser · Article Pool mendukung sumber manual dan Google News · AI Gemini aktif setelah konfirmasi topik; upload dokumen masih memerlukan ekstraksi teks.</footer>
+    <footer className="border-t pt-4 text-xs text-muted-foreground">Database Supabase · SocioAPI News Discovery · Gemini Flash untuk clustering topik · maksimal 4 sumber relevan per kartu · Step 2–5 tetap menggunakan alur editorial Digest.</footer>
   </div></div></div></main>;
 }

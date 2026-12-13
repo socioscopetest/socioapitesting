@@ -27,7 +27,6 @@ export function AppSidebar({ credits = null, creditTitle, children, footerConten
     { to: '/daily-digest', label: 'Daily Digest', icon: Newspaper },
     { to: '/digest-builder', label: 'Digest Builder', icon: FileText },
     { to: '/digest-data', label: 'Digest Data', icon: Database },
-    { to: '/digest-apify', label: 'Digest Apify', icon: Newspaper },
   ] as const;
 
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">

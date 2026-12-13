@@ -14,15 +14,6 @@ export const Route = createFileRoute('/digest-builder')({
 });
 
 const db = supabase as any;
-async function resolveSourceDomain(host: string, publisherName = '') {
-  const { data, error } = await db.from('digest_source_domains').select('id,domain,credibility_tier,publisher_name').eq('is_active', true);
-  if (error) throw error;
-  const normalizedHost = host.toLowerCase().replace(/^www\./, '');
-  const normalizedPublisher = publisherName.trim().toLowerCase();
-  return (data ?? []).find((row: any) => normalizedPublisher && row.publisher_name.toLowerCase() === normalizedPublisher)
-    ?? (data ?? []).find((row: any) => normalizedHost === row.domain || normalizedHost.endsWith('.' + row.domain))
-    ?? null;
-}
 const initialCategories = ['Ekonomi Nasional', 'Politik Nasional', 'Internasional'];
 type Article = { id: string; title: string; article_url: string | null; publisher: string | null; domain: string | null; credibility_tier: string; source_type: string; published_at: string | null; raw_payload?: Record<string, unknown> };
 type Topic = { id: string; category_id: string; title: string; summary: string; insight: string };
@@ -38,11 +29,7 @@ function DigestBuilderPage() {
   const [newCategory, setNewCategory] = useState('');
   const [newTopic, setNewTopic] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [bulkUrls, setBulkUrls] = useState('');
   const [generationFeedback, setGenerationFeedback] = useState('');
-  const [articleTitle, setArticleTitle] = useState('');
-  const [articleUrl, setArticleUrl] = useState('');
-  const [articlePublisher, setArticlePublisher] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState(1);
@@ -145,130 +132,6 @@ function DigestBuilderPage() {
       if (insertError) throw insertError;
       setNewTopic(''); await loadEdition(edition.id);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menambah topik.'); }
-    finally { setBusy(false); }
-  }
-
-  async function saveManualArticle(extracted?: { title?: string; url?: string; content?: string; publishedAt?: string | null; imageUrl?: string | null }) {
-    const finalTitle = extracted?.title || articleTitle;
-    const finalUrl = extracted?.url || articleUrl;
-    if (!finalTitle.trim() || !finalUrl.trim()) { setError('Judul dan URL artikel wajib diisi.'); return; }
-    await markStructureDirty();
-    setBusy(true); setError('');
-    try {
-      const parsed = new URL(finalUrl);
-      if (parsed.protocol !== 'https:') throw new Error('URL artikel harus menggunakan HTTPS.');
-      const domain = parsed.hostname.replace(/^www\./,'').toLowerCase();
-      const registry = await resolveSourceDomain(domain, articlePublisher);
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      const dedupeKey = finalUrl.trim().toLowerCase().replace(/\/$/,'');
-      const { data, error: saveError } = await db.from('digest_articles').upsert({
-        user_id: auth.user.id, source_type: 'manual', title: finalTitle.trim(), article_url: finalUrl.trim(),
-        publisher: articlePublisher.trim() || registry?.publisher_name || domain, domain,
-        credibility_tier: registry?.credibility_tier ?? 'unverified', domain_registry_id: registry?.id ?? null,
-        dedupe_key: dedupeKey, body_text: extracted?.content ?? '', published_at: extracted?.publishedAt ?? null, image_url: extracted?.imageUrl ?? null, raw_payload: { added_manually: true, auto_fetched: Boolean(extracted) },
-      }, { onConflict: 'user_id,dedupe_key' }).select('*').single();
-      if (saveError) throw saveError;
-      setArticleTitle(''); setArticleUrl(''); setArticlePublisher('');
-      await loadEdition(edition.id);
-      setSelectedArticle(data.id);
-      setNotice(`Artikel disimpan. Klasifikasi domain: ${data.credibility_tier}. ${extracted ? 'Konten berhasil diambil otomatis.' : ''}`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menyimpan artikel.'); }
-    finally { setBusy(false); }
-  }
-
-  async function autoFetchArticle() {
-    if (!articleUrl.trim()) { setError('Masukkan URL berita terlebih dahulu.'); return; }
-    if (!window.confirm('Ambil isi artikel melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
-    setBusy(true); setError(''); setNotice('Mengambil metadata dan isi artikel…');
-    try {
-      const result = await fetchDigestArticle({ data: { url: articleUrl.trim() } });
-      await saveManualArticle(result);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Gagal mengambil artikel.');
-      setNotice('');
-    } finally { setBusy(false); }
-  }
-
-  async function importBulkUrls() {
-    const urls = bulkUrls.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-    if (!urls.length) return;
-    if (!window.confirm('Impor ' + urls.length + ' URL? Setiap URL diekstrak dan dapat menggunakan kredit Firecrawl.')) return;
-    setBusy(true); setError('');
-    let saved = 0;
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      for (const url of urls) {
-        const result = await fetchDigestArticle({ data: { url } });
-        const parsed = new URL(result.url);
-        const domain = parsed.hostname.replace(/^www\./, '').toLowerCase();
-        const registry = await resolveSourceDomain(domain);
-        const dedupeKey = result.url.toLowerCase().replace(/\/$/, '');
-        const { error: saveError } = await db.from('digest_articles').upsert({
-          user_id: auth.user.id, source_type: 'manual', title: result.title || domain,
-          article_url: result.url, publisher: registry?.publisher_name || domain, domain,
-          credibility_tier: registry?.credibility_tier ?? 'unverified', domain_registry_id: registry?.id ?? null,
-          dedupe_key: dedupeKey, body_text: result.content, published_at: result.publishedAt,
-          image_url: result.imageUrl, raw_payload: { bulk_import: true },
-        }, { onConflict: 'user_id,dedupe_key' });
-        if (saveError) throw saveError;
-        saved++;
-      }
-      await loadEdition(edition.id);
-      setNotice(saved + ' dari ' + urls.length + ' URL berhasil diimpor.');
-      setBulkUrls('');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Bulk import terhenti.');
-      setNotice(saved + ' URL sudah tersimpan sebelum terjadi kesalahan.');
-    } finally { setBusy(false); }
-  }
-
-  async function uploadSourceFiles(files: FileList | null) {
-    if (!files?.length || !edition) return;
-    setBusy(true); setError('');
-    let count = 0;
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      for (const file of Array.from(files)) {
-        if (file.size > 20 * 1024 * 1024) throw new Error(file.name + ' melebihi batas 20 MB.');
-        const path = auth.user.id + '/' + crypto.randomUUID() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const { error: uploadError } = await supabase.storage.from('digest-source-files').upload(path, file, { contentType: file.type, upsert: false });
-        if (uploadError) throw uploadError;
-        const { error: insertError } = await db.from('digest_articles').insert({
-          user_id: auth.user.id, source_type: 'upload', title: file.name, article_url: null,
-          publisher: 'Dokumen unggahan', domain: null, credibility_tier: 'unverified',
-          dedupe_key: 'upload:' + path, storage_path: path,
-          raw_payload: { file_name: file.name, mime_type: file.type, size: file.size },
-        });
-        if (insertError) throw insertError;
-        count++;
-      }
-      await loadEdition(edition.id);
-      setNotice(count + ' dokumen berhasil diunggah. Ekstraksi isi PDF/DOCX masih memerlukan parser dokumen.');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Upload dokumen gagal.');
-    } finally { setBusy(false); }
-  }
-
-  async function importApifyArticleStore() {
-    setBusy(true); setError(''); let count=0;
-    try {
-      const {data:rows,error:rowsError}=await db.from('apify_digest_articles').select('id,title,source,source_url,publisher_url,google_news_url,published_at,raw,environment').eq('environment','qa').order('created_at',{ascending:false}).limit(100);
-      if(rowsError) throw rowsError;
-      const {data:auth}=await supabase.auth.getUser(); if(!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      for(const row of rows??[]) {
-        const raw=row.raw??{}; const url=raw.link||row.publisher_url||row.google_news_url;
-        if(typeof url!=='string'||!url.startsWith('https://')) continue;
-        const domainUrl=typeof row.source_url==='string'?row.source_url:url;
-        const domain=new URL(domainUrl).hostname.replace(/^www\./,'').toLowerCase();
-        const registry=await resolveSourceDomain(domain,row.source||'');
-        const {error:saveError}=await db.from('digest_articles').upsert({user_id:auth.user.id,source_type:'apify',title:row.title||raw.title||url,article_url:url,publisher:row.source||registry?.publisher_name||domain,domain,published_at:row.published_at||raw.publishedAt||null,credibility_tier:registry?.credibility_tier??'unverified',domain_registry_id:registry?.id??null,dedupe_key:url.toLowerCase().replace(/\/$/,''),raw_payload:{apify_article_id:row.id,environment:row.environment,raw}},{onConflict:'user_id,dedupe_key'});
-        if(saveError) throw saveError; count++;
-      }
-      await loadEdition(edition.id); setNotice(String(count)+' artikel dari Apify Article Store (QA) dimasukkan. Data QA tetap diberi label QA; ambil isi artikel sebelum AI.');
-    } catch(cause) { setError(cause instanceof Error?cause.message:'Gagal mengimpor Apify Article Store.'); }
     finally { setBusy(false); }
   }
 

@@ -9,7 +9,7 @@ import { SocioApiTopicDiscovery } from '@/features/digest/SocioApiTopicDiscovery
 import { CheckCircle2, Circle, Plus, Sparkles } from 'lucide-react';
 
 export const Route = createFileRoute('/digest-builder')({
-  head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Bangun Daily Executive Digest dari SERP, berita manual, dan sumber kredibel.' }] }),
+  head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Bangun Daily Executive Digest dari Topic Cards SocioAPI News dan sumber berita terkurasi.' }] }),
   component: DigestBuilderPage,
 });
 
@@ -238,7 +238,7 @@ function DigestBuilderPage() {
 
   return <main className="min-h-screen bg-background text-foreground"><div className="min-h-screen lg:flex"><AppSidebar/><div className="app-main min-w-0 flex-1"><div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
     <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-muted-foreground">Daily Executive Digest</p><h1 className="mt-1 text-3xl font-bold">Digest Builder</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Ambil SERP secara live, kurasi sumber, susun kategori dan Topik Ide Pokok, lalu konfirmasi struktur sebelum generasi AI.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>void createEdition()} disabled={busy}>Buat edisi baru</Button><a href="/digest-data" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Arsip Digest</a></div></header>
-    <div className="grid gap-2 md:grid-cols-5">{['Input Berita','Kategori & Topik','Generate Digest','TOC Builder','Edit & Export'].map((label,index)=><button key={label} onClick={()=>setStep(index+1)} className={`rounded-lg border p-3 text-left ${step===index+1?'border-primary bg-primary/5':''}`}><span className="text-xs text-muted-foreground">STEP {index+1}</span><strong className="mt-1 block text-sm">{label}</strong></button>)}</div>
+    <div className="grid gap-2 md:grid-cols-5">{['Topic Discovery','Kategori & Topik','Generate Digest','TOC Builder','Edit & Export'].map((label,index)=><button key={label} onClick={()=>setStep(index+1)} className={`rounded-lg border p-3 text-left ${step===index+1?'border-primary bg-primary/5':''}`}><span className="text-xs text-muted-foreground">STEP {index+1}</span><strong className="mt-1 block text-sm">{label}</strong></button>)}</div>
     {loading ? <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memeriksa database Digest…</div> : !edition ? <section className="rounded-xl border bg-card p-6"><h2 className="text-xl font-semibold">Mulai edisi baru</h2><p className="mt-2 text-sm text-muted-foreground">Satu edisi minimal memiliki tiga kategori. Sistem menyiapkan Ekonomi Nasional, Politik Nasional, dan Internasional sebagai titik awal.</p><Button className="mt-4" onClick={()=>void createEdition()} disabled={busy}>Buat Draft Daily Digest</Button></section> : <>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><p className="text-xs text-muted-foreground">EDISI AKTIF · {edition.edition_date}</p><h2 className="font-semibold">{edition.title}</h2></div><span className="rounded-full border px-3 py-1 text-xs">{edition.status}</span></div>
       {step===1&&<SocioApiTopicDiscovery editionId={edition.id} onImported={async message=>{await loadEdition(edition.id);setNotice(message);}}/>}

@@ -2,14 +2,12 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Activity, ArrowUpRight, ArrowRight, ArrowLeft, Bell, Bookmark, ChevronRight, CircleHelp, Code2, Coins, Copy, Database, FileText, Globe2, History, Instagram, LayoutDashboard, Loader2, Music2, RefreshCw, Search, ShieldCheck, UserRound, Users, Zap, Clock3, Layers, Hash, Radio, Youtube, Facebook, AtSign, Newspaper, CheckCircle2, LogOut, Sun, Moon, Wrench, FlaskConical } from 'lucide-react';
-import { LovableMark } from '@lovable.dev/cloud-auth-js/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { toast, Toaster } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
-import { lovable } from '@/integrations/lovable';
 import { checkSocioAPIHost, checkSocioAPIRequestStatus, checkSocioAPIJobStream, getSocioAPIBilling, searchSocioAPI } from '@/features/monitoring/search.functions';
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
 import { ResultCard } from '@/features/monitoring/results';
@@ -206,11 +204,6 @@ function Index() {
     setProfilePreferences(nextPreferences);
     toast.success(nextTheme === 'light' ? 'Light mode tersimpan di akun Anda.' : 'Dark mode tersimpan di akun Anda.');
   }
-  async function signIn() {
-    const response = await lovable.auth.signInWithOAuth('lovable', { redirect_uri: window.location.origin });
-    if (response.error) toast.error('Tidak dapat masuk. Silakan coba kembali.');
-    else if (!response.redirected) { setAuthOpen(false); toast.success('Berhasil masuk. Anda dapat menjalankan pencarian.'); }
-  }
   function openSavedSearch(saved: SavedInstagramSearch) {
     try {
       const params = asRecord(JSON.parse(saved.params_json));
@@ -320,7 +313,7 @@ function Index() {
       </div>
     </main>
     <footer className="relative z-10 border-t border-border/70 px-6 py-5 text-center text-[10px] text-muted-foreground">© SocioScope · Social Media Monitoring</footer>
-    <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} onLovableSignIn={signIn} />
+    <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} />
   </div>;
   return <div className="min-h-screen">
     <AppSidebar
@@ -471,7 +464,7 @@ function Index() {
       </main>
     </div>
     <Dialog open={inspect !== null} onOpenChange={open => { if (!open) setInspect(null); }}><DialogContent className="max-w-2xl"><DialogTitle>Inspect Item JSON</DialogTitle><DialogDescription>Respons asli item {platformName}</DialogDescription><pre className="raw-json max-h-[60vh]">{JSON.stringify(inspect, null, 2)}</pre><Button variant="outline" onClick={() => copyJSON(inspect)}><Copy />Copy JSON</Button></DialogContent></Dialog>
-    <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} onLovableSignIn={signIn} />
+    <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} />
     <Dialog open={historyOpen} onOpenChange={setHistoryOpen}><DialogContent className="max-w-2xl"><DialogTitle>Saved monitoring searches</DialogTitle><DialogDescription>Buka hasil tersimpan tanpa memanggil SocioAPI atau menggunakan kredit baru.</DialogDescription><div className="flex justify-end"><Button variant="ghost" size="sm" className="text-[10px]" disabled={historyLoading} onClick={() => void refreshHistory()}><RefreshCw className={historyLoading ? 'animate-spin' : ''} />Refresh</Button></div>{historyLoading && savedSearches.length === 0 ? <div role="status" className="py-10 text-center text-xs text-muted-foreground"><Loader2 className="mx-auto mb-3 animate-spin text-primary" />Memuat riwayat tersimpan…</div> : savedSearches.length > 0 ? <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">{savedSearches.map(saved => <button type="button" key={saved.id} className="w-full rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-primary/50" onClick={() => openSavedSearch(saved)}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-[12px] font-semibold">{saved.platform.toUpperCase()} · {savedActionLabel(saved.action)} · {savedQuery(saved)}</p><p className="mt-1.5 text-[10px] text-muted-foreground">{dateWIB(saved.created_at)} · {saved.result_count} hasil{saved.job_id ? ` · Job ${saved.job_id}` : ''} · {saved.sync_status === 'failed' ? 'Gagal' : 'Tersimpan'}</p></div><span className="shrink-0 rounded border border-primary/20 bg-success-soft px-2 py-1 font-mono text-[9px] text-primary">{display(saved.credits_used)} kredit</span></div></button>)}</div> : <div className="rounded-md border border-dashed border-border py-10 text-center"><Database className="mx-auto mb-3 text-muted-foreground" /><p className="text-xs font-semibold">Belum ada pencarian tersimpan</p><p className="mt-2 text-[11px] text-muted-foreground">Pencarian berhasil dari semua platform akan tersimpan di riwayat akun Anda.</p></div>}</DialogContent></Dialog>
     <Dialog open={help} onOpenChange={setHelp}><DialogContent><DialogTitle>Bantuan SocioScope</DialogTitle><DialogDescription>Informasi pencarian dan data</DialogDescription><div className="space-y-4 text-sm text-muted-foreground"><p>Pilih TikTok, Instagram, Facebook, YouTube, Threads, X / Twitter, News, TV Broadcast, atau Radio Broadcast. News mendukung pencarian artikel berdasarkan keyword; platform sosial mengikuti dukungan Search Post dan Search Profile masing-masing; TV dan Radio memakai Broadcast Search.</p><p>Data contoh tidak menggunakan kredit. Pencarian nyata memerlukan akun dan menggunakan saldo SocioAPI.</p><p>N/A berarti data tidak tersedia. Engagement, views, dan reach ditampilkan secara terpisah. Waktu posting menggunakan WIB.</p></div></DialogContent></Dialog>
     <Dialog open={notifications} onOpenChange={setNotifications}><DialogContent><DialogTitle>Notifikasi</DialogTitle><DialogDescription>Aktivitas pencarian saat ini</DialogDescription><p className="py-5 text-sm text-muted-foreground">{error || (preview ? 'Belum ada aktivitas pencarian. Form siap diisi secara manual.' : `Pencarian ${platformName} selesai dengan status HTTP ${result.http_status}.`)}</p></DialogContent></Dialog>

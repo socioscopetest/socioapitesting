@@ -96,7 +96,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           credits_used: charge, result_count: response.ok && payload['status'] !== 'error' && Array.isArray(payload['data']) ? payload['data'].length : 0,
         });
         if (historyError) throw new Error('Riwayat pencarian SocioAPI gagal disimpan.');
-        if (!response.ok || payload['status'] === 'error' || (typeof payload['status_code'] === 'number' && payload['status']_code >= 400)) {
+        if (!response.ok || payload['status'] === 'error' || (typeof payload['status_code'] === 'number' && payload['status_code'] >= 400)) {
           throw new Error(`SocioAPI gagal untuk ${query.id} (HTTP ${response.status}): ${String(payload['message'] || 'respons error').slice(0, 180)}`);
         }
         const items = Array.isArray(payload['data']) ? payload['data'] : [];

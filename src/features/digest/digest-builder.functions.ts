@@ -46,3 +46,141 @@ export const fetchDigestArticle = createServerFn({ method: 'POST' })
       creditsUsed: payload?.creditsUsed ?? page?.creditsUsed ?? null,
     };
   });
+
+
+/**
+ * Import a previously executed SocioAPI News search into the user's shared
+ * Digest Article Pool. The source response is re-read from monitoring_searches
+ * server-side; the browser cannot submit or forge article records.
+ */
+export const importSocioApiSearchToDigestPool = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    searchId: z.string().uuid(),
+    validationId: z.string().uuid(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const userId = context.userId;
+
+    const [{ data: search, error: searchError }, { data: validation, error: validationError }] = await Promise.all([
+      db.from('monitoring_searches')
+        .select('id,user_id,platform,action,http_status,response_json')
+        .eq('id', data.searchId).eq('user_id', userId).single(),
+      db.from('digest_query_validations')
+        .select('id,user_id,query_id,category,subtopic,query_expression,window_start,window_end')
+        .eq('id', data.validationId).eq('user_id', userId).single(),
+    ]);
+    if (searchError || !search) throw new Error('Riwayat pencarian SocioAPI tidak ditemukan untuk akun ini.');
+    if (validationError || !validation) throw new Error('Catatan validasi query tidak ditemukan untuk akun ini.');
+    if (search.platform !== 'news' || search.action !== 'search_post' || search.http_status < 200 || search.http_status >= 300) {
+      throw new Error('Hanya hasil SocioAPI News Search Articles yang sukses yang dapat diimpor.');
+    }
+
+    const payload = search.response_json && typeof search.response_json === 'object' ? search.response_json as Record<string, unknown> : {};
+    const items = Array.isArray(payload['data']) ? payload['data'].filter((item: unknown) => item && typeof item === 'object' && !Array.isArray(item)) as Record<string, unknown>[] : [];
+    if (!items.length) return { imported: 0, duplicates: 0, outsideWindow: 0, missingDate: 0, total: 0 };
+
+    const start = new Date(validation.window_start).getTime();
+    const end = new Date(validation.window_end).getTime();
+    const { parseDigestPublishedDate } = await import('./date-window');
+    const registryResult = await db.from('digest_source_domains')
+      .select('id,domain,publisher_name,credibility_tier')
+      .eq('is_active', true);
+    if (registryResult.error) throw new Error('Registry kredibilitas media tidak dapat dibaca.');
+    const registry = registryResult.data ?? [];
+
+    const candidates: Record<string, unknown>[] = [];
+    let outsideWindow = 0;
+    let missingDate = 0;
+    for (const item of items) {
+      const publishedRaw = item['published_at'] ?? item['publishedAt'] ?? item['published'] ?? item['created_at'] ?? item['date'] ?? item['timestamp'];
+      const published = parseDigestPublishedDate(publishedRaw);
+      if (!published) { missingDate++; continue; }
+      if (published.getTime() < start || published.getTime() > end) { outsideWindow++; continue; }
+
+      const textValue = [item['text'], item['content'], item['description'], item['snippet'], item['summary'], item['body']]
+        .find(value => typeof value === 'string' && value.trim()) as string | undefined;
+      const titleValue = [item['title'], item['headline'], item['name']]
+        .find(value => typeof value === 'string' && value.trim()) as string | undefined;
+      const title = (titleValue || textValue || 'Berita SocioAPI').trim().slice(0, 1000);
+      const rawUrl = [item['url'], item['article_url'], item['link'], item['source_url'], item['permalink']]
+        .find(value => typeof value === 'string' && /^https:\/\//i.test(value.trim())) as string | undefined;
+      let articleUrl: string | null = null;
+      let host = typeof item['domain'] === 'string' ? item['domain'].toLowerCase().replace(/^www\./, '') : '';
+      if (rawUrl) {
+        try {
+          const parsed = new URL(rawUrl);
+          if (parsed.protocol === 'https:') {
+            articleUrl = parsed.toString();
+            host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+          }
+        } catch { /* retain article without a navigable URL when upstream URL is malformed */ }
+      }
+      const source = item['source'] && typeof item['source'] === 'object' ? item['source'] as Record<string, unknown> : {};
+      const publisherRaw = item['publisher'] ?? item['source_name'] ?? source['name'] ?? item['author_name'];
+      const publisher = typeof publisherRaw === 'string' ? publisherRaw.slice(0, 300) : host || 'SocioAPI News';
+      const matched = registry.find((row: any) => host && (host === row.domain || host.endsWith('.' + row.domain)))
+        ?? registry.find((row: any) => publisher && row.publisher_name?.toLowerCase() === publisher.toLowerCase())
+        ?? null;
+      const upstreamId = item['id'] ?? item['event_id'] ?? item['article_id'];
+      let dedupeKey = articleUrl ? articleUrl.toLowerCase().replace(/\/$/, '') : upstreamId ? `socioapi:news:${String(upstreamId)}` : `socioapi:news:${validation.query_id}:${title.toLowerCase().replace(/\s+/g, ' ').slice(0, 180)}:${published.toISOString()}`;
+      if (dedupeKey.length > 2000) dedupeKey = dedupeKey.slice(0, 2000);
+      const image = item['image_url'] ?? item['image'] ?? item['thumbnail'];
+      candidates.push({
+        user_id: userId,
+        source_type: 'socioapi',
+        title,
+        article_url: articleUrl,
+        publisher,
+        domain: host || null,
+        published_at: published.toISOString(),
+        image_url: typeof image === 'string' && /^https:\/\//i.test(image) ? image : null,
+        body_text: (textValue || '').slice(0, 40000),
+        credibility_tier: matched?.credibility_tier ?? 'unverified',
+        domain_registry_id: matched?.id ?? null,
+        dedupe_key: dedupeKey,
+        raw_payload: {
+          ingestion_source: 'socioapi_news_discovery',
+          query_validation_id: validation.id,
+          query_id: validation.query_id,
+          category: validation.category,
+          subtopic: validation.subtopic,
+          query_expression: validation.query_expression,
+          monitoring_search_id: search.id,
+          upstream_id: upstreamId ? String(upstreamId) : null,
+        },
+      });
+    }
+
+    if (!candidates.length) return { imported: 0, duplicates: 0, outsideWindow, missingDate, total: items.length };
+    const keys = [...new Set(candidates.map(item => String(item['dedupe_key'])))];
+    const { data: existing, error: existingError } = await db.from('digest_articles')
+      .select('dedupe_key,body_text')
+      .eq('user_id', userId)
+      .in('dedupe_key', keys);
+    if (existingError) throw new Error('Tidak dapat memeriksa duplikat Article Pool.');
+
+    const existingByKey = new Map((existing ?? []).map((row: any) => [row.dedupe_key, row]));
+    const uniqueCandidates = [...new Map(candidates.map(item => [String(item['dedupe_key']), item])).values()];
+    const rows = uniqueCandidates.map(item => {
+      const old = existingByKey.get(String(item['dedupe_key']));
+      return {
+        ...item,
+        body_text: String(old?.body_text ?? '').length > String(item['body_text'] ?? '').length ? old.body_text : item['body_text'],
+      };
+    });
+    const { data: saved, error: saveError } = await db.from('digest_articles')
+      .upsert(rows, { onConflict: 'user_id,dedupe_key' })
+      .select('id,dedupe_key');
+    if (saveError) throw new Error('Berita SocioAPI gagal disimpan ke Article Pool.');
+    const imported = uniqueCandidates.filter(item => !existingByKey.has(String(item['dedupe_key']))).length;
+    return {
+      imported,
+      duplicates: uniqueCandidates.length - imported,
+      outsideWindow,
+      missingDate,
+      total: items.length,
+      saved: saved?.length ?? 0,
+    };
+  });

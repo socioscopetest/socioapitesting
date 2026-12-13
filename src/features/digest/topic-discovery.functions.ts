@@ -96,7 +96,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           credits_used: charge, result_count: response.ok && payload['status'] !== 'error' && Array.isArray(payload['data']) ? payload['data'].length : 0,
         });
         if (historyError) throw new Error('Riwayat pencarian SocioAPI gagal disimpan.');
-        if (!response.ok || payload['status'] === 'error' || (typeof payload['status']_code === 'number' && payload['status']_code >= 400)) {
+        if (!response.ok || payload['status'] === 'error' || (typeof payload['status_code'] === 'number' && payload['status']_code >= 400)) {
           throw new Error(`SocioAPI gagal untuk ${query.id} (HTTP ${response.status}): ${String(payload['message'] || 'respons error').slice(0, 180)}`);
         }
         const items = Array.isArray(payload['data']) ? payload['data'] : [];
@@ -114,7 +114,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           let domain = typeof item['domain'] === 'string' ? item['domain'] : String(domainObj['domain_name'] ?? domainObj['domain'] ?? domainObj['name'] ?? '');
           if (articleUrl) domain = new URL(articleUrl).hostname;
           domain = domain.toLowerCase().replace(/^www\./, '');
-          const publisher = firstString(item, ['publisher', 'source_name']) || String(sourceObj['name'] ?? domainObj.publisher_name ?? domain ?? 'SocioAPI News');
+          const publisher = firstString(item, ['publisher', 'source_name']) || String(sourceObj['name'] ?? domainObj['publisher_name'] ?? domain ?? 'SocioAPI News');
           const key = articleUrl || `${title.toLowerCase()}|${publisher.toLowerCase()}|${published.toISOString()}`;
           if (candidates.some(row => row.dedupe_key === key)) continue;
           candidates.push({
@@ -140,7 +140,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         'Gunakan hanya kategori yang diizinkan. Beri setiap artikel skor relevansi 0-100 dan alasan singkat. Artikel dengan skor di bawah 80 tidak boleh dimasukkan.',
         'Kembalikan JSON saja: {"topics":[{"title":"...","category":"...","summary":"...","relevanceReason":"...","relevanceScore":90,"articles":[{"index":0,"relevanceScore":95,"reason":"..."}]}]}',
         'Kategori yang diizinkan: ' + JSON.stringify(allowedCategories),
-        'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item.title, publisher: item.publisher, domain: item['domain'], publishedAt: item['published_at'], snippet: item.snippet, query: item['source']_query_id }))),
+        'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item.title, publisher: item.publisher, domain: item['domain'], publishedAt: item['published_at'], snippet: item.snippet, query: item.source_query_id }))),
       ].join('\n\n');
       const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

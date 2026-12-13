@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { asRecord, buildSearchUrl, creditsUsed } from '@/features/monitoring/data';
+import { parseDigestPublishedDate } from './date-window';
 
 const discoverSchema = z.object({
   queryIds: z.array(z.string().min(1).max(80)).min(1).max(5),
@@ -13,12 +14,6 @@ const importSchema = z.object({
   selectedArticleIds: z.array(z.string().uuid()).min(1).max(100),
 });
 
-function parsePublished(value: unknown): Date | null {
-  if (typeof value !== 'string' && typeof value !== 'number') return null;
-  const normalized = typeof value === 'number' && Math.abs(value) < 1000000000000 ? value * 1000 : value;
-  const parsed = new Date(normalized);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
 function firstString(record: Record<string, unknown>, keys: string[]) {
   for (const key of keys) if (typeof record[key] === 'string' && (record[key] as string).trim()) return (record[key] as string).trim();
   return '';
@@ -104,12 +99,13 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         for (const raw of items) {
           if (candidates.length >= 120) break;
           const item = asRecord(raw);
-          const published = parsePublished(item['published_at'] ?? item['publishedAt'] ?? item['published'] ?? item['created_at'] ?? item['date'] ?? item['timestamp']);
+          const published = parseDigestPublishedDate(item['published_at'] ?? item['publishedAt'] ?? item['published'] ?? item['created_at'] ?? item['date'] ?? item['timestamp']);
           if (!published || published < windowStart || published > windowEnd) continue;
           const title = firstString(item, ['title', 'headline', 'name']) || firstString(item, ['text', 'content', 'description', 'snippet']).slice(0, 300);
           if (!title) continue;
           const urlValue = firstString(item, ['url', 'article_url', 'link', 'source_url', 'permalink']);
           const articleUrl = safeUrl(urlValue);
+          if (!articleUrl) continue;
           const domainObj = asRecord(item['domain']);
           const sourceObj = asRecord(item['source']);
           let domain = typeof item['domain'] === 'string' ? item['domain'] : String(domainObj['domain_name'] ?? domainObj['domain'] ?? domainObj['name'] ?? '');

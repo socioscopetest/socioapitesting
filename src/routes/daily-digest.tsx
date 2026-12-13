@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, CheckCircle2, Circle, Clock3, Database, FlaskConical, Search, ShieldCheck, XCircle } from 'lucide-react';
+import { Activity, CheckCircle2, Circle, Clock3, Database, FlaskConical, Search, ShieldCheck, XCircle, Pencil, Plus, Save, Settings2, Archive } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSidebar } from '@/components/app-sidebar';
-import { digestCategories, digestQueryRegistry, type DigestQuery } from '@/features/digest/query-registry';
+import { digestCategories, type DigestQuery } from '@/features/digest/query-registry';
 import { parseDigestPublishedDate } from '@/features/digest/date-window';
-import { getSocioAPIBilling, searchSocioAPI, saveDigestQueryValidation, listDigestQueryValidations, updateDigestQueryValidationDecision } from '@/features/monitoring/search.functions';
+import { getSocioAPIBilling, searchSocioAPI, saveDigestQueryValidation, listDigestQueryValidations, updateDigestQueryValidationDecision, listDigestQueries, createDigestQuery, updateDigestQuery, setDigestQueryActive } from '@/features/monitoring/search.functions';
 import { importSocioApiSearchToDigestPool } from '@/features/digest/digest-builder.functions';
 
 type ValidationRow = {
@@ -17,6 +17,8 @@ type ValidationRow = {
   relevance_decision: 'pending' | 'relevant' | 'needs_revision' | 'irrelevant';
   relevance_notes: string | null; activation_status: 'disabled' | 'approved'; created_at: string;
 };
+
+type ManagedDigestQuery = DigestQuery & { sort_order: number; is_active: boolean };
 
 const jakartaDate = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -37,7 +39,12 @@ function DailyDigestPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const queries = useMemo(() => digestQueryRegistry.filter(item => item.category === category), [category]);
+  const [queryRows, setQueryRows] = useState<ManagedDigestQuery[]>([]);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [editingQuery, setEditingQuery] = useState(false);
+  const [savingQuery, setSavingQuery] = useState(false);
+  const [draft, setDraft] = useState({ id: '', category: digestCategories[0] as string, subtopic: '', expression: '', rationale: '' });
+  const queries = useMemo(() => queryRows.filter(item => item.category === category && item.is_active).sort((a,b) => a.sort_order-b.sort_order), [queryRows, category]);
   const current = queries[Math.min(activeIndex, Math.max(queries.length - 1, 0))] as DigestQuery | undefined;
   const latestByQuery = useMemo(() => {
     const map = new Map<string, ValidationRow>();
@@ -47,15 +54,55 @@ function DailyDigestPage() {
   const completedInCategory = queries.filter(query => latestByQuery.has(query.id)).length;
 
   async function refresh() {
-    const [rows, billing] = await Promise.all([listDigestQueryValidations(), getSocioAPIBilling()]);
+    const [rows, billing, registry] = await Promise.all([listDigestQueryValidations(), getSocioAPIBilling(), listDigestQueries()]);
     setHistory(rows.validations as ValidationRow[]);
+    setQueryRows(registry.queries as ManagedDigestQuery[]);
     if (billing.ok) setCredits(billing.billing.remaining_credits);
+  }
+
+  function startNewQuery() {
+    setEditingQuery(false);
+    setDraft({ id: '', category, subtopic: '', expression: '', rationale: '' });
+  }
+
+  async function saveQuery(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingQuery) return;
+    setSavingQuery(true);
+    try {
+      if (editingQuery) {
+        await updateDigestQuery({ data: { ...draft, sort_order: queryRows.find(q => q.id === draft.id)?.sort_order ?? queryRows.filter(q => q.category === draft.category).length + 1 } });
+        setMessage('Perubahan subtopik berhasil disimpan.');
+      } else {
+        const prefixes: Record<string,string> = { 'Politik Nasional':'POL', 'Hukum & Regulasi':'HKM', 'Ekonomi Nasional':'EKO', 'Investasi & Korporasi':'INV', 'Energi & Komoditas':'ENE', 'Sosial':'SOS', 'Internasional':'INT' };
+        const prefix = prefixes[draft.category] ?? 'QRY';
+        const next = queryRows.filter(q => q.category === draft.category).reduce((max,q) => Math.max(max, Number(q.id.match(/-(\d+)$/)?.[1] ?? 0)), 0) + 1;
+        let id = prefix + '-' + String(next).padStart(2,'0');
+        if (queryRows.some(q => q.id === id)) id += '-' + crypto.randomUUID().slice(0,6).toUpperCase();
+        await createDigestQuery({ data: { ...draft, id, sort_order: queryRows.filter(q => q.category === draft.category).length + 1 } });
+        setMessage('Subtopik baru berhasil ditambahkan dengan ID ' + id + '.');
+      }
+      await refresh();
+      setDraft({ id: '', category, subtopic: '', expression: '', rationale: '' });
+      setEditingQuery(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Query tidak dapat disimpan.');
+    } finally { setSavingQuery(false); }
+  }
+
+  async function toggleQuery(query: ManagedDigestQuery) {
+    try {
+      await setDigestQueryActive({ data: { id: query.id, is_active: !query.is_active } });
+      await refresh();
+      setMessage(query.id + (query.is_active ? ' dinonaktifkan. Riwayat validasinya tetap tersimpan.' : ' diaktifkan kembali.'));
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Status query tidak dapat diubah.'); }
   }
   useEffect(() => {
     let mounted = true;
-    Promise.all([listDigestQueryValidations(), getSocioAPIBilling()]).then(([rows, billing]) => {
+    Promise.all([listDigestQueryValidations(), getSocioAPIBilling(), listDigestQueries()]).then(([rows, billing, registry]) => {
       if (!mounted) return;
       setHistory(rows.validations as ValidationRow[]);
+      setQueryRows(registry.queries as ManagedDigestQuery[]);
       if (billing.ok) setCredits(billing.billing.remaining_credits);
     }).catch(error => setMessage(error instanceof Error ? error.message : 'Gagal memuat registry.')).finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
@@ -132,10 +179,34 @@ function DailyDigestPage() {
     <div className="app-main min-w-0 flex-1"><div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-2 text-sm text-muted-foreground"><Activity size={16}/> SocioAPI News Discovery</div><h1 className="mt-2 text-3xl font-bold tracking-tight">Digest via SocioAPI</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Uji query berita SocioAPI per kategori dan subtopik. Setiap hasil pencarian yang sukses otomatis disalin ke Article Pool sebagai kandidat sumber. Persetujuan relevansi tetap dicatat terpisah sebelum penyusunan edisi.</p></div><div className="flex flex-wrap items-center gap-2"><a href="/digest-builder" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Digest Builder</a><a href="/digest-data" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">Digest Data</a><div className="rounded-lg border px-3 py-2 text-sm"><span className="text-muted-foreground">Saldo SocioAPI </span><strong className="font-mono">{credits === null ? 'N/A' : credits.toLocaleString('en-US')}</strong></div></div></header>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={<Database size={18}/>} label="Master query" value={String(digestQueryRegistry.length)} detail="7 kategori utama"/>
+        <Metric icon={<Database size={18}/>} label="Master query" value={String(queryRows.filter(q => q.is_active).length)} detail="7 kategori utama"/>
         <Metric icon={<Clock3 size={18}/>} label="Search window" value="24 jam" detail="Rolling window, WIB"/>
         <Metric icon={<FlaskConical size={18}/>} label="Kategori aktif diuji" value={category} detail={`${completedInCategory}/${queries.length} query memiliki riwayat`}/>
         <Metric icon={<ShieldCheck size={18}/>} label="Production activation" value="Terpisah" detail="Tidak otomatis masuk edisi"/>
+      </section>
+      <section className="rounded-xl border bg-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold flex items-center gap-2"><Settings2 size={18}/> Kelola Query / Subtopik</h2><p className="text-sm text-muted-foreground">Master query tersimpan di Supabase. Perubahan di sini langsung digunakan oleh antrean pengujian.</p></div><Button variant="outline" onClick={() => {setManagerOpen(v=>!v); startNewQuery();}}><Settings2 size={16} className="mr-2"/>{managerOpen ? 'Tutup pengelolaan' : 'Buka pengelolaan'}</Button></div>
+        {managerOpen && <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.9fr)]">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Daftar subtopik ({queryRows.length})</h3><Button size="sm" onClick={startNewQuery}><Plus size={15} className="mr-1"/>Tambah subtopik</Button></div>
+            <div className="max-h-[520px] space-y-2 overflow-auto pr-1">
+              {queryRows.filter(q=>q.category===category).sort((a,b)=>a.sort_order-b.sort_order).map(q=><div key={q.id} className="flex items-start gap-2 rounded-lg border p-3">
+                <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs text-muted-foreground">{q.id}</span><span className="text-sm font-medium">{q.subtopic}</span>{!q.is_active&&<span className="rounded-full bg-muted px-2 py-0.5 text-xs">Nonaktif</span>}</div><p className="mt-1 break-words text-xs text-muted-foreground">{q.expression}</p></div>
+                <Button size="icon" variant="ghost" aria-label={'Edit '+q.id} onClick={()=>{setEditingQuery(true);setDraft({id:q.id,category:q.category,subtopic:q.subtopic,expression:q.expression,rationale:q.rationale});}}><Pencil size={15}/></Button>
+                <Button size="icon" variant="ghost" aria-label={(q.is_active?'Nonaktifkan ':'Aktifkan ')+q.id} onClick={()=>void toggleQuery(q)}><Archive size={15}/></Button>
+              </div>)}
+            </div>
+          </div>
+          <form onSubmit={saveQuery} className="space-y-3 rounded-lg border p-4">
+            <h3 className="font-semibold">{editingQuery?'Edit subtopik '+draft.id:'Tambah subtopik baru'}</h3>
+            <label className="block space-y-1 text-sm"><span>Kategori</span><select className="h-10 w-full rounded-md border bg-background px-3" value={draft.category} onChange={e=>setDraft(v=>({...v,category:e.target.value}))}>{digestCategories.map(item=><option key={item}>{item}</option>)}</select></label>
+            <label className="block space-y-1 text-sm"><span>Nama subtopik</span><input required maxLength={200} className="h-10 w-full rounded-md border bg-background px-3" value={draft.subtopic} onChange={e=>setDraft(v=>({...v,subtopic:e.target.value}))}/></label>
+            <label className="block space-y-1 text-sm"><span>Ekspresi query SocioAPI</span><textarea required maxLength={1000} rows={4} className="w-full rounded-md border bg-background p-3 font-mono text-sm" value={draft.expression} onChange={e=>setDraft(v=>({...v,expression:e.target.value}))}/></label>
+            <label className="block space-y-1 text-sm"><span>Catatan / alasan query</span><textarea maxLength={1000} rows={2} className="w-full rounded-md border bg-background p-3 text-sm" value={draft.rationale} onChange={e=>setDraft(v=>({...v,rationale:e.target.value}))}/></label>
+            <div className="flex flex-wrap gap-2"><Button type="submit" disabled={savingQuery}><Save size={15} className="mr-1"/>{savingQuery?'Menyimpan…':'Simpan query'}</Button>{editingQuery&&<Button type="button" variant="outline" onClick={startNewQuery}>Batal edit</Button>}</div>
+            <p className="text-xs text-muted-foreground">Subtopik yang dinonaktifkan tidak muncul di antrean pencarian. Data dan riwayat pengujiannya tidak dihapus.</p>
+          </form>
+        </div>}
       </section>
       <section className="rounded-xl border bg-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Query Validation Queue</h2><p className="text-sm text-muted-foreground">Pilih kategori, periksa ekspresi query, lalu jalankan satu per satu. Urutan awal dimulai dari Politik Nasional.</p></div><select aria-label="Kategori Daily Digest" className="h-10 rounded-md border bg-background px-3 text-sm" value={category} onChange={event => {setCategory(event.target.value);setActiveIndex(0);}}>{digestCategories.map(item => <option key={item}>{item}</option>)}</select></div>

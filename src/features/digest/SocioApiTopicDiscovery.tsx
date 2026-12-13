@@ -38,13 +38,13 @@ export function SocioApiTopicDiscovery({ editionId, onImported }: Props) {
         setCategory((data ?? [])[0]?.category ?? '');
       }
       const { data: latest, error: latestError } = await db.from('digest_discovery_runs')
-        .select('id,status,article_count,topic_count,credits_used,created_at')
+        .select('id,status,candidate_count,article_count,topic_count,credits_used,model,created_at')
         .eq('user_id', (await supabase.auth.getUser()).data.user?.id)
         .eq('status', 'completed').order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (latestError) throw latestError;
       if (latest && active) {
         await loadRun(latest.id);
-        if (active) setMetrics({ candidateCount: latest.article_count, creditsUsed: latest.credits_used, model: 'gemini-2.5-flash' });
+        if (active) setMetrics({ candidateCount: latest.candidate_count, creditsUsed: latest.credits_used, model: latest.model || 'gemini-2.5-flash' });
       }
     })().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat Query Registry.'); })
       .finally(() => { if (active) setLoading(false); });

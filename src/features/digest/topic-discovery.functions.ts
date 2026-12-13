@@ -72,6 +72,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
     const candidates: Array<Record<string, any>> = [];
     try {
       for (const query of queries as any[]) {
+        if (candidates.length >= 120) break;
         const params = {
           keyword: query.expression,
           event_type: 'post',
@@ -172,6 +173,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           const score = Number(entry['relevanceScore']);
           if (!Number.isInteger(candidateIndex) || candidateIndex < 0 || candidateIndex >= candidates.length || score < 80 || usedIndexes.has(candidateIndex) || assignedIndexes.has(candidateIndex)) continue;
           const candidate = candidates[candidateIndex];
+          if (!candidate || !Number.isFinite(score)) continue;
           const domainKey = String(candidate.domain || candidate.publisher).toLowerCase();
           if (usedDomains.has(domainKey)) continue;
           usedIndexes.add(candidateIndex); usedDomains.add(domainKey);

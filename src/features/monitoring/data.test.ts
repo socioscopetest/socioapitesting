@@ -34,7 +34,8 @@ describe('Strict monitoring rules', () => {
   });
   it('routes SOCIOAPI Core Post Omnichannel through the unified events search endpoint with its documented filters', () => { expect(buildSearchUrl('https://api.socioapi.com', 'core', 'search_post', { keyword: 'berita utama', platform: 'twitter', event_type: 'post', start_date: '2026-03-01', end_date: '2026-03-06', page: '1', size: '10', sort_by: 'time', sort_order: 'desc' }).href).toBe('https://api.socioapi.com/api/v1/events/search?keyword=berita+utama&platform=twitter&event_type=post&start_date=2026-03-01&end_date=2026-03-06&page=1&size=10&sort_by=time&sort_order=desc'); });
   it('omits empty optional SOCIOAPI Core filters', () => { expect(buildSearchUrl('https://api.socioapi.com', 'core', 'search_post', { keyword: '', platform: '', event_type: '', page: '1', size: '10', sort_by: 'time', sort_order: 'desc' }).href).toBe('https://api.socioapi.com/api/v1/events/search?page=1&size=10&sort_by=time&sort_order=desc'); });
-  it('routes post search to selected platform', () => { expect(buildSearchUrl('https://api.socioapi.com', 'instagram', 'search_post', { keyword: 'kopi', page: '2' }).href).toBe('https://api.socioapi.com/api/v1/events/instagram/search?keyword=kopi&page=2'); });
+  it('passes required event_type through Search Post', () => { const url = buildSearchUrl('https://api.socioapi.com', 'instagram', 'search_post', { keyword: 'kopi', event_type: 'post', page: '2' }); expect(url.searchParams.get('event_type')).toBe('post'); });
+  it('allows profile lookup by name without username', () => { const url = buildSearchUrl('https://api.socioapi.com', 'instagram', 'search_profile', { name: 'Nadia Putri', page: '1', size: '10' }); expect(url.searchParams.get('name')).toBe('Nadia Putri'); expect(url.searchParams.get('username')).toBeNull(); });
   it('routes profile search with platform filter', () => { expect(buildSearchUrl('https://api.socioapi.com', 'tiktok', 'search_profile', { username: 'nadia' }).href).toBe('https://api.socioapi.com/api/v1/senders/search?username=nadia&platform=tiktok'); });
 
   it('routes News Search Articles to the news events endpoint', () => { expect(buildSearchUrl('https://api.socioapi.com', 'news', 'search_post', { keyword: 'ekonomi', start_date: '2026-11-01', end_date: '2026-11-27', sort_by: 'time', sort_order: 'desc', page: '2' }).href).toBe('https://api.socioapi.com/api/v1/events/news/search?keyword=ekonomi&start_date=2026-11-01&end_date=2026-11-27&sort_by=time&sort_order=desc&page=2'); });
@@ -59,19 +60,19 @@ describe('Strict monitoring rules', () => {
 
 describe('All nine SocioAPI platform request contracts', () => {
   it.each([
-    ['tiktok', 'search_post', '/api/v1/events/tiktok/search?keyword=politik&page=1'],
-    ['instagram', 'search_post', '/api/v1/events/instagram/search?keyword=politik&page=1'],
-    ['facebook', 'search_post', '/api/v1/events/facebook/search?keyword=politik&page=1'],
-    ['youtube', 'search_post', '/api/v1/events/youtube/search?keyword=politik&page=1'],
+    ['tiktok', 'search_post', '/api/v1/events/tiktok/search?keyword=politik&event_type=post&page=1'],
+    ['instagram', 'search_post', '/api/v1/events/instagram/search?keyword=politik&event_type=post&page=1'],
+    ['facebook', 'search_post', '/api/v1/events/facebook/search?keyword=politik&event_type=post&page=1'],
+    ['youtube', 'search_post', '/api/v1/events/youtube/search?keyword=politik&event_type=post&page=1'],
     ['threads', 'search_post', '/api/v1/events/threads/search?keyword=politik&event_type=post&page=1'],
-    ['twitter', 'search_post', '/api/v1/events/twitter/search?keyword=politik&page=1'],
+    ['twitter', 'search_post', '/api/v1/events/twitter/search?keyword=politik&event_type=post&page=1'],
     ['news', 'search_post', '/api/v1/events/news/search?keyword=politik&page=1'],
     ['tv', 'search_post', '/api/v1/transcribe/search?keyword=politik&page=1&source_type=tv'],
     ['radio', 'search_post', '/api/v1/transcribe/search?keyword=politik&page=1&source_type=radio'],
   ] as const)('%s %s uses the expected endpoint and query', (platform, action, expected) => {
     const params = platform === 'threads'
       ? { keyword: 'politik', event_type: 'post', page: '1' }
-      : { keyword: 'politik', page: '1' };
+      : { keyword: 'politik', event_type: 'post', page: '1' };
     const url = buildSearchUrl('https://api.socioapi.com', platform, action, params);
     expect(url.pathname + url.search).toBe(expected);
     expect(url.protocol).toBe('https:');

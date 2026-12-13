@@ -107,7 +107,9 @@ export const importSocioApiSearchToDigestPool = createServerFn({ method: 'POST' 
       const rawUrl = [item['url'], item['article_url'], item['link'], item['source_url'], item['permalink']]
         .find(value => typeof value === 'string' && /^https:\/\//i.test(value.trim())) as string | undefined;
       let articleUrl: string | null = null;
-      let host = typeof item['domain'] === 'string' ? item['domain'].toLowerCase().replace(/^www\./, '') : '';
+      const domainObject = item['domain'] && typeof item['domain'] === 'object' && !Array.isArray(item['domain']) ? item['domain'] as Record<string, unknown> : {};
+      const domainRaw = typeof item['domain'] === 'string' ? item['domain'] : domainObject['domain_name'] ?? domainObject['name'];
+      let host = typeof domainRaw === 'string' ? domainRaw.toLowerCase().replace(/^www\./, '') : '';
       if (rawUrl) {
         try {
           const parsed = new URL(rawUrl);
@@ -118,7 +120,7 @@ export const importSocioApiSearchToDigestPool = createServerFn({ method: 'POST' 
         } catch { /* retain article without a navigable URL when upstream URL is malformed */ }
       }
       const source = item['source'] && typeof item['source'] === 'object' ? item['source'] as Record<string, unknown> : {};
-      const publisherRaw = item['publisher'] ?? item['source_name'] ?? source['name'] ?? item['author_name'];
+      const publisherRaw = item['publisher'] ?? item['source_name'] ?? source['name'] ?? domainObject['publisher_name'];
       const publisher = typeof publisherRaw === 'string' ? publisherRaw.slice(0, 300) : host || 'SocioAPI News';
       const matched = registry.find((row: any) => host && (host === row.domain || host.endsWith('.' + row.domain)))
         ?? registry.find((row: any) => publisher && row.publisher_name?.toLowerCase() === publisher.toLowerCase())

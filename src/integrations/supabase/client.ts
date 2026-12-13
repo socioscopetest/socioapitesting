@@ -36,8 +36,10 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
 }
 
 function createSupabaseClient() {
-  const SUPABASE_URL = import.meta.env['VITE_SUPABASE_URL'] || process.env['SUPABASE_URL'] || PUBLIC_SUPABASE_URL;
-  const SUPABASE_PUBLISHABLE_KEY = import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_PUBLISHABLE_KEY'] || PUBLIC_SUPABASE_KEY;
+  // Keep browser and server-function JWT verification pinned to one Supabase project.
+  // Runtime VITE_/SUPABASE_ overrides can silently create cross-project invalid-token errors.
+  const SUPABASE_URL = PUBLIC_SUPABASE_URL;
+  const SUPABASE_PUBLISHABLE_KEY = PUBLIC_SUPABASE_KEY;
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: { fetch: createSupabaseFetch(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY) },
     auth: { storage: brokeredPreviewStorage(), persistSession: true, autoRefreshToken: true },

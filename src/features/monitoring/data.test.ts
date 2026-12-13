@@ -70,9 +70,9 @@ describe('All nine SocioAPI platform request contracts', () => {
     ['tv', 'search_post', '/api/v1/transcribe/search?keyword=politik&page=1&source_type=tv'],
     ['radio', 'search_post', '/api/v1/transcribe/search?keyword=politik&page=1&source_type=radio'],
   ] as const)('%s %s uses the expected endpoint and query', (platform, action, expected) => {
-    const params = platform === 'threads'
+    const params = ['tiktok','instagram','facebook','youtube','threads','twitter'].includes(platform)
       ? { keyword: 'politik', event_type: 'post', page: '1' }
-      : { keyword: 'politik', event_type: 'post', page: '1' };
+      : { keyword: 'politik', page: '1' };
     const url = buildSearchUrl('https://api.socioapi.com', platform, action, params);
     expect(url.pathname + url.search).toBe(expected);
     expect(url.protocol).toBe('https:');

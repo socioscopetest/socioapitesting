@@ -62,7 +62,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
     const windowEnd = new Date();
     const windowStart = new Date(windowEnd.getTime() - 24 * 60 * 60 * 1000);
     const { data: run, error: runError } = await db.from('digest_discovery_runs').insert({
-      user_id: userId, status: 'running', query_ids: data.queryIds,
+      user_id: userId, status: 'running', query_ids: data.queryIds, model,
       window_start: windowStart.toISOString(), window_end: windowEnd.toISOString(),
     }).select('id').single();
     if (runError || !run) throw new Error('Tidak dapat membuat catatan discovery.');
@@ -111,10 +111,10 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           const articleUrl = safeUrl(urlValue);
           const domainObj = asRecord(item.domain);
           const sourceObj = asRecord(item.source);
-          let domain = typeof item.domain === 'string' ? item.domain : String(domainObj.domain_name ?? domainObj.name ?? '');
+          let domain = typeof item.domain === 'string' ? item.domain : String(domainObj.domain_name ?? domainObj.domain ?? domainObj.name ?? '');
           if (articleUrl) domain = new URL(articleUrl).hostname;
           domain = domain.toLowerCase().replace(/^www\./, '');
-          const publisher = firstString(item, ['publisher', 'source_name']) || String(sourceObj.name ?? domain ?? 'SocioAPI News');
+          const publisher = firstString(item, ['publisher', 'source_name']) || String(sourceObj.name ?? domainObj.publisher_name ?? domain ?? 'SocioAPI News');
           const key = articleUrl || `${title.toLowerCase()}|${publisher.toLowerCase()}|${published.toISOString()}`;
           if (candidates.some(row => row.dedupe_key === key)) continue;
           candidates.push({
@@ -128,7 +128,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
       }
 
       if (!candidates.length) {
-        await db.from('digest_discovery_runs').update({ status: 'completed', credits_used: creditKnown ? totalCredits : null, article_count: 0, topic_count: 0, completed_at: new Date().toISOString() }).eq('id', run.id);
+        await db.from('digest_discovery_runs').update({ status: 'completed', credits_used: creditKnown ? totalCredits : null, candidate_count: 0, article_count: 0, topic_count: 0, completed_at: new Date().toISOString() }).eq('id', run.id);
         return { runId: run.id, candidateCount: 0, topicCount: 0, articleCount: 0, creditsUsed: creditKnown ? totalCredits : null, model };
       }
 
@@ -200,7 +200,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
       }
       await db.from('digest_discovery_runs').update({
         status: 'completed', credits_used: creditKnown ? totalCredits : null,
-        article_count: articleCount, topic_count: topicCount, completed_at: new Date().toISOString(),
+        candidate_count: candidates.length, article_count: articleCount, topic_count: topicCount, completed_at: new Date().toISOString(),
       }).eq('id', run.id);
       return { runId: run.id, candidateCount: candidates.length, topicCount, articleCount, creditsUsed: creditKnown ? totalCredits : null, model };
     } catch (cause) {

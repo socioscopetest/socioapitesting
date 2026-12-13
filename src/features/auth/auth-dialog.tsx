@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Loader2, LogOut, Mail, ShieldCheck, UserRound } from 'lucide-react';
-import { LovableMark } from '@lovable.dev/cloud-auth-js/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -13,10 +12,9 @@ type AuthDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   user: string | null;
-  onLovableSignIn: () => Promise<void>;
 };
 
-export function AuthDialog({ open, onOpenChange, user, onLovableSignIn }: AuthDialogProps) {
+export function AuthDialog({ open, onOpenChange, user }: AuthDialogProps) {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -193,10 +191,6 @@ export function AuthDialog({ open, onOpenChange, user, onLovableSignIn }: AuthDi
             </form>
             {mode === 'signin' && <button type="button" className="w-full text-center text-xs text-primary hover:underline" onClick={() => setMode('reset')}>Lupa password?</button>}
             {(mode === 'reset' || mode === 'update') && <button type="button" className="w-full text-center text-xs text-primary hover:underline" onClick={() => setMode('signin')}>Kembali ke halaman masuk</button>}
-            {mode === 'signin' && <>
-              <div className="flex items-center gap-3 text-[10px] text-muted-foreground"><span className="h-px flex-1 bg-border" />ATAU<span className="h-px flex-1 bg-border" /></div>
-              <Button type="button" variant="outline" className="w-full" onClick={() => void onLovableSignIn()} disabled={busy}><LovableMark />Lanjutkan dengan Lovable</Button>
-            </>}
             <p className="text-center text-[10px] leading-relaxed text-muted-foreground">Dengan melanjutkan, akun Anda dikelola oleh Supabase Auth. Data pencarian disimpan terpisah untuk setiap pengguna.</p>
           </>
         )}

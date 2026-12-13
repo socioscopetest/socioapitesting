@@ -162,12 +162,12 @@ export function validateTestInput(platform:Platform, action:Action, params:Recor
 export function runLocalTestSuite(): LocalTestResult[] {
   const cases: Array<{id:string;label:string;platform:Platform;action:Action;params:Record<string,string>;expect:string}> = [
     {id:'missing-keyword',label:'Keyword kosong ditolak',platform:'instagram',action:'request_post',params:{keyword:''},expect:'keyword wajib diisi.'},
-    {id:'missing-event-type',label:'Event type kosong ditolak pada Search Post',platform:'instagram',action:'search_post',params:{keyword:'uji'},expect:'event_type wajib dipilih.'},
+    {id:'missing-event-type',label:'Event type kosong ditolak pada Search Post',platform:'instagram',action:'search_post',params:{keyword:'uji'},expect:'event_type wajib dipilih untuk Search Post.'},
     {id:'missing-reply-url',label:'URL reply hilang ditolak',platform:'twitter',action:'request_reply',params:{},expect:'url wajib diisi.'},
     {id:'invalid-twitter-host',label:'URL TikTok tidak boleh dipakai untuk Twitter',platform:'twitter',action:'request_reply',params:{url:'https://www.tiktok.com/@user/video/123'},expect:'URL tidak sesuai platform twitter.'},
     {id:'invalid-youtube-url',label:'URL domain asing ditolak untuk YouTube',platform:'youtube',action:'request_reply',params:{url:'https://example.com/video/123',count:'10'},expect:'URL tidak sesuai platform youtube.'},
     {id:'invalid-threads-path',label:'URL profil Threads bukan URL post',platform:'threads',action:'request_reply',params:{url:'https://www.threads.net/@akun',count:'10'},expect:'URL tidak sesuai platform threads.'},
-    {id:'invalid-count-zero',label:'Count nol ditolak',platform:'youtube',action:'request_post',params:{keyword:'test',count:'0'},expect:'Count harus berupa angka 1–300.'},
+    {id:'invalid-count-zero',label:'Count nol ditolak',platform:'youtube',action:'request_post',params:{keyword:'test',count:'0'},expect:'Count harus berupa angka 1–300'},
     {id:'invalid-count-over-limit',label:'Count lebih dari 300 ditolak',platform:'threads',action:'request_profile',params:{username:'akun',count:'301'},expect:'Count harus berupa angka 1–300.'},
     {id:'wrong-platform-group',label:'Group endpoint di platform selain Facebook ditolak',platform:'instagram',action:'request_timeline_group',params:{target_id:'123',count:'10'},expect:'Endpoint Group hanya tersedia untuk Facebook.'},
     {id:'empty-target-id',label:'Target ID grup kosong ditolak',platform:'facebook',action:'request_timeline_group',params:{target_id:'',count:'10'},expect:'target_id wajib diisi.'},

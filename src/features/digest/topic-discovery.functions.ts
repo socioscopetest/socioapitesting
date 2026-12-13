@@ -94,6 +94,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         }
         const items = Array.isArray(payload.data) ? payload.data : [];
         for (const raw of items) {
+          if (candidates.length >= 120) break;
           const item = asRecord(raw);
           const published = parsePublished(item.published_at ?? item.publishedAt ?? item.published ?? item.created_at ?? item.date ?? item.timestamp);
           if (!published || published < windowStart || published > windowEnd) continue;
@@ -148,19 +149,20 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
 
       let topicCount = 0;
       let articleCount = 0;
+      const assignedIndexes = new Set<number>();
       for (const [index, rawTopic] of parsed.topics.entries()) {
         const topic = asRecord(rawTopic);
         const title = typeof topic.title === 'string' ? topic.title.trim().slice(0, 500) : '';
         const category = typeof topic.category === 'string' ? topic.category : '';
-        if (!title || !allowedCategories.includes(category) || !Array.isArray(topic.articles)) continue;
-        const selected = [];
+        if (!title || !allowedCategories.includes(category) || !Array.isArray(topic.articles) || Number(topic.relevanceScore) < 80) continue;
+        const selected: Array<{ candidate: Record<string, any>; score: number; reason: string }> = [];
         const usedIndexes = new Set<number>();
         const usedDomains = new Set<string>();
         for (const rawItem of topic.articles) {
           const entry = asRecord(rawItem);
           const candidateIndex = Number(entry.index);
           const score = Number(entry.relevanceScore);
-          if (!Number.isInteger(candidateIndex) || candidateIndex < 0 || candidateIndex >= candidates.length || score < 80 || usedIndexes.has(candidateIndex)) continue;
+          if (!Number.isInteger(candidateIndex) || candidateIndex < 0 || candidateIndex >= candidates.length || score < 80 || usedIndexes.has(candidateIndex) || assignedIndexes.has(candidateIndex)) continue;
           const candidate = candidates[candidateIndex];
           const domainKey = String(candidate.domain || candidate.publisher).toLowerCase();
           if (usedDomains.has(domainKey)) continue;
@@ -169,6 +171,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           if (selected.length === 4) break;
         }
         if (!selected.length) continue;
+        for (const candidateIndex of usedIndexes) assignedIndexes.add(candidateIndex);
         const { data: savedTopic, error: topicError } = await db.from('digest_discovery_topics').insert({
           run_id: run.id, user_id: userId, title, category,
           summary: typeof topic.summary === 'string' ? topic.summary.slice(0, 1500) : '',
@@ -226,9 +229,6 @@ export const importSelectedDiscoverySources = createServerFn({ method: 'POST' })
     for (const discoveryTopic of discoveryTopics ?? []) {
       const categoryId = categoryByName.get(String(discoveryTopic.category).toLowerCase());
       if (!categoryId) throw new Error(`Kategori "${discoveryTopic.category}" belum tersedia pada edisi. Tambahkan kategori tersebut di Step 2 terlebih dahulu.`);
-      const { data: auth } = await db.auth.getUser();
-      const user = auth?.user;
-      if (!user) throw new Error('Sesi login tidak ditemukan.');
       const { data: digestTopic, error: digestTopicError } = await db.from('digest_topics').insert({
         edition_id: data.editionId, category_id: categoryId, user_id: userId,
         title: discoveryTopic.title, summary: '', insight: '',

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, CheckCircle2, Circle, Clock3, Database, FlaskConical, Search, ShieldCheck, XCircle, Pencil, Plus, Save, Settings2, Archive } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -65,7 +65,7 @@ function DailyDigestPage() {
     setDraft({ id: '', category, subtopic: '', expression: '', rationale: '' });
   }
 
-  async function saveQuery(event: React.FormEvent<HTMLFormElement>) {
+  async function saveQuery(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (savingQuery) return;
     setSavingQuery(true);

@@ -21,7 +21,7 @@ type ValidationRow = {
 const jakartaDate = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const numeric = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
-const publishedDate = (article: Record<string, unknown>): Date | null => parseDigestPublishedDate(article['published_at']) ?? parseDigestPublishedDate(article['created_at']) ?? parseDigestPublishedDate(article['date']);
+const publishedDate = (article: Record<string, unknown>): Date | null => parseDigestPublishedDate(article['published_at']) ?? parseDigestPublishedDate(article['publishedAt']) ?? parseDigestPublishedDate(article['published']) ?? parseDigestPublishedDate(article['created_at']) ?? parseDigestPublishedDate(article['date']) ?? parseDigestPublishedDate(article['timestamp']);
 
 export const Route = createFileRoute('/daily-digest')({
   head: () => ({ meta: [{ title: 'Daily Digest — News Discovery | SocioScope' }, { name: 'description', content: 'Master subtopic registry and controlled SocioAPI News query validation.' }, { property: 'og:title', content: 'Daily Digest — News Discovery | SocioScope' }, { property: 'og:description', content: 'Master subtopic registry and controlled SocioAPI News query validation.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
@@ -100,7 +100,7 @@ function DailyDigestPage() {
         billing_before: beforeBalance, billing_after: afterBalance, billing_delta: delta, sample_articles: samples,
       } });
       let poolMessage = 'Tidak diimpor: pencarian tidak sukses atau riwayat response tidak tersimpan.';
-      if (response.http_status >= 200 && response.http_status < 300 && response.synced_search_id) {
+      if (response.http_status >= 200 && response.http_status < 300 && payload['status'] !== 'error' && response.synced_search_id) {
         const imported = await importSocioApiSearchToDigestPool({ data: { searchId: response.synced_search_id, validationId: saved.validation.id } });
         poolMessage = 'Article Pool: ' + imported.imported + ' baru, ' + imported.duplicates + ' duplikat, ' + imported.outsideWindow + ' di luar 24 jam, ' + imported.missingDate + ' tanpa tanggal valid.';
       } else if (response.sync_error) {

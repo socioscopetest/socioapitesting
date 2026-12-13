@@ -16,6 +16,7 @@ import { Route as DailyDigestRouteImport } from './routes/daily-digest'
 import { Route as DigestApifyRouteImport } from './routes/digest-apify'
 import { Route as DigestBuilderRouteImport } from './routes/digest-builder'
 import { Route as DigestDataRouteImport } from './routes/digest-data'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 
 const IndexRoute = IndexRouteImport.update({
@@ -53,6 +54,11 @@ const DigestDataRoute = DigestDataRouteImport.update({
   path: '/digest-data',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SavedSearchesRoute = SavedSearchesRouteImport.update({
   id: '/saved-searches',
   path: '/saved-searches',
@@ -67,6 +73,7 @@ export interface FileRoutesByFullPath {
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
   '/digest-data': typeof DigestDataRoute
+  '/docs': typeof DocsRoute
   '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRoutesByTo {
@@ -77,6 +84,7 @@ export interface FileRoutesByTo {
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
   '/digest-data': typeof DigestDataRoute
+  '/docs': typeof DocsRoute
   '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRoutesById {
@@ -88,6 +96,7 @@ export interface FileRoutesById {
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
   '/digest-data': typeof DigestDataRoute
+  '/docs': typeof DocsRoute
   '/saved-searches': typeof SavedSearchesRoute
 }
 export interface FileRouteTypes {
@@ -100,6 +109,7 @@ export interface FileRouteTypes {
     | '/digest-apify'
     | '/digest-builder'
     | '/digest-data'
+    | '/docs'
     | '/saved-searches'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
     | '/digest-apify'
     | '/digest-builder'
     | '/digest-data'
+    | '/docs'
     | '/saved-searches'
   id:
     | '__root__'
@@ -120,6 +131,7 @@ export interface FileRouteTypes {
     | '/digest-apify'
     | '/digest-builder'
     | '/digest-data'
+    | '/docs'
     | '/saved-searches'
   fileRoutesById: FileRoutesById
 }
@@ -131,6 +143,7 @@ export interface RootRouteChildren {
   DigestApifyRoute: typeof DigestApifyRoute
   DigestBuilderRoute: typeof DigestBuilderRoute
   DigestDataRoute: typeof DigestDataRoute
+  DocsRoute: typeof DocsRoute
   SavedSearchesRoute: typeof SavedSearchesRoute
 }
 
@@ -185,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DigestDataRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/saved-searches': {
       id: '/saved-searches'
       path: '/saved-searches'
@@ -203,6 +223,7 @@ const rootRouteChildren: RootRouteChildren = {
   DigestApifyRoute: DigestApifyRoute,
   DigestBuilderRoute: DigestBuilderRoute,
   DigestDataRoute: DigestDataRoute,
+  DocsRoute: DocsRoute,
   SavedSearchesRoute: SavedSearchesRoute,
 }
 export const routeTree = rootRouteImport

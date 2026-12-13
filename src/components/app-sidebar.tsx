@@ -53,7 +53,7 @@ export function AppSidebar({ credits = null, creditTitle, children, footerConten
       </div>)}
     </div>) }
     {footerContent ?? (<div className="sidebar-bottom">
-      <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><FileText size={16}/><span>Dokumentasi SocioAPI</span></a>
+      <Link to="/docs" aria-current={pathname === '/docs' ? 'page' : undefined} className={`sidebar-nav-item ${pathname === '/docs' ? 'sidebar-nav-active' : ''}`}><FileText size={16}/><span>Dokumentasi SocioAPI</span></Link>
       <Link to="/" className="sidebar-nav-item"><CircleHelp size={16}/><span>Bantuan</span></Link>
       <Link to="/" className="sidebar-nav-item"><UserRound size={16}/><span>Akun workspace</span></Link>
     </div>) }

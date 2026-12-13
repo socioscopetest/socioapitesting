@@ -21,9 +21,17 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' })
     // browser session. Attach the current access token to every protected call.
     const { data, error } = await browserSupabase.auth.getSession();
     if (error) throw new Error('Sesi login tidak dapat dibaca. Silakan masuk kembali.');
-    const accessToken = data.session?.access_token;
-    if (!accessToken) throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
-    return next({ headers: { Authorization: `Bearer ${accessToken}` } });
+    let session = data.session;
+    if (!session) throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
+    // Refresh proactively when the access token is expired or about to expire.
+    if (session.expires_at && session.expires_at <= Math.floor(Date.now() / 1000) + 30) {
+      const refreshed = await browserSupabase.auth.refreshSession();
+      if (refreshed.error || !refreshed.data.session) {
+        throw new Error('Sesi login kedaluwarsa dan tidak dapat diperbarui. Silakan masuk kembali.');
+      }
+      session = refreshed.data.session;
+    }
+    return next({ headers: { Authorization: `Bearer ${session.access_token}` } });
   })
   .server(async ({ next }) => {
   const request = getRequest();

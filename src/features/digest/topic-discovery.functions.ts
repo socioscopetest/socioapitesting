@@ -93,28 +93,28 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         const { error: historyError } = await db.from('monitoring_searches').insert({
           user_id: userId, platform: 'news', action: 'search_post', params_json: params,
           response_json: payload, http_status: response.status,
-          credits_used: charge, result_count: response.ok && payload.status !== 'error' && Array.isArray(payload.data) ? payload.data.length : 0,
+          credits_used: charge, result_count: response.ok && payload['status'] !== 'error' && Array.isArray(payload['data']) ? payload['data'].length : 0,
         });
         if (historyError) throw new Error('Riwayat pencarian SocioAPI gagal disimpan.');
-        if (!response.ok || payload.status === 'error' || (typeof payload.status_code === 'number' && payload.status_code >= 400)) {
-          throw new Error(`SocioAPI gagal untuk ${query.id} (HTTP ${response.status}): ${String(payload.message || 'respons error').slice(0, 180)}`);
+        if (!response.ok || payload['status'] === 'error' || (typeof payload['status']_code === 'number' && payload['status']_code >= 400)) {
+          throw new Error(`SocioAPI gagal untuk ${query.id} (HTTP ${response.status}): ${String(payload['message'] || 'respons error').slice(0, 180)}`);
         }
-        const items = Array.isArray(payload.data) ? payload.data : [];
+        const items = Array.isArray(payload['data']) ? payload['data'] : [];
         for (const raw of items) {
           if (candidates.length >= 120) break;
           const item = asRecord(raw);
-          const published = parsePublished(item.published_at ?? item.publishedAt ?? item.published ?? item.created_at ?? item.date ?? item.timestamp);
+          const published = parsePublished(item['published_at'] ?? item['publishedAt'] ?? item['published'] ?? item['created_at'] ?? item['date'] ?? item['timestamp']);
           if (!published || published < windowStart || published > windowEnd) continue;
           const title = firstString(item, ['title', 'headline', 'name']) || firstString(item, ['text', 'content', 'description', 'snippet']).slice(0, 300);
           if (!title) continue;
           const urlValue = firstString(item, ['url', 'article_url', 'link', 'source_url', 'permalink']);
           const articleUrl = safeUrl(urlValue);
-          const domainObj = asRecord(item.domain);
-          const sourceObj = asRecord(item.source);
-          let domain = typeof item.domain === 'string' ? item.domain : String(domainObj.domain_name ?? domainObj.domain ?? domainObj.name ?? '');
+          const domainObj = asRecord(item['domain']);
+          const sourceObj = asRecord(item['source']);
+          let domain = typeof item['domain'] === 'string' ? item['domain'] : String(domainObj['domain_name'] ?? domainObj['domain'] ?? domainObj['name'] ?? '');
           if (articleUrl) domain = new URL(articleUrl).hostname;
           domain = domain.toLowerCase().replace(/^www\./, '');
-          const publisher = firstString(item, ['publisher', 'source_name']) || String(sourceObj.name ?? domainObj.publisher_name ?? domain ?? 'SocioAPI News');
+          const publisher = firstString(item, ['publisher', 'source_name']) || String(sourceObj['name'] ?? domainObj.publisher_name ?? domain ?? 'SocioAPI News');
           const key = articleUrl || `${title.toLowerCase()}|${publisher.toLowerCase()}|${published.toISOString()}`;
           if (candidates.some(row => row.dedupe_key === key)) continue;
           candidates.push({
@@ -140,7 +140,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         'Gunakan hanya kategori yang diizinkan. Beri setiap artikel skor relevansi 0-100 dan alasan singkat. Artikel dengan skor di bawah 80 tidak boleh dimasukkan.',
         'Kembalikan JSON saja: {"topics":[{"title":"...","category":"...","summary":"...","relevanceReason":"...","relevanceScore":90,"articles":[{"index":0,"relevanceScore":95,"reason":"..."}]}]}',
         'Kategori yang diizinkan: ' + JSON.stringify(allowedCategories),
-        'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item.title, publisher: item.publisher, domain: item.domain, publishedAt: item.published_at, snippet: item.snippet, query: item.source_query_id }))),
+        'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item.title, publisher: item.publisher, domain: item['domain'], publishedAt: item['published_at'], snippet: item.snippet, query: item['source']_query_id }))),
       ].join('\n\n');
       const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -159,31 +159,31 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
       const assignedIndexes = new Set<number>();
       for (const [index, rawTopic] of parsed.topics.entries()) {
         const topic = asRecord(rawTopic);
-        const title = typeof topic.title === 'string' ? topic.title.trim().slice(0, 500) : '';
-        const category = typeof topic.category === 'string' ? topic.category : '';
-        const topicScore = Number(topic.relevanceScore);
-        if (!title || !allowedCategories.includes(category) || !Array.isArray(topic.articles) || !Number.isFinite(topicScore) || topicScore < 80) continue;
+        const title = typeof topic['title'] === 'string' ? topic['title'].trim().slice(0, 500) : '';
+        const category = typeof topic['category'] === 'string' ? topic['category'] : '';
+        const topicScore = Number(topic['relevanceScore']);
+        if (!title || !allowedCategories.includes(category) || !Array.isArray(topic['articles']) || !Number.isFinite(topicScore) || topicScore < 80) continue;
         const selected: Array<{ candidate: Record<string, any>; score: number; reason: string }> = [];
         const usedIndexes = new Set<number>();
         const usedDomains = new Set<string>();
-        for (const rawItem of topic.articles) {
+        for (const rawItem of topic['articles']) {
           const entry = asRecord(rawItem);
-          const candidateIndex = Number(entry.index);
-          const score = Number(entry.relevanceScore);
+          const candidateIndex = Number(entry['index']);
+          const score = Number(entry['relevanceScore']);
           if (!Number.isInteger(candidateIndex) || candidateIndex < 0 || candidateIndex >= candidates.length || score < 80 || usedIndexes.has(candidateIndex) || assignedIndexes.has(candidateIndex)) continue;
           const candidate = candidates[candidateIndex];
           const domainKey = String(candidate.domain || candidate.publisher).toLowerCase();
           if (usedDomains.has(domainKey)) continue;
           usedIndexes.add(candidateIndex); usedDomains.add(domainKey);
-          selected.push({ candidate, score: Math.min(100, score), reason: String(entry.reason || '').slice(0, 500) });
+          selected.push({ candidate, score: Math.min(100, score), reason: String(entry['reason'] || '').slice(0, 500) });
           if (selected.length === 4) break;
         }
         if (!selected.length) continue;
         for (const candidateIndex of usedIndexes) assignedIndexes.add(candidateIndex);
         const { data: savedTopic, error: topicError } = await db.from('digest_discovery_topics').insert({
           run_id: run.id, user_id: userId, title, category,
-          summary: typeof topic.summary === 'string' ? topic.summary.slice(0, 1500) : '',
-          relevance_reason: typeof topic.relevanceReason === 'string' ? topic.relevanceReason.slice(0, 500) : '',
+          summary: typeof topic['summary'] === 'string' ? topic['summary'].slice(0, 1500) : '',
+          relevance_reason: typeof topic['relevanceReason'] === 'string' ? topic['relevanceReason'].slice(0, 500) : '',
           relevance_score: Math.max(0, Math.min(100, topicScore)), sort_order: index + 1,
         }).select('id').single();
         if (topicError || !savedTopic) throw new Error('Gagal menyimpan kartu topik hasil clustering.');

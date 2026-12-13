@@ -15,12 +15,18 @@ const importSchema = z.object({
 
 function parsePublished(value: unknown): Date | null {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
-  const parsed = new Date(value);
+  const normalized = typeof value === 'number' && Math.abs(value) < 1000000000000 ? value * 1000 : value;
+  const parsed = new Date(normalized);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 function firstString(record: Record<string, unknown>, keys: string[]) {
   for (const key of keys) if (typeof record[key] === 'string' && (record[key] as string).trim()) return (record[key] as string).trim();
   return '';
+}
+function redactSensitive(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSensitive);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, child]) => [key, /authorization|api.?key|access.?token|refresh.?token|password|secret/i.test(key) ? '[REDACTED]' : redactSensitive(child)]));
 }
 function safeUrl(value: string) {
   try { const url = new URL(value); return url.protocol === 'https:' ? url.toString() : null; } catch { return null; }
@@ -80,7 +86,8 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json', 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(30000), redirect: 'manual', cache: 'no-store',
         });
-        const payload = asRecord(await response.json().catch(() => ({})));
+        const rawPayload = asRecord(await response.json().catch(() => ({})));
+        const payload = asRecord(redactSensitive(rawPayload));
         const charge = creditsUsed({ http_status: response.status, payload });
         if (charge !== null) { totalCredits += charge; creditKnown = true; }
         const { error: historyError } = await db.from('monitoring_searches').insert({
@@ -89,7 +96,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           credits_used: charge, result_count: response.ok && payload.status !== 'error' && Array.isArray(payload.data) ? payload.data.length : 0,
         });
         if (historyError) throw new Error('Riwayat pencarian SocioAPI gagal disimpan.');
-        if (!response.ok || payload.status === 'error') {
+        if (!response.ok || payload.status === 'error' || (typeof payload.status_code === 'number' && payload.status_code >= 400)) {
           throw new Error(`SocioAPI gagal untuk ${query.id} (HTTP ${response.status}): ${String(payload.message || 'respons error').slice(0, 180)}`);
         }
         const items = Array.isArray(payload.data) ? payload.data : [];
@@ -154,7 +161,8 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         const topic = asRecord(rawTopic);
         const title = typeof topic.title === 'string' ? topic.title.trim().slice(0, 500) : '';
         const category = typeof topic.category === 'string' ? topic.category : '';
-        if (!title || !allowedCategories.includes(category) || !Array.isArray(topic.articles) || Number(topic.relevanceScore) < 80) continue;
+        const topicScore = Number(topic.relevanceScore);
+        if (!title || !allowedCategories.includes(category) || !Array.isArray(topic.articles) || !Number.isFinite(topicScore) || topicScore < 80) continue;
         const selected: Array<{ candidate: Record<string, any>; score: number; reason: string }> = [];
         const usedIndexes = new Set<number>();
         const usedDomains = new Set<string>();
@@ -176,7 +184,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           run_id: run.id, user_id: userId, title, category,
           summary: typeof topic.summary === 'string' ? topic.summary.slice(0, 1500) : '',
           relevance_reason: typeof topic.relevanceReason === 'string' ? topic.relevanceReason.slice(0, 500) : '',
-          relevance_score: Math.max(0, Math.min(100, Number(topic.relevanceScore) || 0)), sort_order: index + 1,
+          relevance_score: Math.max(0, Math.min(100, topicScore)), sort_order: index + 1,
         }).select('id').single();
         if (topicError || !savedTopic) throw new Error('Gagal menyimpan kartu topik hasil clustering.');
         const rows = selected.map(({ candidate, score, reason }) => ({

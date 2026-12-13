@@ -13,6 +13,20 @@ describe('SocioAPI local negative input validation', () => {
   it('passes the local negative input suite', () => {
     expect(runLocalTestSuite().filter(result => !result.passed)).toEqual([]);
   });
+  it('requires event_type for platform Search Post', () => {
+    expect(validateTestInput('instagram','search_post',{keyword:'uji'})).toContain('event_type wajib dipilih untuk Search Post.');
+    expect(validateTestInput('instagram','search_post',{keyword:'uji',event_type:'post'})).toEqual([]);
+  });
+  it('accepts name-only profile search', () => {
+    expect(validateTestInput('facebook','search_profile',{name:'Fraksi NasDem'})).toEqual([]);
+  });
+  it('accepts request count up to 300 and rejects 301', () => {
+    expect(validateTestInput('facebook','request_post',{keyword:'uji',count:'300'})).toEqual([]);
+    expect(validateTestInput('youtube','request_reply',{url:'https://www.youtube.com/watch?v=abcdefghijk',count:'301'}).join(' ')).toContain('1–300');
+  });
+  it('allows omitted count so SocioAPI can apply its default', () => {
+    expect(validateTestInput('threads','request_profile',{username:'akun'})).toEqual([]);
+  });
   it('rejects malformed cross-platform reply URLs', () => {
     expect(validateTestInput('twitter','request_reply',{url:'https://tiktok.com/@a/video/1'}).length).toBeGreaterThan(0);
   });

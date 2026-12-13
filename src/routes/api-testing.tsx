@@ -22,6 +22,10 @@ function ApiTestingPage() {
   const [liveKeyword,setLiveKeyword] = useState('socioapi testing');
   const [liveBusy,setLiveBusy] = useState(false);
   const [liveReport,setLiveReport] = useState<{httpStatus:number;resultCount:number;reportedCredits:number|null;billingDelta:number|null;checks:Array<{label:string;passed:boolean;detail:string}>;message:string}|null>(null);
+  const localNegativeCount = runLocalTestSuite().length;
+  const httpNegativeCount = runHttpNegativeSuite().length;
+  const negativeSuiteCount = localNegativeCount + httpNegativeCount;
+  const allLocalCount = negativeSuiteCount + runPositiveContractSuite().length;
   const negativeCount = results.filter(item => item.category === 'negative').length;
   const passed = results.filter(item => item.passed).length;
   const grouped = useMemo(() => {
@@ -36,7 +40,7 @@ function ApiTestingPage() {
     setLiveBusy(true); setLiveReport(null);
     try {
       const before = await getSocioAPIBilling();
-      const response = await searchSocioAPI({ data: { platform: livePlatform, action: 'search_post', params: { keyword: liveKeyword.trim(), page: '1' } } });
+      const response = await searchSocioAPI({ data: { platform: livePlatform, action: 'search_post', params: { keyword: liveKeyword.trim(), event_type: 'post', page: '1' } } });
       let payload: Record<string, unknown> = {};
       try { const parsed: unknown = JSON.parse(response.payloadJSON); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>; } catch { /* invalid response remains a failed contract */ }
       const data = Array.isArray(payload['data']) ? payload['data'] : [];
@@ -71,7 +75,7 @@ function ApiTestingPage() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric icon={<Globe className="h-5 w-5"/>} label="Endpoint terdaftar" value={String(implementedEndpointRegistry.length)} detail="Route yang sudah ada di kode"/>
-        <Metric icon={<ShieldAlert className="h-5 w-5"/>} label="Tes negatif lokal" value="21" detail="11 validasi input + 10 simulasi HTTP"/>
+        <Metric icon={<ShieldAlert className="h-5 w-5"/>} label="Tes negatif lokal" value={String(negativeSuiteCount)} detail={`${localNegativeCount} validasi input + ${httpNegativeCount} simulasi HTTP`}/>
         <Metric icon={<Database className="h-5 w-5"/>} label="Kontrak persistensi" value="Disimulasikan" detail="Tes DB live masih tahap integrasi"/>
         <Metric icon={<Activity className="h-5 w-5"/>} label="Katalog dokumentasi" value="Belum lengkap" detail="Route belum dicocokkan satu per satu"/>
       </div>
@@ -91,7 +95,7 @@ function ApiTestingPage() {
         </div>
       </section>
       <section id="local-tests" className="rounded-xl border bg-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-lg font-semibold"><FlaskConical className="h-5 w-5"/>Positive & Negative Testing — tanpa kredit API</h2><p className="mt-1 text-sm text-muted-foreground">Tes lokal mencakup validasi input, simulasi HTTP 400/401/403/404/429/500, JSON rusak, data kosong, billing hilang, dan kegagalan persistensi.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={runNegative}>Jalankan 21 tes negatif</Button><Button onClick={runAllLocal}>Jalankan semua 26 tes lokal</Button></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 text-lg font-semibold"><FlaskConical className="h-5 w-5"/>Positive & Negative Testing — tanpa kredit API</h2><p className="mt-1 text-sm text-muted-foreground">Tes lokal mencakup validasi input, simulasi HTTP 400/401/403/404/429/500, JSON rusak, data kosong, billing hilang, dan kegagalan persistensi.</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={runNegative}>Jalankan {negativeSuiteCount} tes negatif</Button><Button onClick={runAllLocal}>Jalankan semua {allLocalCount} tes lokal</Button></div></div>
         {ran && <div className="mt-4 space-y-3"><div className="flex flex-wrap gap-4 text-sm"><span className="font-medium">{passed}/{results.length} lulus</span><span className="text-emerald-600">{results.filter(r=>r.passed).length} passed</span><span className="text-destructive">{results.filter(r=>!r.passed).length} failed</span></div>{results.map(result=><div key={result.id} className="flex items-start gap-3 rounded-lg border p-3"><span className="mt-0.5">{result.passed?<CheckCircle2 className="h-5 w-5 text-emerald-600"/>:<XCircle className="h-5 w-5 text-destructive"/>}</span><div><p className="text-sm font-medium">{result.label}</p><p className="text-xs text-muted-foreground">{result.detail}</p></div></div>)}</div>}
       </section>
       <section id="live-probe" className="rounded-xl border bg-card p-5">
@@ -104,7 +108,7 @@ function ApiTestingPage() {
         {liveReport && <div className="mt-4 space-y-3"><div className="grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">HTTP</p><p className="text-xl font-semibold">{liveReport.httpStatus || '—'}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Hasil ditemukan</p><p className="text-xl font-semibold">{liveReport.resultCount}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Credit dilaporkan / delta saldo</p><p className="text-xl font-semibold">{liveReport.reportedCredits ?? '—'} / {liveReport.billingDelta ?? '—'}</p></div></div><p className="text-sm text-muted-foreground">{liveReport.message}</p>{liveReport.checks.map((check,index)=><div key={index} className="flex items-start gap-3 rounded-lg border p-3"><span className="mt-0.5">{check.passed?<CheckCircle2 className="h-5 w-5 text-emerald-600"/>:<XCircle className="h-5 w-5 text-destructive"/>}</span><div><p className="text-sm font-medium">{check.label}</p><p className="text-xs text-muted-foreground">{check.detail}</p></div></div>)}</div>}
       </section>
       <section id="endpoint-registry" className="space-y-4"><div><h2 className="text-lg font-semibold">Endpoint Coverage Registry</h2><p className="text-sm text-muted-foreground">Daftar berikut merefleksikan route yang saat ini tertanam di aplikasi. Status dokumentasi tetap belum terverifikasi sampai dicocokkan dengan katalog resmi SocioAPI.</p></div>
-        {grouped.map(([category,items])=><div key={category} className="overflow-hidden rounded-xl border bg-card"><div className="border-b px-4 py-3 font-semibold capitalize">{category.replaceAll('-',' ')} <span className="ml-2 text-xs font-normal text-muted-foreground">{items.length} route</span></div><div className="divide-y">{items.map(endpoint=><div key={endpoint.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><div><p className="text-sm font-medium">{endpoint.platform.toUpperCase()} · {endpoint.label}</p><p className="font-mono text-xs text-muted-foreground">{endpoint.path}</p><p className="mt-1 text-xs text-muted-foreground">Wajib: {endpoint.required.join(', ') || 'tidak ada'}</p></div><span className="rounded-full border px-2 py-1 text-xs text-amber-700">Terintegrasi · docs belum diverifikasi</span></div>)}</div></div>)}
+        {grouped.map(([category,items])=><div key={category} className="overflow-hidden rounded-xl border bg-card"><div className="border-b px-4 py-3 font-semibold capitalize">{category.replaceAll('-',' ')} <span className="ml-2 text-xs font-normal text-muted-foreground">{items.length} route</span></div><div className="divide-y">{items.map(endpoint=><div key={endpoint.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><div><p className="text-sm font-medium">{endpoint.platform.toUpperCase()} · {endpoint.label}</p><p className="font-mono text-xs text-muted-foreground">{endpoint.path}</p><p className="mt-1 text-xs text-muted-foreground">Wajib: {endpoint.required.join(', ') || 'tidak ada'}{endpoint.requiredAnyOf?.length ? ` · Salah satu: ${endpoint.requiredAnyOf.map(group => group.join(' atau ')).join('; ')}` : ''}</p></div><span className="rounded-full border px-2 py-1 text-xs text-amber-700">Terintegrasi · docs belum diverifikasi</span></div>)}</div></div>)}
       </section>
       <section id="reports" className="rounded-xl border border-dashed p-5"><h2 className="font-semibold">Tes integrasi API berbayar</h2><p className="mt-1 text-sm text-muted-foreground">Belum dijalankan dari halaman ini. Tes berikutnya perlu memakai kredensial server yang sudah tersimpan, merekam saldo sebelum/sesudah, dan membatasi jumlah request. Negative test HTTP (401/403/404/429) akan menggunakan lingkungan mock atau kontrak sandbox bila tersedia agar tidak membebani kredit maupun mengubah data akun.</p></section>
     </div>

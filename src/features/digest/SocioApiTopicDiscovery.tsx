@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { discoverSocioApiTopics, importSelectedDiscoverySources } from './topic-discovery.functions';
-import { CheckCircle2, Circle, LoaderCircle, Search, Sparkles } from 'lucide-react';
+import { LoaderCircle, Search } from 'lucide-react';
 
 type RegistryQuery = { id: string; category: string; subtopic: string; expression: string; rationale: string; is_active: boolean };
 type DiscoveryArticle = { id: string; topic_id: string; title: string; article_url: string | null; publisher: string | null; domain: string | null; published_at: string | null; snippet: string; relevance_reason: string; relevance_score: number; digest_article_id: string | null };

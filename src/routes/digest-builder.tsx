@@ -3,11 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { fetchGoogleNewsBusinessSnapshot } from '@/features/apify-digest/google-news-business.functions';
 import { fetchDigestArticle } from '@/features/digest/digest-builder.functions';
 import { generateConfirmedDigest } from '@/features/digest/digest-generation.functions';
 import { SocioApiTopicDiscovery } from '@/features/digest/SocioApiTopicDiscovery';
-import { CheckCircle2, Circle, Database, FileText, Plus, RefreshCw, Sparkles } from 'lucide-react';
+import { CheckCircle2, Circle, Plus, Sparkles } from 'lucide-react';
 
 export const Route = createFileRoute('/digest-builder')({
   head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Bangun Daily Executive Digest dari SERP, berita manual, dan sumber kredibel.' }] }),
@@ -49,8 +48,6 @@ function DigestBuilderPage() {
   const [step, setStep] = useState(1);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [snapshotCards, setSnapshotCards] = useState<any[]>([]);
-  const [snapshotId, setSnapshotId] = useState('');
 
   const topicsByCategory = useMemo(() => categories.map(category => ({ ...category, topics: topics.filter(topic => topic.category_id === category.id) })), [categories, topics]);
   const topicSourceCounts = useMemo(() => {
@@ -148,23 +145,6 @@ function DigestBuilderPage() {
       if (insertError) throw insertError;
       setNewTopic(''); await loadEdition(edition.id);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menambah topik.'); }
-    finally { setBusy(false); }
-  }
-
-  async function captureGoogleNews() {
-    if (!window.confirm('Ambil SERP Google News Bisnis sekarang? Proses browser Firecrawl dapat menggunakan kredit pada akun yang terhubung. Hasil akan disimpan sebagai snapshot baru.')) return;
-    setBusy(true); setError(''); setNotice('Mengambil halaman Google News Bisnis secara live…');
-    try {
-      const result = await fetchGoogleNewsBusinessSnapshot({ data: { confirmCredits: true } });
-      setSnapshotId(result.snapshotId);
-      const { data: cards, error: cardError } = await db.from('google_news_business_cards').select('id,card_order,lead_original_title,google_cluster_url').eq('snapshot_id', result.snapshotId).order('card_order');
-      if (cardError) throw cardError;
-      const ids = (cards ?? []).map((card: any) => card.id);
-      const { data: rows, error: articleError } = ids.length ? await db.from('google_news_business_articles').select('*').in('card_id', ids).order('position') : { data: [], error: null };
-      if (articleError) throw articleError;
-      setSnapshotCards((cards ?? []).map((card: any) => ({ ...card, articles: (rows ?? []).filter((row: any) => row.card_id === card.id) })));
-      setNotice(`SERP berhasil diambil: ${result.cardCount} kelompok dan ${result.articleCount} artikel. Kredit Firecrawl: ${result.creditsUsed ?? 'tidak dilaporkan'}. Pilih artikel untuk dimasukkan ke topik.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Pengambilan SERP gagal.'); setNotice(''); }
     finally { setBusy(false); }
   }
 
@@ -306,37 +286,6 @@ function DigestBuilderPage() {
       if(updateError) throw updateError;
       await loadEdition(edition.id); setNotice('Isi artikel berhasil diambil dari '+domain+'. Kredit Firecrawl: '+(extracted.creditsUsed??'tidak dilaporkan')+'.');
     } catch(cause) { setError(cause instanceof Error?cause.message:'Gagal mengambil isi artikel.'); }
-    finally { setBusy(false); }
-  }
-
-  async function importGoogleArticle(article: any) {
-    if (!window.confirm('Ambil isi artikel penuh melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
-    await markStructureDirty();
-    setBusy(true); setError('');
-    try {
-      const canonical = article.original_url || article.article_url;
-      const extracted = await fetchDigestArticle({ data: { url: canonical } });
-      const parsed = new URL(extracted.url || canonical);
-      const publisher = article.publisher || article.original_publisher || '';
-      const registry=await resolveSourceDomain(parsed.hostname, publisher);
-      const domain = registry?.domain || parsed.hostname.replace(/^www\./,'').toLowerCase();
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      const resolvedUrl = extracted.url || canonical;
-      const { data, error: saveError } = await db.from('digest_articles').upsert({
-        user_id: auth.user.id, source_type: 'google_news', title: extracted.title || article.title || article.original_title,
-        article_url: resolvedUrl, publisher: registry?.publisher_name || publisher, domain,
-        published_at: extracted.publishedAt || article.published_at || article.original_published_at,
-        image_url: extracted.imageUrl || article.image_url, body_text: extracted.content,
-        credibility_tier: registry?.credibility_tier ?? 'unverified', domain_registry_id: registry?.id ?? null,
-        dedupe_key: resolvedUrl.toLowerCase().replace(/\/$/,''),
-        raw_payload: { google_news_snapshot_id: snapshotId, source_article_id: article.id, original_google_news_url: canonical },
-      }, { onConflict: 'user_id,dedupe_key' }).select('*').single();
-      if (saveError) throw saveError;
-      setArticles(old => [data, ...old.filter(item => item.id !== data.id)]);
-      setSelectedArticle(data.id);
-      setNotice(`Artikel dan isi berita berhasil dimasukkan ke Article Pool. Domain: ${domain} · Kredibilitas: ${data.credibility_tier} · Kredit Firecrawl: ${extracted.creditsUsed ?? 'tidak dilaporkan'}.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal mengimpor artikel.'); }
     finally { setBusy(false); }
   }
 

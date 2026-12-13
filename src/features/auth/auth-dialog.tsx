@@ -12,6 +12,7 @@ type AuthDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   user: string | null;
+  onLovableSignIn?: () => void | Promise<void>;
 };
 
 export function AuthDialog({ open, onOpenChange, user }: AuthDialogProps) {

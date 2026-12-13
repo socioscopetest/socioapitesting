@@ -200,7 +200,7 @@ function DigestBuilderPage() {
     const index=categories.findIndex(item=>item.id===categoryId); const next=index+direction;
     if(index<0||next<0||next>=categories.length) return;
     setBusy(true);
-    try { const first=categories[index], second=categories[next]; const {error:a}=await db.from('digest_categories').update({sort_order:second.sort_order}).eq('id',first.id); if(a) throw a; const {error:b}=await db.from('digest_categories').update({sort_order:first.sort_order}).eq('id',second.id); if(b) throw b; await loadEdition(edition.id); }
+    try { const first=categories[index], second=categories[next]; if(!first||!second) return; const {error:a}=await db.from('digest_categories').update({sort_order:second.sort_order}).eq('id',first.id); if(a) throw a; const {error:b}=await db.from('digest_categories').update({sort_order:first.sort_order}).eq('id',second.id); if(b) throw b; await loadEdition(edition.id); }
     catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengubah urutan kategori.');}
     finally{setBusy(false);}
   }

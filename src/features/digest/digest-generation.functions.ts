@@ -86,8 +86,8 @@ export const generateConfirmedDigest = createServerFn({ method: 'POST' })
         signal: AbortSignal.timeout(90000), cache: 'no-store',
       });
       const payload = await response.json().catch(() => null) as Record<string, any> | null;
-      if (!response.ok) throw new Error(typeof payload?.error?.message === 'string' ? payload.error.message.slice(0,500) : `Gemini HTTP ${response.status}`);
-      const text = payload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text ?? '').join('');
+      if (!response.ok) throw new Error(typeof payload?.['error']?.message === 'string' ? payload['error'].message.slice(0,500) : `Gemini HTTP ${response.status}`);
+      const text = payload?.['candidates']?.[0]?.content?.parts?.map((part: any) => part.text ?? '').join('');
       if (typeof text !== 'string' || !text.trim()) throw new Error('Gemini tidak mengembalikan konten JSON.');
       const parsed = generatedSchema.parse(JSON.parse(text));
       if (parsed.topics.length !== (topics ?? []).length) throw new Error('Hasil AI tidak mencakup seluruh Topik Ide Pokok.');

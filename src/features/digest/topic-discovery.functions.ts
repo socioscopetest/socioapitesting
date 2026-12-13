@@ -113,7 +113,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           domain = domain.toLowerCase().replace(/^www\./, '');
           const publisher = firstString(item, ['publisher', 'source_name']) || String(sourceObj['name'] ?? domainObj['publisher_name'] ?? domain ?? 'SocioAPI News');
           const key = articleUrl || `${title.toLowerCase()}|${publisher.toLowerCase()}|${published.toISOString()}`;
-          if (candidates.some(row => row.dedupe_key === key)) continue;
+          if (candidates.some(row => row['dedupe_key'] === key)) continue;
           candidates.push({
             title: title.slice(0, 1000), article_url: articleUrl, publisher: publisher.slice(0, 250),
             domain: domain || null, published_at: published.toISOString(),
@@ -137,7 +137,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         'Gunakan hanya kategori yang diizinkan. Beri setiap artikel skor relevansi 0-100 dan alasan singkat. Artikel dengan skor di bawah 80 tidak boleh dimasukkan.',
         'Kembalikan JSON saja: {"topics":[{"title":"...","category":"...","summary":"...","relevanceReason":"...","relevanceScore":90,"articles":[{"index":0,"relevanceScore":95,"reason":"..."}]}]}',
         'Kategori yang diizinkan: ' + JSON.stringify(allowedCategories),
-        'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item.title, publisher: item.publisher, domain: item['domain'], publishedAt: item['published_at'], snippet: item.snippet, query: item.source_query_id }))),
+        'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item['title'], publisher: item['publisher'], domain: item['domain'], publishedAt: item['published_at'], snippet: item['snippet'], query: item['source_query_id'] }))),
       ].join('\n\n');
       const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -145,8 +145,8 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         signal: AbortSignal.timeout(90000), cache: 'no-store',
       });
       const aiPayload = await aiResponse.json().catch(() => null) as Record<string, any> | null;
-      if (!aiResponse.ok) throw new Error(typeof aiPayload?.error?.message === 'string' ? aiPayload.error.message.slice(0, 300) : `Gemini HTTP ${aiResponse.status}`);
-      const outputText = aiPayload?.candidates?.[0]?.content?.parts?.map((part: any) => part.text ?? '').join('');
+      if (!aiResponse.ok) throw new Error(typeof aiPayload?.['error']?.message === 'string' ? aiPayload['error'].message.slice(0, 300) : `Gemini HTTP ${aiResponse.status}`);
+      const outputText = aiPayload?.['candidates']?.[0]?.content?.parts?.map((part: any) => part.text ?? '').join('');
       if (typeof outputText !== 'string' || !outputText.trim()) throw new Error('Gemini tidak menghasilkan hasil clustering JSON.');
       const parsed = JSON.parse(outputText);
       if (!Array.isArray(parsed.topics)) throw new Error('Format clustering Gemini tidak valid.');
@@ -170,7 +170,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
           if (!Number.isInteger(candidateIndex) || candidateIndex < 0 || candidateIndex >= candidates.length || score < 80 || usedIndexes.has(candidateIndex) || assignedIndexes.has(candidateIndex)) continue;
           const candidate = candidates[candidateIndex];
           if (!candidate || !Number.isFinite(score)) continue;
-          const domainKey = String(candidate.domain || candidate.publisher).toLowerCase();
+          const domainKey = String(candidate['domain'] || candidate['publisher']).toLowerCase();
           if (usedDomains.has(domainKey)) continue;
           usedIndexes.add(candidateIndex); usedDomains.add(domainKey);
           selected.push({ candidate, score: Math.min(100, score), reason: String(entry['reason'] || '').slice(0, 500) });
@@ -187,10 +187,10 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         if (topicError || !savedTopic) throw new Error('Gagal menyimpan kartu topik hasil clustering.');
         const rows = selected.map(({ candidate, score, reason }) => ({
           run_id: run.id, topic_id: savedTopic.id, user_id: userId,
-          title: candidate.title, article_url: candidate.article_url, publisher: candidate.publisher,
-          domain: candidate.domain, published_at: candidate.published_at, snippet: candidate.snippet,
+          title: candidate['title'], article_url: candidate['article_url'], publisher: candidate['publisher'],
+          domain: candidate['domain'], published_at: candidate['published_at'], snippet: candidate['snippet'],
           relevance_reason: reason, relevance_score: score,
-          source_query_id: candidate.source_query_id, source_query_expression: candidate.source_query_expression,
+          source_query_id: candidate['source_query_id'], source_query_expression: candidate['source_query_expression'],
         }));
         const { error: articleError } = await db.from('digest_discovery_articles').insert(rows);
         if (articleError) throw new Error('Gagal menyimpan sumber pada kartu topik.');

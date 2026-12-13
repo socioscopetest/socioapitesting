@@ -29,21 +29,21 @@ export const fetchDigestArticle = createServerFn({ method: 'POST' })
       redirect: 'manual',
     });
     const payload = await response.json().catch(() => null) as Record<string, any> | null;
-    if (!response.ok || payload?.success === false) {
-      const message = typeof payload?.error === 'string' ? payload.error : `HTTP ${response.status}`;
+    if (!response.ok || payload?.['success'] === false) {
+      const message = typeof payload?.['error'] === 'string' ? payload['error'] : `HTTP ${response.status}`;
       throw new Error(`Ekstraksi artikel gagal: ${message.slice(0,220)}`);
     }
-    const page = (payload?.data ?? payload) as Record<string, any>;
-    const metadata = (page?.metadata ?? {}) as Record<string, any>;
-    const markdown = typeof page?.markdown === 'string' ? page.markdown : '';
+    const page = (payload?.['data'] ?? payload) as Record<string, any>;
+    const metadata = (page?.['metadata'] ?? {}) as Record<string, any>;
+    const markdown = typeof page?.['markdown'] === 'string' ? page['markdown'] : '';
     return {
-      url: typeof metadata.sourceURL === 'string' ? metadata.sourceURL : url,
-      title: typeof metadata.title === 'string' ? metadata.title.slice(0,1000) : '',
-      description: typeof metadata.description === 'string' ? metadata.description.slice(0,3000) : '',
+      url: typeof metadata['sourceURL'] === 'string' ? metadata['sourceURL'] : url,
+      title: typeof metadata['title'] === 'string' ? metadata['title'].slice(0,1000) : '',
+      description: typeof metadata['description'] === 'string' ? metadata['description'].slice(0,3000) : '',
       content: markdown.slice(0,40000),
-      publishedAt: typeof metadata.publishedTime === 'string' ? metadata.publishedTime : null,
-      imageUrl: typeof metadata.ogImage === 'string' ? metadata.ogImage : null,
-      creditsUsed: payload?.creditsUsed ?? page?.creditsUsed ?? null,
+      publishedAt: typeof metadata['publishedTime'] === 'string' ? metadata['publishedTime'] : null,
+      imageUrl: typeof metadata['ogImage'] === 'string' ? metadata['ogImage'] : null,
+      creditsUsed: payload?.['creditsUsed'] ?? page?.['creditsUsed'] ?? null,
     };
   });
 
@@ -169,7 +169,7 @@ export const importSocioApiSearchToDigestPool = createServerFn({ method: 'POST' 
       const old = existingByKey.get(String(item['dedupe_key']));
       return {
         ...item,
-        body_text: String(old?.body_text ?? '').length > String(item['body_text'] ?? '').length ? old.body_text : item['body_text'],
+        body_text: String((old as Record<string, unknown> | undefined)?.['body_text'] ?? '').length > String(item['body_text'] ?? '').length ? (old as Record<string, unknown>)['body_text'] : item['body_text'],
       };
     });
     const { data: saved, error: saveError } = await db.from('digest_articles')

@@ -7,9 +7,9 @@ import { CheckCircle2, Circle, LoaderCircle, Search, Sparkles } from 'lucide-rea
 type RegistryQuery = { id: string; category: string; subtopic: string; expression: string; rationale: string; is_active: boolean };
 type DiscoveryArticle = { id: string; topic_id: string; title: string; article_url: string | null; publisher: string | null; domain: string | null; published_at: string | null; snippet: string; relevance_reason: string; relevance_score: number; digest_article_id: string | null };
 type DiscoveryTopic = { id: string; title: string; category: string; summary: string; relevance_reason: string; relevance_score: number; articles: DiscoveryArticle[] };
-type Props = { editionId: string; categories: Array<{ id: string; name: string }>; onImported: (message: string) => Promise<void> | void };
+type Props = { editionId: string; onImported: (message: string) => Promise<void> | void };
 
-export function SocioApiTopicDiscovery({ editionId, categories, onImported }: Props) {
+export function SocioApiTopicDiscovery({ editionId, onImported }: Props) {
   const db = supabase as any;
   const [registry, setRegistry] = useState<RegistryQuery[]>([]);
   const [category, setCategory] = useState('');

@@ -2,14 +2,12 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Activity, ArrowUpRight, ArrowRight, ArrowLeft, Bell, Bookmark, ChevronRight, CircleHelp, Code2, Coins, Copy, Database, FileText, Globe2, History, Instagram, LayoutDashboard, Loader2, Music2, RefreshCw, Search, ShieldCheck, UserRound, Users, Zap, Clock3, Layers, Hash, Radio, Youtube, Facebook, AtSign, Newspaper, CheckCircle2, LogOut, Sun, Moon, Wrench, FlaskConical } from 'lucide-react';
-import { LovableMark } from '@lovable.dev/cloud-auth-js/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { toast, Toaster } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
-import { lovable } from '@/integrations/lovable';
 import { checkSocioAPIHost, checkSocioAPIRequestStatus, checkSocioAPIJobStream, getSocioAPIBilling, searchSocioAPI } from '@/features/monitoring/search.functions';
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
 import { ResultCard } from '@/features/monitoring/results';
@@ -206,11 +204,6 @@ function Index() {
     setProfilePreferences(nextPreferences);
     toast.success(nextTheme === 'light' ? 'Light mode tersimpan di akun Anda.' : 'Dark mode tersimpan di akun Anda.');
   }
-  async function signIn() {
-    const response = await lovable.auth.signInWithOAuth('lovable', { redirect_uri: window.location.origin });
-    if (response.error) toast.error('Tidak dapat masuk. Silakan coba kembali.');
-    else if (!response.redirected) { setAuthOpen(false); toast.success('Berhasil masuk. Anda dapat menjalankan pencarian.'); }
-  }
   function openSavedSearch(saved: SavedInstagramSearch) {
     try {
       const params = asRecord(JSON.parse(saved.params_json));
@@ -320,7 +313,7 @@ function Index() {
       </div>
     </main>
     <footer className="relative z-10 border-t border-border/70 px-6 py-5 text-center text-[10px] text-muted-foreground">© SocioScope · Social Media Monitoring</footer>
-    <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} onLovableSignIn={signIn} />
+    <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} />
   </div>;
   return <div className="min-h-screen">
     <AppSidebar

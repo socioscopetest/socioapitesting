@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import type { FormEvent, ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, CheckCircle2, Circle, Clock3, Database, FlaskConical, Search, ShieldCheck, XCircle, Pencil, Plus, Save, Settings2, Archive } from 'lucide-react';
+import { Activity, Circle, Square, Clock3, Database, FlaskConical, Search, ShieldCheck, XCircle, Pencil, Plus, Save, Settings2, Archive, LoaderCircle, CheckSquare2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSidebar } from '@/components/app-sidebar';
 import { digestCategories, type DigestQuery } from '@/features/digest/query-registry';
 import { parseDigestPublishedDate } from '@/features/digest/date-window';
-import { getSocioAPIBilling, searchSocioAPI, saveDigestQueryValidation, listDigestQueryValidations, updateDigestQueryValidationDecision, listDigestQueries, createDigestQuery, updateDigestQuery, setDigestQueryActive } from '@/features/monitoring/search.functions';
+import { getSocioAPIBilling, searchSocioAPI, saveDigestQueryValidation, listDigestQueryValidations, updateDigestQueryValidationDecision, listDigestQueries, createDigestQuery, updateDigestQuery, setDigestQueryActive, listDigestQueryExecutionStatuses, updateDigestQueryExecutionStatus } from '@/features/monitoring/search.functions';
 import { importSocioApiSearchToDigestPool } from '@/features/digest/digest-builder.functions';
 
 type ValidationRow = {
@@ -19,6 +19,7 @@ type ValidationRow = {
 };
 
 type ManagedDigestQuery = DigestQuery & { sort_order: number; is_active: boolean };
+type ExecutionStatus = { query_id: string; category: string; subtopic: string; status: 'processing' | 'completed' | 'failed'; latest_validation_id: string | null; last_error: string | null; started_at: string | null; finished_at: string | null; updated_at: string };
 
 const jakartaDate = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -40,6 +41,7 @@ function DailyDigestPage() {
   const [message, setMessage] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [queryRows, setQueryRows] = useState<ManagedDigestQuery[]>([]);
+  const [executionStatuses, setExecutionStatuses] = useState<Record<string, ExecutionStatus>>({});
   const [managerOpen, setManagerOpen] = useState(false);
   const [editingQuery, setEditingQuery] = useState(false);
   const [savingQuery, setSavingQuery] = useState(false);
@@ -54,9 +56,10 @@ function DailyDigestPage() {
   const completedInCategory = queries.filter(query => latestByQuery.has(query.id)).length;
 
   async function refresh() {
-    const [rows, billing, registry] = await Promise.all([listDigestQueryValidations(), getSocioAPIBilling(), listDigestQueries()]);
+    const [rows, billing, registry, statuses] = await Promise.all([listDigestQueryValidations(), getSocioAPIBilling(), listDigestQueries(), listDigestQueryExecutionStatuses()]);
     setHistory(rows.validations as ValidationRow[]);
     setQueryRows(registry.queries as ManagedDigestQuery[]);
+    setExecutionStatuses(Object.fromEntries((statuses.statuses as ExecutionStatus[]).map(item => [item.query_id, item])));
     if (billing.ok) setCredits(billing.billing.remaining_credits);
   }
 
@@ -99,10 +102,11 @@ function DailyDigestPage() {
   }
   useEffect(() => {
     let mounted = true;
-    Promise.all([listDigestQueryValidations(), getSocioAPIBilling(), listDigestQueries()]).then(([rows, billing, registry]) => {
+    Promise.all([listDigestQueryValidations(), getSocioAPIBilling(), listDigestQueries(), listDigestQueryExecutionStatuses()]).then(([rows, billing, registry, statuses]) => {
       if (!mounted) return;
       setHistory(rows.validations as ValidationRow[]);
       setQueryRows(registry.queries as ManagedDigestQuery[]);
+      setExecutionStatuses(Object.fromEntries((statuses.statuses as ExecutionStatus[]).map(item => [item.query_id, item])));
       if (billing.ok) setCredits(billing.billing.remaining_credits);
     }).catch(error => setMessage(error instanceof Error ? error.message : 'Gagal memuat registry.')).finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
@@ -111,6 +115,14 @@ function DailyDigestPage() {
   async function runQuery(query: DigestQuery) {
     if (busy) return;
     setBusy(true); setMessage('');
+    const setExecution = async (status: 'processing' | 'completed' | 'failed', validationId: string | null = null, error: string | null = null) => {
+      const now = new Date().toISOString();
+      const row: ExecutionStatus = { query_id: query.id, category: query.category, subtopic: query.subtopic, status, latest_validation_id: validationId, last_error: error, started_at: status === 'processing' ? now : executionStatuses[query.id]?.started_at ?? null, finished_at: status === 'processing' ? null : now, updated_at: now };
+      setExecutionStatuses(old => ({ ...old, [query.id]: row }));
+      await updateDigestQueryExecutionStatus({ data: { query_id: query.id, category: query.category, subtopic: query.subtopic, status, validation_id: validationId, error } });
+    };
+    try { await setExecution('processing'); }
+    catch (error) { setBusy(false); setMessage(error instanceof Error ? error.message : 'Status proses tidak dapat disimpan.'); return; }
     const end = new Date();
     const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
     const before = await getSocioAPIBilling().catch(() => null);
@@ -146,21 +158,26 @@ function DailyDigestPage() {
         api_status: apiStatus, result_count: inWindow.length, credits_reported: reported,
         billing_before: beforeBalance, billing_after: afterBalance, billing_delta: delta, sample_articles: samples,
       } });
+      const requestSucceeded = response.http_status >= 200 && response.http_status < 300 && payload['status'] !== 'error';
       let poolMessage = 'Tidak diimpor: pencarian tidak sukses atau riwayat response tidak tersimpan.';
-      if (response.http_status >= 200 && response.http_status < 300 && payload['status'] !== 'error' && response.synced_search_id) {
+      if (requestSucceeded && response.synced_search_id) {
         const imported = await importSocioApiSearchToDigestPool({ data: { searchId: response.synced_search_id, validationId: saved.validation.id } });
         poolMessage = 'Article Pool: ' + imported.imported + ' baru, ' + imported.duplicates + ' duplikat, ' + imported.outsideWindow + ' di luar 24 jam, ' + imported.missingDate + ' tanpa tanggal valid.';
       } else if (response.sync_error) {
         poolMessage = 'Article Pool belum terisi karena response SocioAPI tidak berhasil disimpan di riwayat pencarian.';
       }
-      setMessage(query.id + ' selesai. Kandidat API: ' + articles.length + '; terbit dalam 24 jam: ' + inWindow.length + '; di luar rentang: ' + (articles.length - inWindow.length) + '. ' + poolMessage);
+      if (requestSucceeded) await setExecution('completed', saved.validation.id);
+      else await setExecution('failed', saved.validation.id, 'SocioAPI mengembalikan HTTP ' + response.http_status + ' atau status error.');
+      setMessage(query.id + (requestSucceeded ? ' selesai.' : ' gagal diproses.') + ' Kandidat API: ' + articles.length + '; terbit dalam 24 jam: ' + inWindow.length + '; di luar rentang: ' + (articles.length - inWindow.length) + '. ' + poolMessage);
       await refresh();
       const next = queries.findIndex((item, index) => index > activeIndex && !latestByQuery.has(item.id));
       if (next >= 0) setActiveIndex(next);
       else setActiveIndex(Math.min(activeIndex + 1, queries.length - 1));
       void saved;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Query validation gagal.');
+      const detail = error instanceof Error ? error.message : 'Query validation gagal.';
+      await setExecution('failed', null, detail).catch(() => undefined);
+      setMessage(detail);
     } finally { setBusy(false); }
   }
 
@@ -211,7 +228,8 @@ function DailyDigestPage() {
       <section className="rounded-xl border bg-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Query Validation Queue</h2><p className="text-sm text-muted-foreground">Pilih kategori, periksa ekspresi query, lalu jalankan satu per satu. Urutan awal dimulai dari Politik Nasional.</p></div><select aria-label="Kategori Daily Digest" className="h-10 rounded-md border bg-background px-3 text-sm" value={category} onChange={event => {setCategory(event.target.value);setActiveIndex(0);}}>{digestCategories.map(item => <option key={item}>{item}</option>)}</select></div>
         {current && <div className="rounded-lg border p-4 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs text-muted-foreground">{current.id} · {current.category}</p><h3 className="text-lg font-semibold">{current.subtopic}</h3></div><span className="rounded-full border px-2 py-1 text-xs">{activeIndex + 1} / {queries.length}</span></div><div className="rounded-md bg-muted/50 p-3"><p className="mb-2 text-xs text-muted-foreground">SocioAPI query expression</p><code className="break-words text-sm">{current.expression}</code></div><p className="text-sm text-muted-foreground">{current.rationale}</p><div className="grid gap-2 text-xs sm:grid-cols-3"><div className="rounded-md border p-2">Platform <strong className="block">News</strong></div><div className="rounded-md border p-2">Event type <strong className="block">post</strong></div><div className="rounded-md border p-2">Window <strong className="block">Last 24 hours</strong></div></div><Button onClick={() => void runQuery(current)} disabled={busy || loading} className="w-full sm:w-auto"><Search size={16} className="mr-2"/>{busy ? 'Menjalankan query…' : 'Jalankan & simpan ke Article Pool'}</Button></div>}
-        <div className="space-y-2">{queries.map((query,index) => {const latest=latestByQuery.get(query.id);return <button key={query.id} type="button" onClick={()=>setActiveIndex(index)} className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors ${current?.id===query.id?'border-primary bg-primary/5':''}`}><span className="text-xs font-mono text-muted-foreground">{query.id}</span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{query.subtopic}</span><span className="block truncate text-xs text-muted-foreground">{query.expression}</span></span>{latest?.relevance_decision==='relevant'?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:latest?.relevance_decision==='irrelevant'?<XCircle className="h-4 w-4 text-destructive"/>:<Circle className="h-4 w-4 text-muted-foreground"/>}</button>;})}</div>
+        <div className="flex flex-wrap gap-3 text-xs text-muted-foreground"><span className="flex items-center gap-1"><Square className="h-3.5 w-3.5"/>Belum diproses</span><span className="flex items-center gap-1 text-blue-600"><LoaderCircle className="h-3.5 w-3.5"/>Sedang diproses</span><span className="flex items-center gap-1 text-emerald-600"><CheckSquare2 className="h-3.5 w-3.5"/>Selesai</span><span className="flex items-center gap-1 text-destructive"><XCircle className="h-3.5 w-3.5"/>Gagal</span></div>
+        <div className="space-y-2">{queries.map((query,index) => {const status=executionStatuses[query.id]?.status;const statusLabel=status==='completed'?'Selesai diproses':status==='processing'?'Sedang diproses':status==='failed'?'Gagal diproses':'Belum diproses';return <button key={query.id} type="button" onClick={()=>setActiveIndex(index)} className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors ${current?.id===query.id?'border-primary bg-primary/5':''}`}><span className="text-xs font-mono text-muted-foreground">{query.id}</span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{query.subtopic}</span><span className="block truncate text-xs text-muted-foreground">{query.expression}</span><span className={`mt-1 flex items-center gap-1 text-xs ${status==='completed'?'text-emerald-600':status==='processing'?'text-blue-600':status==='failed'?'text-destructive':'text-muted-foreground'}`}>{status==='completed'?<CheckSquare2 className="h-3.5 w-3.5"/>:status==='processing'?<LoaderCircle className="h-3.5 w-3.5 animate-spin"/>:status==='failed'?<XCircle className="h-3.5 w-3.5"/>:<Square className="h-3.5 w-3.5"/>}{statusLabel}</span>{status==='failed'&&executionStatuses[query.id]?.last_error&&<span className="mt-1 block text-xs text-destructive line-clamp-2">{executionStatuses[query.id].last_error}</span>}</span>{current?.id===query.id&&<span className="rounded-full border px-2 py-1 text-xs">Dipilih</span>}</button>;})}</div>
       </section>
       {message && <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{message}</div>}
       <section className="space-y-3"><div><h2 className="text-lg font-semibold">Hasil & keputusan relevansi</h2><p className="text-sm text-muted-foreground">Hasil yang lolos rentang waktu 24 jam otomatis masuk Article Pool dengan status kandidat SocioAPI. Persetujuan query tetap menjadi keputusan QA; artikel belum otomatis terhubung ke topik atau edisi.</p></div>

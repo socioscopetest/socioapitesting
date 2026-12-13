@@ -565,3 +565,51 @@ export const setDigestQueryActive = createServerFn({ method: 'POST' })
     if (error || !row) throw new Error('Status subtopik tidak dapat diperbarui.');
     return { query: row };
   });
+
+
+/** Persistent per-user status of each Daily Digest subtopic's latest execution. */
+export const listDigestQueryExecutionStatuses = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as any;
+    const { data, error } = await db.from('digest_query_execution_status')
+      .select('query_id, category, subtopic, status, latest_validation_id, last_error, started_at, finished_at, updated_at')
+      .eq('user_id', context.userId);
+    if (error) throw new Error('Status pemrosesan subtopik tidak dapat dibaca.');
+    return { statuses: data ?? [] };
+  });
+
+export const updateDigestQueryExecutionStatus = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    query_id: z.string().trim().min(1).max(40),
+    category: z.string().trim().min(1).max(120),
+    subtopic: z.string().trim().min(1).max(200),
+    status: z.enum(['processing', 'completed', 'failed']),
+    validation_id: z.string().uuid().nullable().optional(),
+    error: z.string().max(2000).nullable().optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const now = new Date().toISOString();
+    const { data: row, error } = await db.from('digest_query_execution_status')
+      .upsert({
+        user_id: context.userId,
+        query_id: data.query_id,
+        category: data.category,
+        subtopic: data.subtopic,
+        status: data.status,
+        latest_validation_id: data.validation_id ?? null,
+        last_error: data.status === 'failed' ? (data.error ?? 'Proses gagal tanpa detail tambahan.') : null,
+        started_at: data.status === 'processing' ? now : undefined,
+        finished_at: data.status === 'processing' ? null : now,
+        updated_at: now,
+      }, { onConflict: 'user_id,query_id' })
+      .select('query_id, status, latest_validation_id, last_error, started_at, finished_at, updated_at')
+      .single();
+    if (error) {
+      console.error('Unable to update digest query execution status:', error.message);
+      throw new Error('Status pemrosesan subtopik tidak dapat disimpan.');
+    }
+    return { status: row };
+  });

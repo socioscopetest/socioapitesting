@@ -496,3 +496,72 @@ export const updateDigestQueryValidationDecision = createServerFn({ method: 'POS
     if (error || !row) throw new Error('Keputusan validasi tidak dapat disimpan.');
     return { ok: true as const, validation: row };
   });
+
+
+/** Database-backed Daily Digest query registry. Registry is shared by authenticated app users. */
+const digestQueryInput = z.object({
+  id: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9_-]+$/),
+  category: z.string().trim().min(1).max(120),
+  subtopic: z.string().trim().min(1).max(200),
+  expression: z.string().trim().min(1).max(1000),
+  rationale: z.string().trim().max(1000).default(''),
+  sort_order: z.number().int().min(1).max(10000),
+});
+
+export const listDigestQueries = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as any;
+    const { data, error } = await db.from('digest_query_registry')
+      .select('id, category, subtopic, expression, rationale, sort_order, is_active, created_at, updated_at')
+      .order('category', { ascending: true })
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true });
+    if (error) throw new Error('Master query Daily Digest tidak dapat dibaca dari database.');
+    return { queries: data ?? [] };
+  });
+
+export const createDigestQuery = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => digestQueryInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const { data: row, error } = await db.from('digest_query_registry')
+      .insert({ ...data, is_active: true })
+      .select('id, category, subtopic, expression, rationale, sort_order, is_active')
+      .single();
+    if (error) {
+      console.error('Unable to create digest query:', error.message);
+      throw new Error('Subtopik baru tidak dapat disimpan. Pastikan ID query belum digunakan.');
+    }
+    return { query: row };
+  });
+
+export const updateDigestQuery = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => digestQueryInput.omit({ sort_order: true }).extend({ sort_order: z.number().int().min(1).max(10000).optional() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const { id, ...changes } = data;
+    const { data: row, error } = await db.from('digest_query_registry')
+      .update({ ...changes, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id, category, subtopic, expression, rationale, sort_order, is_active')
+      .maybeSingle();
+    if (error || !row) throw new Error('Perubahan query tidak dapat disimpan.');
+    return { query: row };
+  });
+
+export const setDigestQueryActive = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ id: z.string().trim().min(2).max(40), is_active: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const { data: row, error } = await db.from('digest_query_registry')
+      .update({ is_active: data.is_active, updated_at: new Date().toISOString() })
+      .eq('id', data.id)
+      .select('id, is_active')
+      .maybeSingle();
+    if (error || !row) throw new Error('Status subtopik tidak dapat diperbarui.');
+    return { query: row };
+  });

@@ -10,6 +10,7 @@ export interface EndpointDefinition {
   category: TestCategory;
   path: string;
   required: string[];
+  requiredAnyOf?: string[][];
   supportsNegativeTests: boolean;
   coverage: CoverageState;
 }
@@ -21,8 +22,8 @@ export interface EndpointDefinition {
  */
 export const implementedEndpointRegistry: EndpointDefinition[] = [
   ...(['tiktok','instagram','facebook','youtube','threads','twitter'] as Platform[]).flatMap(platform => [
-    { id: `${platform}.search-post`, platform, action: 'search_post' as Action, label: 'Search Post', category: 'social-search' as TestCategory, path: `/api/v1/events/${platform}/search`, required: ['keyword'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
-    { id: `${platform}.search-profile`, platform, action: 'search_profile' as Action, label: 'Search Profile', category: 'social-search' as TestCategory, path: '/api/v1/senders/search', required: ['username'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
+    { id: `${platform}.search-post`, platform, action: 'search_post' as Action, label: 'Search Post', category: 'social-search' as TestCategory, path: `/api/v1/events/${platform}/search`, required: ['keyword', 'event_type'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
+    { id: `${platform}.search-profile`, platform, action: 'search_profile' as Action, label: 'Search Profile', category: 'social-search' as TestCategory, path: '/api/v1/senders/search', required: [], requiredAnyOf: [['username', 'name']], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
     { id: `${platform}.request-post`, platform, action: 'request_post' as Action, label: 'Request Post', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/posts`, required: ['keyword'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
     { id: `${platform}.request-reply`, platform, action: 'request_reply' as Action, label: 'Request Reply', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/reply`, required: ['url'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
     { id: `${platform}.request-profile`, platform, action: 'request_profile' as Action, label: 'Request Profile', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/profile`, required: ['username'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
@@ -135,9 +136,11 @@ export function validateTestInput(platform:Platform, action:Action, params:Recor
   if (Object.values(params).some(value => typeof value !== 'string' || value.length > 500)) errors.push('Parameter harus berupa string maksimal 500 karakter.');
   if (action.startsWith('request_') && !supportedPlatforms.has(platform)) errors.push('Endpoint Request hanya tersedia untuk platform media sosial.');
   const required = action === 'request_post' || action === 'request_search_groups' || action === 'search_post' ? 'keyword'
-    : action === 'request_reply' ? 'url' : action === 'request_profile' || action === 'search_profile' ? 'username'
+    : action === 'request_reply' ? 'url' : action === 'request_profile' ? 'username'
     : action === 'request_timeline_group' || action === 'request_members_group' ? 'target_id' : null;
   if (required && !params[required]?.trim()) errors.push(`${required} wajib diisi.`);
+  if (action === 'search_post' && supportedPlatforms.has(platform) && !params['event_type']?.trim()) errors.push('event_type wajib dipilih untuk Search Post.');
+  if (action === 'search_profile' && !params['username']?.trim() && !params['name']?.trim()) errors.push('Isi username atau name untuk Search Profile.');
   if (action.startsWith('request_') && ['youtube','threads','facebook','twitter'].includes(platform) && action !== 'request_search_groups' && action !== 'request_timeline_group' && action !== 'request_members_group' && action !== 'request_post' && action !== 'request_profile') {
     const rule = urlRules[platform];
     if (rule && params['url']?.trim()) {
@@ -147,11 +150,8 @@ export function validateTestInput(platform:Platform, action:Action, params:Recor
       } catch { errors.push('URL tidak valid.'); }
     }
   }
-  if ((platform === 'youtube' || platform === 'threads') && action.startsWith('request_')) {
-    if (!/^(?:[1-9]|[1-9]\d|100)$/.test(params['count'] ?? '')) errors.push('Count harus berupa angka 1–100.');
-  }
-  if (platform === 'facebook' && ['request_search_groups','request_timeline_group','request_members_group'].includes(action)) {
-    if (!/^(?:[1-9]|[1-9]\d|100)$/.test(params['count'] ?? '')) errors.push('Count harus berupa angka 1–100.');
+  if (['facebook','youtube','threads'].includes(platform) && action.startsWith('request_') && params['count'] !== undefined && !/^(?:[1-9]|[1-9]\d|[12]\d\d|300)$/.test(params['count'])) {
+    errors.push('Count harus berupa angka 1–300; jika dikosongkan SocioAPI memakai nilai default.');
   }
   if (['request_search_groups','request_timeline_group','request_members_group'].includes(action) && platform !== 'facebook') errors.push('Endpoint Group hanya tersedia untuk Facebook.');
   if (platform === 'news' && action !== 'search_post') errors.push('News hanya mendukung Search Articles.');
@@ -162,12 +162,13 @@ export function validateTestInput(platform:Platform, action:Action, params:Recor
 export function runLocalTestSuite(): LocalTestResult[] {
   const cases: Array<{id:string;label:string;platform:Platform;action:Action;params:Record<string,string>;expect:string}> = [
     {id:'missing-keyword',label:'Keyword kosong ditolak',platform:'instagram',action:'request_post',params:{keyword:''},expect:'keyword wajib diisi.'},
+    {id:'missing-event-type',label:'Event type kosong ditolak pada Search Post',platform:'instagram',action:'search_post',params:{keyword:'uji'},expect:'event_type wajib dipilih.'},
     {id:'missing-reply-url',label:'URL reply hilang ditolak',platform:'twitter',action:'request_reply',params:{},expect:'url wajib diisi.'},
     {id:'invalid-twitter-host',label:'URL TikTok tidak boleh dipakai untuk Twitter',platform:'twitter',action:'request_reply',params:{url:'https://www.tiktok.com/@user/video/123'},expect:'URL tidak sesuai platform twitter.'},
     {id:'invalid-youtube-url',label:'URL domain asing ditolak untuk YouTube',platform:'youtube',action:'request_reply',params:{url:'https://example.com/video/123',count:'10'},expect:'URL tidak sesuai platform youtube.'},
     {id:'invalid-threads-path',label:'URL profil Threads bukan URL post',platform:'threads',action:'request_reply',params:{url:'https://www.threads.net/@akun',count:'10'},expect:'URL tidak sesuai platform threads.'},
-    {id:'invalid-count-zero',label:'Count nol ditolak',platform:'youtube',action:'request_post',params:{keyword:'test',count:'0'},expect:'Count harus berupa angka 1–100.'},
-    {id:'invalid-count-over-limit',label:'Count lebih dari 100 ditolak',platform:'threads',action:'request_profile',params:{username:'akun',count:'101'},expect:'Count harus berupa angka 1–100.'},
+    {id:'invalid-count-zero',label:'Count nol ditolak',platform:'youtube',action:'request_post',params:{keyword:'test',count:'0'},expect:'Count harus berupa angka 1–300.'},
+    {id:'invalid-count-over-limit',label:'Count lebih dari 300 ditolak',platform:'threads',action:'request_profile',params:{username:'akun',count:'301'},expect:'Count harus berupa angka 1–300.'},
     {id:'wrong-platform-group',label:'Group endpoint di platform selain Facebook ditolak',platform:'instagram',action:'request_timeline_group',params:{target_id:'123',count:'10'},expect:'Endpoint Group hanya tersedia untuk Facebook.'},
     {id:'empty-target-id',label:'Target ID grup kosong ditolak',platform:'facebook',action:'request_timeline_group',params:{target_id:'',count:'10'},expect:'target_id wajib diisi.'},
     {id:'oversized-param',label:'Parameter lebih dari 500 karakter ditolak',platform:'instagram',action:'request_post',params:{keyword:'x'.repeat(501)},expect:'maksimal 500 karakter.'},

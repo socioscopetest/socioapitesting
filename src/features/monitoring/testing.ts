@@ -137,6 +137,9 @@ export function validateSocioAPIContract(platform:Platform, action:Action, param
   if (action === 'search_post' && (supportedPlatforms.has(platform) || platform === 'news') && !params['event_type']?.trim()) {
     errors.push('event_type wajib dipilih untuk Search Post.');
   }
+  if (supportedPlatforms.has(platform) && action.startsWith('request_') && params['count'] !== undefined && !/^(?:[1-9]|[1-9]\\d|[12]\\d\\d|300)$/.test(params['count'])) {
+    errors.push('Count harus berupa angka 1–300; jika dikosongkan SocioAPI memakai nilai default.');
+  }
   return errors;
 }
 
@@ -157,9 +160,6 @@ export function validateTestInput(platform:Platform, action:Action, params:Recor
         if (url.protocol !== 'https:' || !rule.hosts.includes(url.hostname.toLowerCase()) || !rule.path.test(url.pathname)) errors.push(`URL tidak sesuai platform ${platform}.`);
       } catch { errors.push('URL tidak valid.'); }
     }
-  }
-  if (supportedPlatforms.has(platform) && action.startsWith('request_') && params['count'] !== undefined && !/^(?:[1-9]|[1-9]\d|[12]\d\d|300)$/.test(params['count'])) {
-    errors.push('Count harus berupa angka 1–300; jika dikosongkan SocioAPI memakai nilai default.');
   }
   if (['request_search_groups','request_timeline_group','request_members_group'].includes(action) && platform !== 'facebook') errors.push('Endpoint Group hanya tersedia untuk Facebook.');
   if (platform === 'news' && action !== 'search_post') errors.push('News hanya mendukung Search Articles.');

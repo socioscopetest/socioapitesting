@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { Activity, ShieldAlert, CheckCircle2, XCircle, Database, Globe, FlaskConical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSidebar } from '@/components/app-sidebar';
-import { runLocalTestSuite, runHttpNegativeSuite, runPositiveContractSuite, implementedEndpointRegistry, type LocalTestResult } from '@/features/monitoring/testing';
+import { runLocalTestSuite, runHttpNegativeSuite, runPositiveContractSuite, type LocalTestResult } from '@/features/monitoring/testing';
+import { officialEndpointCatalog, officialCatalogStatusCounts, type OfficialEndpointCatalogItem, type OfficialCatalogStatus } from '@/features/monitoring/catalog';
 import { searchSocioAPI, getSocioAPIBilling, verifyMonitoringSearchPersistence } from '@/features/monitoring/search.functions';
 import type { Platform } from '@/features/monitoring/data';
 
@@ -29,8 +30,8 @@ function ApiTestingPage() {
   const negativeCount = results.filter(item => item.category === 'negative').length;
   const passed = results.filter(item => item.passed).length;
   const grouped = useMemo(() => {
-    const groups = new Map<string, typeof implementedEndpointRegistry>();
-    for (const endpoint of implementedEndpointRegistry) groups.set(endpoint.category,[...(groups.get(endpoint.category) ?? []),endpoint]);
+    const groups = new Map<string, OfficialEndpointCatalogItem[]>();
+    for (const endpoint of officialEndpointCatalog) groups.set(endpoint.module,[...(groups.get(endpoint.module) ?? []),endpoint]);
     return [...groups.entries()];
   },[]);
   function runNegative() { setResults([...runLocalTestSuite(), ...runHttpNegativeSuite()]); setRan(true); }
@@ -71,13 +72,13 @@ function ApiTestingPage() {
     <div id="overview" className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← Kembali ke Dashboard</Link><h1 className="mt-3 text-3xl font-bold tracking-tight">SocioAPI Testing Lab</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Pusat pengujian menyeluruh SocioAPI: katalog endpoint, kontrak request/response, kualitas data, pagination, billing, database, reliabilitas, dan integrasi frontend. Simulasi lokal tidak mengonsumsi kredit.</p></div>
-        <div className="rounded-lg border px-3 py-2 text-xs text-muted-foreground">Inventory saat ini: {implementedEndpointRegistry.length} route terintegrasi</div>
+        <div className="rounded-lg border px-3 py-2 text-xs text-muted-foreground">Katalog resmi: {officialEndpointCatalog.length} endpoint · 11 modul</div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric icon={<Globe className="h-5 w-5"/>} label="Endpoint terdaftar" value={String(implementedEndpointRegistry.length)} detail="Route yang sudah ada di kode"/>
+        <Metric icon={<Globe className="h-5 w-5"/>} label="Endpoint resmi" value={String(officialEndpointCatalog.length)} detail="61 endpoint dalam 11 modul SocioAPI"/>
         <Metric icon={<ShieldAlert className="h-5 w-5"/>} label="Tes negatif lokal" value={String(negativeSuiteCount)} detail={`${localNegativeCount} validasi input + ${httpNegativeCount} simulasi HTTP`}/>
         <Metric icon={<Database className="h-5 w-5"/>} label="Kontrak persistensi" value="Disimulasikan" detail="Tes DB live masih tahap integrasi"/>
-        <Metric icon={<Activity className="h-5 w-5"/>} label="Katalog dokumentasi" value="Belum lengkap" detail="Route belum dicocokkan satu per satu"/>
+        <Metric icon={<Activity className="h-5 w-5"/>} label="Detail dokumentasi" value="58 / 61" detail="3 endpoint Intelligence menunggu konfirmasi"/>
       </div>
       <section id="testing-areas" className="space-y-4">
         <div><h2 className="text-lg font-semibold">Area Pengujian</h2><p className="text-sm text-muted-foreground">Satu tempat untuk memeriksa seluruh siklus integrasi. Status menunjukkan kemampuan yang benar-benar tersedia saat ini, bukan asumsi bahwa semua endpoint dokumentasi sudah terintegrasi.</p></div>
@@ -107,14 +108,24 @@ function ApiTestingPage() {
         </div>
         {liveReport && <div className="mt-4 space-y-3"><div className="grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">HTTP</p><p className="text-xl font-semibold">{liveReport.httpStatus || '—'}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Hasil ditemukan</p><p className="text-xl font-semibold">{liveReport.resultCount}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Credit dilaporkan / delta saldo</p><p className="text-xl font-semibold">{liveReport.reportedCredits ?? '—'} / {liveReport.billingDelta ?? '—'}</p></div></div><p className="text-sm text-muted-foreground">{liveReport.message}</p>{liveReport.checks.map((check,index)=><div key={index} className="flex items-start gap-3 rounded-lg border p-3"><span className="mt-0.5">{check.passed?<CheckCircle2 className="h-5 w-5 text-emerald-600"/>:<XCircle className="h-5 w-5 text-destructive"/>}</span><div><p className="text-sm font-medium">{check.label}</p><p className="text-xs text-muted-foreground">{check.detail}</p></div></div>)}</div>}
       </section>
-      <section id="endpoint-registry" className="space-y-4"><div><h2 className="text-lg font-semibold">Endpoint Coverage Registry</h2><p className="text-sm text-muted-foreground">Daftar berikut merefleksikan route yang saat ini tertanam di aplikasi. Status dokumentasi tetap belum terverifikasi sampai dicocokkan dengan katalog resmi SocioAPI.</p></div>
-        {grouped.map(([category,items])=><div key={category} className="overflow-hidden rounded-xl border bg-card"><div className="border-b px-4 py-3 font-semibold capitalize">{category.replaceAll('-',' ')} <span className="ml-2 text-xs font-normal text-muted-foreground">{items.length} route</span></div><div className="divide-y">{items.map(endpoint=><div key={endpoint.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"><div><p className="text-sm font-medium">{endpoint.platform.toUpperCase()} · {endpoint.label}</p><p className="font-mono text-xs text-muted-foreground">{endpoint.path}</p><p className="mt-1 text-xs text-muted-foreground">Wajib: {endpoint.required.join(', ') || 'tidak ada'}{endpoint.requiredAnyOf?.length ? ` · Salah satu: ${endpoint.requiredAnyOf.map(group => group.join(' atau ')).join('; ')}` : ''}</p></div><span className="rounded-full border px-2 py-1 text-xs text-amber-700">Terintegrasi · docs belum diverifikasi</span></div>)}</div></div>)}
+      <section id="endpoint-registry" className="space-y-4">
+        <div><h2 className="text-lg font-semibold">Master Katalog Resmi SocioAPI — 61 Endpoint</h2><p className="text-sm text-muted-foreground">Setiap baris mencocokkan method, path, parameter resmi, dan route yang ditemukan di source code aplikasi. Tautan dokumentasi membuka halaman detail resmi yang berhasil ditemukan.</p>
+          <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full border px-2 py-1 text-emerald-700">Match: {officialCatalogStatusCounts.Match}</span><span className="rounded-full border px-2 py-1 text-amber-700">Parameter Mismatch: {officialCatalogStatusCounts['Parameter Mismatch']}</span><span className="rounded-full border px-2 py-1 text-red-700">Belum Diimplementasikan: {officialCatalogStatusCounts['Belum Diimplementasikan']}</span><span className="rounded-full border px-2 py-1 text-violet-700">Perlu Konfirmasi: {officialCatalogStatusCounts['Perlu Konfirmasi SocioAPI']}</span></div>
+        </div>
+        {grouped.map(([module,items])=><div key={module} className="overflow-hidden rounded-xl border bg-card"><div className="border-b px-4 py-3 font-semibold">{module} <span className="ml-2 text-xs font-normal text-muted-foreground">{items.length} endpoint resmi</span></div><div className="divide-y">{items.map(endpoint=><article key={endpoint.id} className="space-y-2 px-4 py-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold">{endpoint.name}</p><p className="font-mono text-xs text-muted-foreground">{(endpoint.method ?? 'Method belum dikonfirmasi') + ' ' + (endpoint.officialPath ?? 'Path resmi belum dipublikasikan')}</p></div><span className={'rounded-full border px-2 py-1 text-xs ' + catalogStatusClass(endpoint.status)}>{endpoint.status}</span></div><div className="grid gap-1 text-xs md:grid-cols-2"><p><span className="font-medium">Route aplikasi:</span> <code className="break-all">{endpoint.appRoute ?? 'Belum tersedia'}</code></p><p><span className="font-medium">Parameter resmi:</span> {endpoint.parameters}</p></div><p className="text-xs text-muted-foreground">{endpoint.note}</p><div>{endpoint.docsUrl?<a href={endpoint.docsUrl} target="_blank" rel="noreferrer" className="text-xs font-medium text-primary underline underline-offset-2">Buka dokumentasi resmi</a>:<span className="text-xs text-violet-700">Halaman detail resmi belum ditemukan</span>}</div></article>)}</div></div>)}
       </section>
       <section id="reports" className="rounded-xl border border-dashed p-5"><h2 className="font-semibold">Tes integrasi API berbayar</h2><p className="mt-1 text-sm text-muted-foreground">Belum dijalankan dari halaman ini. Tes berikutnya perlu memakai kredensial server yang sudah tersimpan, merekam saldo sebelum/sesudah, dan membatasi jumlah request. Negative test HTTP (401/403/404/429) akan menggunakan lingkungan mock atau kontrak sandbox bila tersedia agar tidak membebani kredit maupun mengubah data akun.</p></section>
     </div>
       </div>
     </div>
   </main>;
+}
+function catalogStatusClass(status: OfficialCatalogStatus): string {
+  if (status === 'Match') return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  if (status === 'Parameter Mismatch') return 'border-amber-200 bg-amber-50 text-amber-800';
+  if (status === 'Path Mismatch') return 'border-orange-200 bg-orange-50 text-orange-800';
+  if (status === 'Belum Diimplementasikan') return 'border-red-200 bg-red-50 text-red-700';
+  return 'border-violet-200 bg-violet-50 text-violet-700';
 }
 function Metric({icon,label,value,detail}:{icon:ReactNode;label:string;value:string;detail:string}) {
  return <div className="rounded-xl border bg-card p-4"><div className="flex items-center gap-2 text-muted-foreground">{icon}<span className="text-xs">{label}</span></div><p className="mt-3 text-2xl font-bold">{value}</p><p className="mt-1 text-xs text-muted-foreground">{detail}</p></div>;

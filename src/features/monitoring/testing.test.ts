@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { buildSearchUrl } from './data';
+import { officialEndpointCatalog, officialCatalogStatusCounts } from './catalog';
 import { implementedEndpointRegistry, inspectApiResponse, runHttpNegativeSuite, runLocalTestSuite, runPositiveContractSuite, validateTestInput } from './testing';
+
+describe('Official SocioAPI documentation catalog', () => {
+  it('contains all 61 official catalogue entries across 11 modules', () => {
+    expect(officialEndpointCatalog).toHaveLength(61);
+    expect(new Set(officialEndpointCatalog.map(item => item.module)).size).toBe(11);
+    expect(new Set(officialEndpointCatalog.map(item => item.id)).size).toBe(61);
+  });
+  it('tracks the one-by-one route reconciliation statuses', () => {
+    expect(officialCatalogStatusCounts).toEqual({
+      Match: 18,
+      'Path Mismatch': 0,
+      'Parameter Mismatch': 29,
+      'Belum Diimplementasikan': 11,
+      'Perlu Konfirmasi SocioAPI': 3,
+    });
+  });
+  it('has a detail documentation link for 58 endpoints and leaves Intelligence contracts unconfirmed', () => {
+    expect(officialEndpointCatalog.filter(item => item.docsUrl).length).toBe(58);
+    expect(officialEndpointCatalog.filter(item => item.module === 'Intelligence').every(item => item.status === 'Perlu Konfirmasi SocioAPI' && !item.officialPath && !item.docsUrl)).toBe(true);
+  });
+  it('does not mark an unimplemented endpoint as an application route', () => {
+    expect(officialEndpointCatalog.filter(item => item.status === 'Belum Diimplementasikan').every(item => item.appRoute === null)).toBe(true);
+  });
+});
 
 describe('SocioAPI endpoint test registry', () => {
   it('contains the currently integrated endpoint routes without claiming full docs coverage', () => {

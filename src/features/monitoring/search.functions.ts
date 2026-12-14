@@ -42,7 +42,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     if (data.action.startsWith('request_') && !['tiktok', 'instagram', 'facebook', 'youtube', 'threads', 'twitter'].includes(data.platform)) throw new Error('Endpoint Request hanya tersedia untuk platform media sosial.');
     if (data.action === 'request_post' && !data.params['keyword']?.trim()) throw new Error('Keyword wajib diisi untuk Request Search Post.');
-    if (data.action === 'search_post' && ['tiktok','instagram','facebook','youtube','threads','twitter'].includes(data.platform) && !data.params['event_type']?.trim()) throw new Error('Event Type wajib dipilih untuk Search Post.');
+    if (data.action === 'search_post' && ['tiktok','instagram','facebook','youtube','threads','twitter','news'].includes(data.platform) && !data.params['event_type']?.trim()) throw new Error('Event Type wajib dipilih untuk Search Post.');
     if (data.action === 'request_reply' && !data.params['url']?.trim()) throw new Error('URL postingan wajib diisi untuk Request Search Reply.');
     if (data.action === 'request_reply' && data.platform === 'twitter') {
       let replyUrl: URL;
@@ -77,7 +77,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     if (['request_search_groups', 'request_timeline_group', 'request_members_group'].includes(data.action) && data.platform !== 'facebook') throw new Error('Endpoint Group hanya tersedia untuk Facebook.');
     if (data.platform === 'facebook' && data.action === 'request_search_groups' && !data.params['keyword']?.trim()) throw new Error('Keyword wajib diisi untuk Request Search Groups.');
     if (data.platform === 'facebook' && ['request_timeline_group', 'request_members_group'].includes(data.action) && !data.params['target_id']?.trim()) throw new Error('Target ID atau URL grup Facebook wajib diisi.');
-    if (['facebook','youtube','threads'].includes(data.platform) && data.action.startsWith('request_') && data.params['count'] !== undefined && !/^(?:[1-9]|[1-9]\d|[12]\d\d|300)$/.test(data.params['count'])) throw new Error('Count harus berupa angka antara 1 dan 300; jika tidak diisi, SocioAPI menggunakan nilai default.');
+    if (['tiktok','instagram','facebook','youtube','threads','twitter'].includes(data.platform) && data.action.startsWith('request_') && data.params['count'] !== undefined && !/^(?:[1-9]|[1-9]\d|[12]\d\d|300)$/.test(data.params['count'])) throw new Error('Count harus berupa angka antara 1 dan 300; jika tidak diisi, SocioAPI menggunakan nilai default.');
     if (data.platform === 'news' && data.action !== 'search_post') throw new Error('News hanya mendukung Search Articles.');
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');
     const { detectOutboundIP } = await import('./outbound.server');

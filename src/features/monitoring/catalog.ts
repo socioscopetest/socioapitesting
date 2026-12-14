@@ -57,10 +57,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/transcribe/search",
     "appRoute": "/api/v1/transcribe/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "Semua parameter opsional: keyword, source_name, source_type, start_date, end_date, page, size, sort_by, sort_order, status.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/socioapicore/api-v1-core-transcribe-search",
-    "note": "Form aplikasi mewajibkan keyword, sedangkan dokumentasi menyatakan opsional."
+    "note": "Keyword bersifat opsional; parameter filter lain tetap dapat digunakan tanpa keyword."
   },
   {
     "id": "core.stream",
@@ -93,10 +93,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/tiktok/search",
     "appRoute": "/api/v1/events/tiktok/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tiktok/v1-tiktok-events-search-post",
-    "note": "Aplikasi mewajibkan keyword; dokumentasi menyatakan keyword opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "tiktok.profile",
@@ -105,10 +105,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/senders/search",
     "appRoute": "/api/v1/senders/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform wajib; username, name, page, size opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tiktok/v1-tiktok-senders-search",
-    "note": "Aplikasi mewajibkan username atau name; dokumentasi menyatakan keduanya opsional."
+    "note": "Username dan name bersifat opsional; platform otomatis ditambahkan oleh aplikasi."
   },
   {
     "id": "tiktok.detail",
@@ -129,10 +129,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/tiktok/search",
     "appRoute": "/api/v1/events/tiktok/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tiktok/v1-tiktok-events-search-reply",
-    "note": "Route pencarian yang sama memakai event_type=reply; aplikasi masih mewajibkan keyword, sedangkan dokumentasi menyatakannya opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "tiktok.audio",
@@ -153,10 +153,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/tiktok/posts",
     "appRoute": "/api/v1/social-media/tiktok/posts",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan keyword wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tiktok/v1-tiktok-social-media-request-posts",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "tiktok.request-reply",
@@ -165,10 +165,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/tiktok/reply",
     "appRoute": "/api/v1/social-media/tiktok/reply",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan url wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tiktok/v1-tiktok-social-media-request-reply",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "tiktok.request-profile",
@@ -177,10 +177,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/tiktok/profile",
     "appRoute": "/api/v1/social-media/tiktok/profile",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan username wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tiktok/v1-tiktok-social-media-request-profile",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "instagram.posts",
@@ -189,10 +189,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/instagram/search",
     "appRoute": "/api/v1/events/instagram/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/instagram/v1-instagram-events-search-post",
-    "note": "Aplikasi mewajibkan keyword; dokumentasi menyatakan keyword opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "instagram.profile",
@@ -201,10 +201,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/senders/search",
     "appRoute": "/api/v1/senders/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform wajib; username, name, page, size opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/instagram/v1-instagram-senders-search",
-    "note": "Aplikasi mewajibkan username atau name; dokumentasi menyatakan keduanya opsional."
+    "note": "Username dan name bersifat opsional; platform otomatis ditambahkan oleh aplikasi."
   },
   {
     "id": "instagram.detail",
@@ -225,10 +225,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/instagram/search",
     "appRoute": "/api/v1/events/instagram/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/instagram/v1-instagram-events-search-reply",
-    "note": "Route pencarian yang sama memakai event_type=reply; aplikasi masih mewajibkan keyword, sedangkan dokumentasi menyatakannya opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "instagram.request-post",
@@ -237,10 +237,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/instagram/posts",
     "appRoute": "/api/v1/social-media/instagram/posts",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan keyword wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/instagram/v1-instagram-social-media-request-posts",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "instagram.request-reply",
@@ -249,10 +249,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/instagram/reply",
     "appRoute": "/api/v1/social-media/instagram/reply",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan url wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/instagram/v1-instagram-social-media-request-reply",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "instagram.request-profile",
@@ -261,10 +261,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/instagram/profile",
     "appRoute": "/api/v1/social-media/instagram/profile",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan username wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/instagram/v1-instagram-social-media-request-profile",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "twitter.posts",
@@ -273,10 +273,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/twitter/search",
     "appRoute": "/api/v1/events/twitter/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/twitter/v1-twitter-events-search-post",
-    "note": "Aplikasi mewajibkan keyword; dokumentasi menyatakan keyword opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "twitter.profile",
@@ -285,10 +285,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/senders/search",
     "appRoute": "/api/v1/senders/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform wajib; username, name, page, size opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/twitter/v1-twitter-senders-search",
-    "note": "Aplikasi mewajibkan username atau name; dokumentasi menyatakan keduanya opsional."
+    "note": "Username dan name bersifat opsional; platform otomatis ditambahkan oleh aplikasi."
   },
   {
     "id": "twitter.detail",
@@ -309,10 +309,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/twitter/search",
     "appRoute": "/api/v1/events/twitter/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/twitter/v1-twitter-events-search-reply",
-    "note": "Route pencarian yang sama memakai event_type=reply; aplikasi masih mewajibkan keyword, sedangkan dokumentasi menyatakannya opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "twitter.request-post",
@@ -321,10 +321,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/twitter/posts",
     "appRoute": "/api/v1/social-media/twitter/posts",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan keyword wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/twitter/v1-twitter-social-media-request-posts",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "twitter.request-reply",
@@ -333,10 +333,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/twitter/reply",
     "appRoute": "/api/v1/social-media/twitter/reply",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan url wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/twitter/v1-twitter-social-media-request-reply",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "twitter.request-profile",
@@ -345,10 +345,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/social-media/twitter/profile",
     "appRoute": "/api/v1/social-media/twitter/profile",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform pada path dan username wajib; count opsional (default 20, maksimum 300).",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/twitter/v1-twitter-social-media-request-profile",
-    "note": "Aplikasi membatasi count 1–100; dokumentasi mengizinkan sampai 300."
+    "note": "Batas count 1–300 diterapkan pada form, validator lokal, dan validasi backend; default SocioAPI 20."
   },
   {
     "id": "facebook.posts",
@@ -357,10 +357,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/facebook/search",
     "appRoute": "/api/v1/events/facebook/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/facebook/v1-facebook-events-search-post",
-    "note": "Aplikasi mewajibkan keyword; dokumentasi menyatakan keyword opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "facebook.profile",
@@ -369,10 +369,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/senders/search",
     "appRoute": "/api/v1/senders/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform wajib; username, name, page, size opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/facebook/v1-facebook-senders-search",
-    "note": "Aplikasi mewajibkan username atau name; dokumentasi menyatakan keduanya opsional."
+    "note": "Username dan name bersifat opsional; platform otomatis ditambahkan oleh aplikasi."
   },
   {
     "id": "facebook.detail",
@@ -393,10 +393,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/facebook/search",
     "appRoute": "/api/v1/events/facebook/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/facebook/v1-facebook-events-search-reply",
-    "note": "Route yang sama memakai event_type=reply; keyword masih diwajibkan aplikasi."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "facebook.request-post",
@@ -477,10 +477,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/youtube/search",
     "appRoute": "/api/v1/events/youtube/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/youtube/v1-youtube-events-search-post",
-    "note": "Aplikasi mewajibkan keyword; dokumentasi menyatakan keyword opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "youtube.profile",
@@ -489,10 +489,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/senders/search",
     "appRoute": "/api/v1/senders/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform wajib; username, name, page, size opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/youtube/v1-youtube-senders-search",
-    "note": "Aplikasi mewajibkan username atau name; dokumentasi menyatakan keduanya opsional."
+    "note": "Username dan name bersifat opsional; platform otomatis ditambahkan oleh aplikasi."
   },
   {
     "id": "youtube.detail",
@@ -513,10 +513,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/youtube/search",
     "appRoute": "/api/v1/events/youtube/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/youtube/v1-youtube-events-search-reply",
-    "note": "Route pencarian yang sama memakai event_type=reply; aplikasi masih mewajibkan keyword, sedangkan dokumentasi menyatakannya opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "youtube.request-post",
@@ -561,10 +561,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/threads/search",
     "appRoute": "/api/v1/events/threads/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/threads/v1-threads-events-search-post",
-    "note": "Aplikasi mewajibkan keyword; dokumentasi menyatakan keyword opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "threads.profile",
@@ -573,10 +573,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/senders/search",
     "appRoute": "/api/v1/senders/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "platform wajib; username, name, page, size opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/threads/v1-threads-senders-search",
-    "note": "Aplikasi mewajibkan username atau name; dokumentasi menyatakan keduanya opsional."
+    "note": "Username dan name bersifat opsional; platform otomatis ditambahkan oleh aplikasi."
   },
   {
     "id": "threads.detail",
@@ -597,10 +597,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/events/threads/search",
     "appRoute": "/api/v1/events/threads/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "event_type wajib; keyword, start_date, end_date, page, sort_by, sort_order, cursor opsional.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/threads/v1-threads-events-search-reply",
-    "note": "Route pencarian yang sama memakai event_type=reply; aplikasi masih mewajibkan keyword, sedangkan dokumentasi menyatakannya opsional."
+    "note": "Keyword bersifat opsional; event_type tetap wajib dan dikirim aplikasi sesuai dokumentasi."
   },
   {
     "id": "threads.request-post",
@@ -669,10 +669,10 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "method": "GET",
     "officialPath": "/api/v1/transcribe/search",
     "appRoute": "/api/v1/transcribe/search",
-    "status": "Parameter Mismatch",
+    "status": "Match",
     "parameters": "Semua parameter opsional: keyword, source_name, source_type, start_date, end_date, page, size, sort_by, sort_order, status.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tvradio/api-v1-tv-radio-transcribe-search",
-    "note": "Form aplikasi mewajibkan keyword, dokumentasi menyatakan opsional."
+    "note": "Keyword bersifat opsional; parameter filter lain tetap dapat digunakan tanpa keyword."
   },
   {
     "id": "tvradio.sources",

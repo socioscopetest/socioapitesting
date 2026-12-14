@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { getSocioAPIBilling, getSocioAPIRadioSources } from '@/features/monitoring/search.functions';
 import { asRecord, getRadioSourceItems, type RadioSource } from '@/features/monitoring/data';
 
-type SourceFilter = 'all' | 'radio' | 'tv';
+type SourceFilter = 'tv';
 type MediaFilter = 'all' | 'local' | 'international';
 
 export const Route = createFileRoute('/radio-station-list')({
@@ -66,9 +66,9 @@ function RadioStationListPage() {
         setTotalSources(null);
         return;
       }
-      const nextSources = getRadioSourceItems(payload);
+      const nextSources = getRadioSourceItems(payload).filter(source => source.type === 'tv');
       setSources(nextSources);
-      setTotalSources(typeof payload['total_sources'] === 'number' ? payload['total_sources'] : nextSources.length);
+      setTotalSources(nextSources.length);
       setLoadedAt(new Date().toISOString());
       setMessage(typeof payload['message'] === 'string' ? payload['message'] : 'Daftar kanal TV berhasil diperbarui.');
     } catch (error) {
@@ -87,8 +87,7 @@ function RadioStationListPage() {
     return matchesType && matchesMedia && matchesQuery;
   }), [sources, sourceFilter, mediaFilter, query]);
 
-  const radioCount = 0;
-  const tvCount = sources.filter(source => source.type === 'tv').length;
+  const tvCount = sources.length;
   const localCount = sources.filter(source => source.media === 'local').length;
   const internationalCount = sources.filter(source => source.media === 'international').length;
 
@@ -123,9 +122,7 @@ function RadioStationListPage() {
                 <Input value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari nama kanal TV atau key name…" className="pl-9"/>
               </div>
               <div className="flex flex-wrap gap-2">
-                <FilterButton active={sourceFilter === 'all'} onClick={() => setSourceFilter('all')}>Semua jenis</FilterButton>
-                <FilterButton active={sourceFilter === 'radio'} onClick={() => setSourceFilter('radio')}>Radio</FilterButton>
-                <FilterButton active={sourceFilter === 'tv'} onClick={() => setSourceFilter('tv')}>TV</FilterButton>
+                <span className="rounded-md border bg-muted px-3 py-1.5 text-xs font-medium">Jenis: TV</span>
                 <span className="mx-1 hidden border-l sm:block"/>
                 <FilterButton active={mediaFilter === 'all'} onClick={() => setMediaFilter('all')}>Semua cakupan</FilterButton>
                 <FilterButton active={mediaFilter === 'local'} onClick={() => setMediaFilter('local')}>Lokal</FilterButton>

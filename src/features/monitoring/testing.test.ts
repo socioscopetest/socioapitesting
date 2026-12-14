@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildPostDetailUrl, buildSearchUrl, DETAIL_PLATFORMS } from './data';
 import { officialEndpointCatalog, officialCatalogStatusCounts } from './catalog';
-import { implementedEndpointRegistry, inspectApiResponse, runHttpNegativeSuite, runLocalTestSuite, runPositiveContractSuite, validatePostDetailInput, validateSocioAPIContract, validateTestInput } from './testing';
+import { implementedEndpointRegistry, inspectApiResponse, inspectPostDetailResponse, runHttpNegativeSuite, runLocalTestSuite, runPositiveContractSuite, validatePostDetailInput, validateSocioAPIContract, validateTestInput } from './testing';
 
 describe('Official SocioAPI documentation catalog', () => {
   it('contains all 61 official catalogue entries across 11 modules', () => {
@@ -31,6 +31,7 @@ describe('Official SocioAPI documentation catalog', () => {
     expect(details).toHaveLength(6);
     expect(details.every(item => item.status === 'Match' && item.appRoute === item.officialPath)).toBe(true);
     expect(officialCatalogStatusCounts['Belum Diimplementasikan']).toBe(5);
+    expect(officialCatalogStatusCounts.Match).toBe(53);
   });
   it('does not mark an unimplemented endpoint as an application route', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Belum Diimplementasikan').every(item => item.appRoute === null)).toBe(true);
@@ -126,6 +127,25 @@ describe('Six-platform Post Detail contract', () => {
     expect(validatePostDetailInput('instagram', ' ')).toContain('post_id wajib diisi.');
     expect(validatePostDetailInput('tiktok', 'x'.repeat(301)).join(' ')).toContain('300 karakter');
     expect(validatePostDetailInput('news', '123')).toContain('Platform tidak mendukung endpoint Post Detail.');
+  });
+});
+
+describe('Post Detail response validation', () => {
+  it('accepts a successful response with one detail record', () => {
+    const report = inspectPostDetailResponse({ httpStatus: 200, bodyText: JSON.stringify({ status: 'success', status_code: 200, data: [{ original_id: '123' }] }) });
+    expect(report.passed).toBe(true);
+    expect(report.resultCount).toBe(1);
+  });
+  it('rejects malformed JSON, non-2xx responses, and missing data arrays', () => {
+    expect(inspectPostDetailResponse({ httpStatus: 200, bodyText: '{broken' }).passed).toBe(false);
+    expect(inspectPostDetailResponse({ httpStatus: 401, bodyText: JSON.stringify({ status: 'error', status_code: 401, data: [] }) }).passed).toBe(false);
+    expect(inspectPostDetailResponse({ httpStatus: 200, bodyText: JSON.stringify({ status: 'success' }) }).passed).toBe(false);
+  });
+  it('reports an empty successful result without misclassifying it as an HTTP error', () => {
+    const report = inspectPostDetailResponse({ httpStatus: 200, bodyText: JSON.stringify({ status: 'success', status_code: 200, data: [] }) });
+    expect(report.passed).toBe(true);
+    expect(report.resultCount).toBe(0);
+    expect(report.message).toContain('tidak ada detail');
   });
 });
 

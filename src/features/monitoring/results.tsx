@@ -86,6 +86,8 @@ export function PostDetailDialog({ open, onOpenChange, platform, postId, httpSta
   ].filter(([, value]) => value !== undefined && value !== null);
   const images = Array.isArray(item['images']) ? item['images'].map(asRecord).map(media => media['original_url'] ?? media['url']).filter((value): value is string => typeof value === 'string' && /^https:\/\//.test(value)) : [];
   const videos = Array.isArray(item['videos']) ? item['videos'].map(asRecord).map(media => media['original_url'] ?? media['url']).filter((value): value is string => typeof value === 'string' && /^https:\/\//.test(value)) : [];
+  const publishedAt = item['publish_date'] ?? item['time'];
+  const publishedDate = typeof publishedAt === 'number' && publishedAt < 1_000_000_000_000 ? publishedAt * 1000 : publishedAt;
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="max-h-[88vh] max-w-3xl overflow-y-auto">
       <DialogTitle>Detail {platform === 'youtube' ? 'Video' : 'Postingan'} {platform.toUpperCase()}</DialogTitle>
@@ -96,7 +98,7 @@ export function PostDetailDialog({ open, onOpenChange, platform, postId, httpSta
           <section className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs font-semibold text-primary">{String(author)}</p>
             <p className="mt-3 whitespace-pre-line text-sm leading-6">{String(text)}</p>
-            <p className="mt-3 text-[11px] text-muted-foreground">{dateWIB(item['publish_date'] ?? item['time'])}</p>
+            <p className="mt-3 text-[11px] text-muted-foreground">{dateWIB(publishedDate)}</p>
           </section>
           {metrics.length > 0 && <section className="grid grid-cols-2 gap-2 sm:grid-cols-5">{metrics.map(([label, value]) => <div key={String(label)} className="rounded-md border border-border p-3"><p className="text-[10px] text-muted-foreground">{String(label)}</p><p className="mt-1 text-sm font-semibold">{metric(value)}</p></div>)}</section>}
           {images.length > 0 && <section className="grid grid-cols-2 gap-2">{images.slice(0, 8).map((src, index) => <img key={src + index} src={src} alt={`Media postingan ${index + 1}`} loading="lazy" className="max-h-72 w-full rounded-md border border-border object-contain" />)}</section>}

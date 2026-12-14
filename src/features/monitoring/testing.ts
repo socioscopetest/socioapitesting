@@ -136,6 +136,24 @@ const urlRules: Partial<Record<Platform, { hosts:string[]; path:RegExp }>> = {
 };
 
 /** Shared official parameter contract used by the UI validator and server boundary. */
+export interface PostDetailResponseReport { passed: boolean; resultCount: number; message: string }
+
+export function inspectPostDetailResponse(input: { httpStatus: number; bodyText: string }): PostDetailResponseReport {
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(input.bodyText);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { passed: false, resultCount: 0, message: 'Respons harus berupa object JSON.' };
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return { passed: false, resultCount: 0, message: 'Body bukan JSON yang valid.' };
+  }
+  const apiStatus = typeof body['status_code'] === 'number' ? body['status_code'] : input.httpStatus;
+  const statusOk = input.httpStatus >= 200 && input.httpStatus < 300 && apiStatus >= 200 && apiStatus < 300 && body['status'] !== 'error';
+  const dataOk = Array.isArray(body['data']);
+  const resultCount = dataOk ? (body['data'] as unknown[]).length : 0;
+  return { passed: statusOk && dataOk, resultCount, message: !statusOk ? `Status SocioAPI gagal (HTTP ${input.httpStatus}).` : !dataOk ? 'Field data harus berupa array.' : resultCount === 0 ? 'Permintaan berhasil, tetapi tidak ada detail untuk ID ini.' : `${resultCount} detail berhasil diterima.` };
+}
+
 const DETAIL_PLATFORM_SET = new Set<string>(['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'threads']);
 
 export function validatePostDetailInput(platform: string, postId: string): string[] {

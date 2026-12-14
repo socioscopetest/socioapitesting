@@ -17,8 +17,9 @@ import { Route as DigestApifyRouteImport } from './routes/digest-apify'
 import { Route as DigestBuilderRouteImport } from './routes/digest-builder'
 import { Route as DigestDataRouteImport } from './routes/digest-data'
 import { Route as DocsRouteImport } from './routes/docs'
-import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
 import { Route as RadioStationListRouteImport } from './routes/radio-station-list'
+import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
+import { Route as TvStationListRouteImport } from './routes/tv-station-list'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -60,14 +61,19 @@ const DocsRoute = DocsRouteImport.update({
   path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RadioStationListRoute = RadioStationListRouteImport.update({
+  id: '/radio-station-list',
+  path: '/radio-station-list',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SavedSearchesRoute = SavedSearchesRouteImport.update({
   id: '/saved-searches',
   path: '/saved-searches',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RadioStationListRoute = RadioStationListRouteImport.update({
-  id: '/radio-station-list',
-  path: '/radio-station-list',
+const TvStationListRoute = TvStationListRouteImport.update({
+  id: '/tv-station-list',
+  path: '/tv-station-list',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -80,8 +86,9 @@ export interface FileRoutesByFullPath {
   '/digest-builder': typeof DigestBuilderRoute
   '/digest-data': typeof DigestDataRoute
   '/docs': typeof DocsRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/radio-station-list': typeof RadioStationListRoute
+  '/saved-searches': typeof SavedSearchesRoute
+  '/tv-station-list': typeof TvStationListRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -92,8 +99,9 @@ export interface FileRoutesByTo {
   '/digest-builder': typeof DigestBuilderRoute
   '/digest-data': typeof DigestDataRoute
   '/docs': typeof DocsRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/radio-station-list': typeof RadioStationListRoute
+  '/saved-searches': typeof SavedSearchesRoute
+  '/tv-station-list': typeof TvStationListRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,8 +113,9 @@ export interface FileRoutesById {
   '/digest-builder': typeof DigestBuilderRoute
   '/digest-data': typeof DigestDataRoute
   '/docs': typeof DocsRoute
-  '/saved-searches': typeof SavedSearchesRoute
   '/radio-station-list': typeof RadioStationListRoute
+  '/saved-searches': typeof SavedSearchesRoute
+  '/tv-station-list': typeof TvStationListRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -119,8 +128,9 @@ export interface FileRouteTypes {
     | '/digest-builder'
     | '/digest-data'
     | '/docs'
-    | '/saved-searches'
     | '/radio-station-list'
+    | '/saved-searches'
+    | '/tv-station-list'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -131,8 +141,9 @@ export interface FileRouteTypes {
     | '/digest-builder'
     | '/digest-data'
     | '/docs'
-    | '/saved-searches'
     | '/radio-station-list'
+    | '/saved-searches'
+    | '/tv-station-list'
   id:
     | '__root__'
     | '/'
@@ -143,8 +154,9 @@ export interface FileRouteTypes {
     | '/digest-builder'
     | '/digest-data'
     | '/docs'
-    | '/saved-searches'
     | '/radio-station-list'
+    | '/saved-searches'
+    | '/tv-station-list'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -156,8 +168,9 @@ export interface RootRouteChildren {
   DigestBuilderRoute: typeof DigestBuilderRoute
   DigestDataRoute: typeof DigestDataRoute
   DocsRoute: typeof DocsRoute
-  SavedSearchesRoute: typeof SavedSearchesRoute
   RadioStationListRoute: typeof RadioStationListRoute
+  SavedSearchesRoute: typeof SavedSearchesRoute
+  TvStationListRoute: typeof TvStationListRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -218,6 +231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/radio-station-list': {
+      id: '/radio-station-list'
+      path: '/radio-station-list'
+      fullPath: '/radio-station-list'
+      preLoaderRoute: typeof RadioStationListRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/saved-searches': {
       id: '/saved-searches'
       path: '/saved-searches'
@@ -225,11 +245,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SavedSearchesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/radio-station-list': {
-      id: '/radio-station-list'
-      path: '/radio-station-list'
-      fullPath: '/radio-station-list'
-      preLoaderRoute: typeof RadioStationListRouteImport
+    '/tv-station-list': {
+      id: '/tv-station-list'
+      path: '/tv-station-list'
+      fullPath: '/tv-station-list'
+      preLoaderRoute: typeof TvStationListRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -244,8 +264,9 @@ const rootRouteChildren: RootRouteChildren = {
   DigestBuilderRoute: DigestBuilderRoute,
   DigestDataRoute: DigestDataRoute,
   DocsRoute: DocsRoute,
-  SavedSearchesRoute: SavedSearchesRoute,
   RadioStationListRoute: RadioStationListRoute,
+  SavedSearchesRoute: SavedSearchesRoute,
+  TvStationListRoute: TvStationListRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

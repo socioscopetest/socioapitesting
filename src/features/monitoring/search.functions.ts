@@ -661,3 +661,49 @@ export const updateDigestQueryExecutionStatus = createServerFn({ method: 'POST' 
     }
     return { status: row };
   });
+
+
+/**
+ * Retrieves the current TV/radio source directory from SocioAPI.
+ * This is a read-only catalogue request; credentials remain server-side.
+ */
+export const getSocioAPIRadioSources = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { detectOutboundIP } = await import('./outbound.server');
+    const outbound_ip = await detectOutboundIP();
+    const key = process.env['SOCIOAPI_API_KEY']?.trim();
+    if (!key) {
+      const payload = { status: 'error', status_code: 503, message: 'SocioAPI belum dikonfigurasi di server.' };
+      return { http_status: 503, outbound_ip, payloadJSON: JSON.stringify(payload) };
+    }
+    const base = process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com';
+    const url = new URL('/api/v1/transcribe/sources', base);
+    if (url.protocol !== 'https:') throw new Error('SocioAPI memerlukan HTTPS.');
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: socioAPIHeaders(key),
+        signal: AbortSignal.timeout(30000),
+        redirect: 'manual',
+      });
+      const raw = await response.json().catch(() => ({
+        status: 'error',
+        status_code: response.status,
+        message: 'Respons SocioAPI bukan JSON yang valid.',
+      }));
+      const payload = redactSensitive(raw);
+      return { http_status: response.status, outbound_ip, payloadJSON: JSON.stringify(payload) };
+    } catch (cause) {
+      const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
+      const status = timedOut ? 504 : 502;
+      const payload = {
+        status: 'error',
+        status_code: status,
+        message: timedOut
+          ? 'SocioAPI tidak merespons dalam 30 detik (timeout).'
+          : 'Server tidak dapat menjangkau SocioAPI. Periksa DNS, TLS, jaringan, atau base URL.',
+      };
+      return { http_status: status, outbound_ip, payloadJSON: JSON.stringify(payload) };
+    }
+  });

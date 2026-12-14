@@ -407,6 +407,11 @@ function Index() {
         {platform === 'tv' && <div className="sidebar-platform-submenu" aria-label="Menu TV Broadcast">
           <Button type="button" variant="ghost" className="sidebar-submenu-item sidebar-submenu-active" onClick={() => changeMode('tv', 'search_post')} disabled={loading}><Radio size={14}/><span>Search Broadcast</span></Button>
         </div>}
+        <div className="sidebar-platform-submenu" aria-label="TV Station List">
+          <Link to="/tv-station-list" className="sidebar-submenu-item">
+            <Tv size={14}/><span>TV Station List</span><ArrowUpRight size={12} className="ml-auto opacity-60"/>
+          </Link>
+        </div>
         <Button variant="ghost" className={`sidebar-platform-item ${platform === 'radio' ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('radio', 'search_post')} disabled={loading}><Radio size={16}/><span>Radio Broadcast</span></Button>
         {platform === 'radio' && <div className="sidebar-platform-submenu" aria-label="Menu Radio Broadcast">
           <Button type="button" variant="ghost" className="sidebar-submenu-item sidebar-submenu-active" onClick={() => changeMode('radio', 'search_post')} disabled={loading}><Radio size={14}/><span>Search Broadcast</span></Button>

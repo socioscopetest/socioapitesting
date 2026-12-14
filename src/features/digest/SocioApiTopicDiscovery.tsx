@@ -44,7 +44,7 @@ export function SocioApiTopicDiscovery({ editionId, onImported }: Props) {
       if (latestError) throw latestError;
       if (latest && active) {
         await loadRun(latest.id);
-        if (active) setMetrics({ candidateCount: latest.candidate_count, creditsUsed: latest.credits_used, model: latest.model || 'gemini-2.5-flash' });
+        if (active) setMetrics({ candidateCount: latest.candidate_count, creditsUsed: latest.credits_used, model: latest.model || 'gemini-3.5-flash-lite' });
       }
     })().catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Gagal memuat Query Registry.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -117,7 +117,7 @@ export function SocioApiTopicDiscovery({ editionId, onImported }: Props) {
           </label>)}
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={()=>void runDiscovery()} disabled={busy||loading||selectedQueries.length===0}><Search size={15} className="mr-2"/>{busy?'Mengambil & mengelompokkan…':'Ambil Berita & Kelompokkan Topik'}</Button><span className="text-xs text-muted-foreground">SocioAPI mengambil berita · Gemini {metrics?.model || 'gemini-2.5-flash'} melakukan clustering.</span></div>
+      <div className="mt-3 flex flex-wrap items-center gap-2"><Button onClick={()=>void runDiscovery()} disabled={busy||loading||selectedQueries.length===0}><Search size={15} className="mr-2"/>{busy?'Mengambil & mengelompokkan…':'Ambil Berita & Kelompokkan Topik'}</Button><span className="text-xs text-muted-foreground">SocioAPI mengambil berita · Gemini {metrics?.model || 'gemini-3.5-flash-lite'} melakukan clustering.</span></div>
     </section>
 
     {metrics&&<div className="grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Kandidat masuk clustering</p><strong className="text-xl">{metrics.candidateCount}</strong></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Kredit SocioAPI</p><strong className="text-xl">{metrics.creditsUsed ?? '—'}</strong></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Kartu topik</p><strong className="text-xl">{topics.length}</strong></div></div>}

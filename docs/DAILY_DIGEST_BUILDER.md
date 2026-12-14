@@ -37,7 +37,7 @@ The initial Tier 1 registry includes detik.com, kompas.com, kompas.id, kontan.co
 Server-side secrets only:
 - `FIRECRAWL_API_KEY`: required for live Google News capture and URL/article extraction.
 - `GEMINI_API_KEY`: required for AI generation.
-- `GEMINI_MODEL`: optional; defaults to `gemini-2.5-flash`.
+- `GEMINI_MODEL`: optional; defaults to `gemini-3.5-flash-lite`.
 
 For Preview testing, ensure these variables are available to the feature branch. Existing branch-scoped Preview variables do not automatically apply to a different Git branch.
 

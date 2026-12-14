@@ -36,7 +36,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
     const apiKey = process.env['SOCIOAPI_API_KEY']?.trim();
     if (!apiKey) throw new Error('SOCIOAPI_API_KEY belum tersedia di environment server.');
     const geminiKey = process.env['GEMINI_API_KEY']?.trim();
-    const model = process.env['GEMINI_MODEL']?.trim() || 'gemini-2.5-flash';
+    const model = process.env['GEMINI_MODEL']?.trim() || 'gemini-3.5-flash-lite';
     if (!geminiKey) throw new Error('GEMINI_API_KEY belum tersedia di environment server.');
     if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('GEMINI_MODEL tidak valid.');
 

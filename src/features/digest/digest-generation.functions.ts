@@ -17,7 +17,7 @@ export const generateConfirmedDigest = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(async ({ data, context }) => {
     const apiKey = process.env['GEMINI_API_KEY']?.trim();
-    const model = process.env['GEMINI_MODEL']?.trim() || 'gemini-2.5-flash';
+    const model = process.env['GEMINI_MODEL']?.trim() || 'gemini-3.5-flash-lite';
     if (!apiKey) throw new Error('GEMINI_API_KEY belum tersedia pada environment server.');
     if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('GEMINI_MODEL tidak valid.');
 

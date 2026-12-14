@@ -52,7 +52,7 @@ export const analyzeCustomToolWithGemini = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }): Promise<GeminiAnalysisResult> => {
     const apiKey = process.env['GEMINI_API_KEY']?.trim();
     if (!apiKey) throw new Error('GEMINI_API_KEY belum dipasang di Vercel Environment Variables.');
-    const model = (process.env['GEMINI_MODEL'] || 'gemini-3.1-flash-lite').trim();
+    const model = (process.env['GEMINI_MODEL'] || 'gemini-3.5-flash-lite').trim();
     if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) throw new Error('Konfigurasi GEMINI_MODEL tidak valid.');
 
     const { data: tool, error: toolError } = await context.supabase

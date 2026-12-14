@@ -71,6 +71,20 @@ describe('SocioAPI local negative input validation', () => {
       }
     }
   });
+  it('builds requests with optional search filters omitted and the documented count maximum', () => {
+    const post = buildSearchUrl('https://api.socioapi.com','tiktok','search_post',{keyword:'',event_type:'post'});
+    expect(post.pathname).toBe('/api/v1/events/tiktok/search');
+    expect(Object.fromEntries(post.searchParams)).toEqual({event_type:'post'});
+    const profile = buildSearchUrl('https://api.socioapi.com','instagram','search_profile',{});
+    expect(profile.pathname).toBe('/api/v1/senders/search');
+    expect(Object.fromEntries(profile.searchParams)).toEqual({platform:'instagram'});
+    const broadcast = buildSearchUrl('https://api.socioapi.com','tv','search_post',{keyword:''});
+    expect(Object.fromEntries(broadcast.searchParams)).toEqual({source_type:'tv'});
+    for (const platform of ['tiktok','instagram','facebook','youtube','threads','twitter'] as const) {
+      const request = buildSearchUrl('https://api.socioapi.com',platform,'request_post',{keyword:'uji',count:'300'});
+      expect(request.searchParams.get('count')).toBe('300');
+    }
+  });
   it('accepts name-only profile search', () => {
     expect(validateTestInput('facebook','search_profile',{name:'Fraksi NasDem'})).toEqual([]);
   });

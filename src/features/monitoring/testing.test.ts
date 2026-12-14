@@ -26,11 +26,11 @@ describe('Official SocioAPI documentation catalog', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Parameter Mismatch')).toHaveLength(0);
     expect(officialEndpointCatalog.filter(item => item.status === 'Match')).toHaveLength(54);
   });
-  it('marks six platform Post Detail endpoints as implemented and leaves five other routes pending', () => {
+  it('marks six platform Post Detail endpoints as implemented and tracks the new station directory', () => {
     const details = officialEndpointCatalog.filter(item => ['instagram.detail','tiktok.detail','twitter.detail','facebook.detail','youtube.detail','threads.detail'].includes(item.id));
     expect(details).toHaveLength(6);
     expect(details.every(item => item.status === 'Match' && item.appRoute === item.officialPath)).toBe(true);
-    expect(officialCatalogStatusCounts['Belum Diimplementasikan']).toBe(5);
+    expect(officialCatalogStatusCounts['Belum Diimplementasikan']).toBe(4);
     expect(officialCatalogStatusCounts.Match).toBe(54);
   });
   it('does not mark an unimplemented endpoint as an application route', () => {
@@ -43,6 +43,7 @@ describe('SocioAPI endpoint test registry', () => {
     expect(implementedEndpointRegistry.length).toBeGreaterThanOrEqual(30);
     expect(implementedEndpointRegistry.filter(item => item.category !== 'social-detail').every(item => item.coverage === 'implemented-unverified-docs')).toBe(true);
     expect(implementedEndpointRegistry.filter(item => item.category === 'social-detail')).toHaveLength(6);
+    expect(implementedEndpointRegistry.find(item => item.id === 'broadcast.sources')).toMatchObject({ path: '/api/v1/transcribe/sources', coverage: 'implemented' });
   });
 });
 

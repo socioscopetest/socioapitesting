@@ -18,6 +18,7 @@ import { Route as DigestBuilderRouteImport } from './routes/digest-builder'
 import { Route as DigestDataRouteImport } from './routes/digest-data'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as SavedSearchesRouteImport } from './routes/saved-searches'
+import { Route as RadioStationListRouteImport } from './routes/radio-station-list'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +65,11 @@ const SavedSearchesRoute = SavedSearchesRouteImport.update({
   path: '/saved-searches',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RadioStationListRoute = RadioStationListRouteImport.update({
+  id: '/radio-station-list',
+  path: '/radio-station-list',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/digest-data': typeof DigestDataRoute
   '/docs': typeof DocsRoute
   '/saved-searches': typeof SavedSearchesRoute
+  '/radio-station-list': typeof RadioStationListRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -145,6 +152,7 @@ export interface RootRouteChildren {
   DigestDataRoute: typeof DigestDataRoute
   DocsRoute: typeof DocsRoute
   SavedSearchesRoute: typeof SavedSearchesRoute
+  RadioStationListRoute: typeof RadioStationListRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -212,6 +220,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SavedSearchesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/radio-station-list': {
+      id: '/radio-station-list'
+      path: '/radio-station-list'
+      fullPath: '/radio-station-list'
+      preLoaderRoute: typeof RadioStationListRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -225,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   DigestDataRoute: DigestDataRoute,
   DocsRoute: DocsRoute,
   SavedSearchesRoute: SavedSearchesRoute,
+  RadioStationListRoute: RadioStationListRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

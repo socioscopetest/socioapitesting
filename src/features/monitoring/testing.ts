@@ -23,7 +23,7 @@ export interface EndpointDefinition {
 export const implementedEndpointRegistry: EndpointDefinition[] = [
   ...(['tiktok','instagram','facebook','youtube','threads','twitter'] as Platform[]).flatMap(platform => [
     { id: `${platform}.search-post`, platform, action: 'search_post' as Action, label: 'Search Post', category: 'social-search' as TestCategory, path: `/api/v1/events/${platform}/search`, required: ['event_type'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
-    { id: `${platform}.search-profile`, platform, action: 'search_profile' as Action, label: 'Search Profile', category: 'social-search' as TestCategory, path: '/api/v1/senders/search', required: [], requiredAnyOf: undefined, supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
+    { id: `${platform}.search-profile`, platform, action: 'search_profile' as Action, label: 'Search Profile', category: 'social-search' as TestCategory, path: '/api/v1/senders/search', required: [], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
     { id: `${platform}.request-post`, platform, action: 'request_post' as Action, label: 'Request Post', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/posts`, required: ['keyword'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
     { id: `${platform}.request-reply`, platform, action: 'request_reply' as Action, label: 'Request Reply', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/reply`, required: ['url'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
     { id: `${platform}.request-profile`, platform, action: 'request_profile' as Action, label: 'Request Profile', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/profile`, required: ['username'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
@@ -33,7 +33,7 @@ export const implementedEndpointRegistry: EndpointDefinition[] = [
     label: name.replaceAll('-', ' '), category: 'social-request' as TestCategory, path: `/api/v1/social-media/facebook/${name}`,
     required: [index === 0 ? 'keyword' : 'target_id'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState,
   })),
-  { id:'broadcast.tv', platform:'tv', action:'search_post', label:'TV Broadcast Search', category:'broadcast', path:'/api/v1/transcribe/search', required:['keyword'], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
+  { id:'broadcast.tv', platform:'tv', action:'search_post', label:'TV Broadcast Search', category:'broadcast', path:'/api/v1/transcribe/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
   { id:'broadcast.radio', platform:'radio', action:'search_post', label:'Radio Broadcast Search', category:'broadcast', path:'/api/v1/transcribe/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
   { id:'core.events', platform:'core', action:'search_post', label:'Core Events Search', category:'core', path:'/api/v1/events/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
   { id:'core.senders', platform:'core', action:'search_profile', label:'Core Senders Search', category:'core', path:'/api/v1/senders/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
@@ -131,6 +131,15 @@ const urlRules: Partial<Record<Platform, { hosts:string[]; path:RegExp }>> = {
   facebook: { hosts:['facebook.com','www.facebook.com','m.facebook.com','fb.watch'], path:/./ },
 };
 
+/** Shared official parameter contract used by the UI validator and server boundary. */
+export function validateSocioAPIContract(platform:Platform, action:Action, params:Record<string,string>): string[] {
+  const errors:string[] = [];
+  if (action === 'search_post' && (supportedPlatforms.has(platform) || platform === 'news') && !params['event_type']?.trim()) {
+    errors.push('event_type wajib dipilih untuk Search Post.');
+  }
+  return errors;
+}
+
 export function validateTestInput(platform:Platform, action:Action, params:Record<string,string>): string[] {
   const errors:string[] = [];
   if (Object.values(params).some(value => typeof value !== 'string' || value.length > 500)) errors.push('Parameter harus berupa string maksimal 500 karakter.');
@@ -139,7 +148,7 @@ export function validateTestInput(platform:Platform, action:Action, params:Recor
     : action === 'request_reply' ? 'url' : action === 'request_profile' ? 'username'
     : action === 'request_timeline_group' || action === 'request_members_group' ? 'target_id' : null;
   if (required && !params[required]?.trim()) errors.push(`${required} wajib diisi.`);
-  if (action === 'search_post' && (supportedPlatforms.has(platform) || platform === 'news') && !params['event_type']?.trim()) errors.push('event_type wajib dipilih untuk Search Post.');
+  errors.push(...validateSocioAPIContract(platform, action, params));
   if (action.startsWith('request_') && ['youtube','threads','facebook','twitter'].includes(platform) && action !== 'request_search_groups' && action !== 'request_timeline_group' && action !== 'request_members_group' && action !== 'request_post' && action !== 'request_profile') {
     const rule = urlRules[platform];
     if (rule && params['url']?.trim()) {

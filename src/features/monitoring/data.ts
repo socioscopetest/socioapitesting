@@ -1,3 +1,5 @@
+export const DETAIL_PLATFORMS = ['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'threads'] as const;
+export type DetailPlatform = (typeof DETAIL_PLATFORMS)[number];
 export type Platform = 'tiktok' | 'instagram' | 'facebook' | 'youtube' | 'threads' | 'twitter' | 'news' | 'tv' | 'radio' | 'core';
 export type Action = 'search_post' | 'search_profile' | 'request_post' | 'request_reply' | 'request_profile' | 'request_search_groups' | 'request_timeline_group' | 'request_members_group';
 export type Item = Record<string, unknown>;
@@ -63,6 +65,13 @@ export const responseError = (result: ApiResult): string => {
   if (result.http_status === 403) return 'SocioAPI menolak akses (HTTP 403). Periksa status API key, permission scope, dan hak akses endpoint pada console SocioAPI.';
   return httpError(result.http_status);
 };
+export function buildPostDetailUrl(base: string, platform: DetailPlatform, postId: string): URL {
+  const url = new URL(`/api/v1/events/${platform}/detail`, base);
+  url.searchParams.set('platform', platform);
+  url.searchParams.set('post_id', postId.trim());
+  return url;
+}
+
 export function buildSearchUrl(base: string, platform: Platform, action: Action, params: Record<string, string>): URL {
   const broadcast = platform === 'tv' || platform === 'radio';
   const core = platform === 'core';

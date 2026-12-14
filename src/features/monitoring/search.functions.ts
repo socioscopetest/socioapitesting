@@ -2,7 +2,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Json } from '@/integrations/supabase/types';
-import { asRecord, buildSearchUrl, creditsUsed, getItems } from './data';
+import { asRecord, buildPostDetailUrl, buildSearchUrl, creditsUsed, DETAIL_PLATFORMS, getItems } from './data';
+import { validatePostDetailInput } from './testing';
 import { validateSocioAPIContract } from './testing';
 
 /** One server-only auth header builder shared by billing and every search endpoint. */
@@ -115,7 +116,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     if (url.protocol !== 'https:') throw new Error('SocioAPI memerlukan HTTPS.');
     try {
       const response = await fetch(url, { headers: socioAPIHeaders(key), signal: AbortSignal.timeout(30000), redirect: 'manual' });
-      const raw = asRecord(await response.json().catch(() => ({ message: 'Respons SocioAPI bukan JSON.' })));
+      const raw = asRecord(await response.json().catch(() => ({ status: 'error', status_code: response.status, message: 'Respons SocioAPI bukan JSON.' })));
       const payload = asRecord(redactSensitive(raw));
       const payloadJSON = JSON.stringify(payload);
       const saved = await persist(response.status, raw);
@@ -132,6 +133,51 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
       };
       const saved = await persist(status, payload);
       return { http_status: status, outbound_ip, payloadJSON: JSON.stringify(payload), synced_search_id: saved.id, sync_error: saved.error };
+    }
+  });
+
+
+/**
+ * Fetches one existing search result's full public post detail.
+ * The API key is read only on the server and is never returned to the browser.
+ */
+export const getSocioAPIPostDetail = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({
+    platform: z.enum(DETAIL_PLATFORMS),
+    post_id: z.string().trim().min(1).max(300),
+  }).parse(input))
+  .handler(async ({ data }) => {
+    const errors = validatePostDetailInput(data.platform, data.post_id);
+    if (errors.length) throw new Error(errors[0]);
+    const { detectOutboundIP } = await import('./outbound.server');
+    const outbound_ip = await detectOutboundIP();
+    const key = process.env['SOCIOAPI_API_KEY']?.trim();
+    if (!key) {
+      const payload = { status: 'error', status_code: 503, message: 'SocioAPI belum dikonfigurasi di server.' };
+      return { http_status: 503, outbound_ip, payloadJSON: JSON.stringify(payload) };
+    }
+    const url = buildPostDetailUrl(process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com', data.platform, data.post_id);
+    if (url.protocol !== 'https:') throw new Error('SocioAPI memerlukan HTTPS.');
+    try {
+      const response = await fetch(url, {
+        headers: socioAPIHeaders(key),
+        signal: AbortSignal.timeout(30000),
+        redirect: 'manual',
+      });
+      const raw = asRecord(await response.json().catch(() => ({ message: 'Respons SocioAPI bukan JSON.' })));
+      const payload = asRecord(redactSensitive(raw));
+      return { http_status: response.status, outbound_ip, payloadJSON: JSON.stringify(payload) };
+    } catch (cause) {
+      const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
+      const status = timedOut ? 504 : 502;
+      const payload = {
+        status: 'error',
+        status_code: status,
+        message: timedOut ? 'SocioAPI tidak merespons dalam 30 detik (timeout).' : 'Server tidak dapat menjangkau SocioAPI. Periksa DNS, TLS, jaringan, atau base URL.',
+        code: timedOut ? 'SOCIOAPI_TIMEOUT' : 'SOCIOAPI_NETWORK_ERROR',
+      };
+      return { http_status: status, outbound_ip, payloadJSON: JSON.stringify(payload) };
     }
   });
 

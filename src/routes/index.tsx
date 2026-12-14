@@ -8,12 +8,12 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { toast, Toaster } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
-import { checkSocioAPIHost, checkSocioAPIRequestStatus, checkSocioAPIJobStream, getSocioAPIBilling, searchSocioAPI } from '@/features/monitoring/search.functions';
+import { checkSocioAPIHost, checkSocioAPIRequestStatus, checkSocioAPIJobStream, getSocioAPIBilling, getSocioAPIPostDetail, searchSocioAPI } from '@/features/monitoring/search.functions';
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
-import { ResultCard } from '@/features/monitoring/results';
+import { PostDetailDialog, ResultCard } from '@/features/monitoring/results';
 import { AuthDialog } from '@/features/auth/auth-dialog';
 import { AppSidebar } from '@/components/app-sidebar';
-import { asRecord, display, getItems, numberValue, creditsUsed, dateWIB, emptyResult, responseError, latencyDisplay, emptyResultsMessage, type Platform, type Action, type ApiResult, type Item, type SavedInstagramSearch } from '@/features/monitoring/data';
+import { asRecord, display, getItems, numberValue, creditsUsed, dateWIB, emptyResult, responseError, latencyDisplay, emptyResultsMessage, type Platform, type DetailPlatform, type Action, type ApiResult, type Item, type SavedInstagramSearch } from '@/features/monitoring/data';
 
 export const Route = createFileRoute('/')({
   head: () => ({ meta: [
@@ -64,6 +64,15 @@ function Index() {
   const [syncedSearchId, setSyncedSearchId] = useState<string | null>(null);
   const [viewingSaved, setViewingSaved] = useState(false);
   const searchAPI = useServerFn(searchSocioAPI);
+  const fetchPostDetail = useServerFn(getSocioAPIPostDetail);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailPayload, setDetailPayload] = useState<Item | null>(null);
+  const [detailError, setDetailError] = useState('');
+  const [detailPostId, setDetailPostId] = useState('');
+  const [detailPlatform, setDetailPlatform] = useState<DetailPlatform>('instagram');
+  const [detailHttpStatus, setDetailHttpStatus] = useState<number | null>(null);
+  const [detailCredits, setDetailCredits] = useState<number | null>(null);
   const fetchBilling = useServerFn(getSocioAPIBilling);
   const fetchRequestStatus = useServerFn(checkSocioAPIRequestStatus);
   const fetchJobStream = useServerFn(checkSocioAPIJobStream);
@@ -182,6 +191,33 @@ function Index() {
   const nextCursor = typeof pagination['next_cursor'] === 'string' && pagination['next_cursor'] ? pagination['next_cursor'] : null;
   const filtered = items.filter(item => JSON.stringify(item).toLowerCase().includes(filter.toLowerCase()));
   const used = creditsUsed(result);
+  async function openPostDetail(item: Item) {
+    const allowed = ['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'threads'];
+    if (!allowed.includes(requestPlatform)) return;
+    const rawId = item['original_id'] ?? item['post_id'] ?? item['id'];
+    const postId = typeof rawId === 'string' || typeof rawId === 'number' ? String(rawId).trim() : '';
+    if (!postId) { toast.error('ID postingan tidak tersedia pada hasil pencarian ini.'); return; }
+    if (!user) { setAuthOpen(true); return; }
+    const selectedPlatform = requestPlatform as DetailPlatform;
+    setDetailPlatform(selectedPlatform); setDetailPostId(postId); setDetailPayload(null); setDetailError('');
+    setDetailHttpStatus(null); setDetailCredits(null); setDetailOpen(true); setDetailLoading(true);
+    try {
+      const response = await fetchPostDetail({ data: { platform: selectedPlatform, post_id: postId } });
+      const payload = asRecord(JSON.parse(response.payloadJSON));
+      const billing = asRecord(payload['billing']);
+      const creditValue = billing['credit_used'] ?? billing['credits_used'];
+      setDetailPayload(payload); setDetailHttpStatus(response.http_status);
+      setDetailCredits(typeof creditValue === 'number' && Number.isFinite(creditValue) ? creditValue : null);
+      const apiStatus = typeof payload['status_code'] === 'number' ? payload['status_code'] : response.http_status;
+      if (response.http_status < 200 || response.http_status >= 300 || apiStatus < 200 || apiStatus >= 300 || payload['status'] === 'error') {
+        const message = payload['message'] ?? payload['detail'] ?? `SocioAPI merespons HTTP ${response.http_status}.`;
+        setDetailError(String(message));
+      }
+    } catch (cause) {
+      setDetailError(cause instanceof Error ? cause.message : 'Detail postingan gagal dimuat.');
+    } finally { setDetailLoading(false); }
+  }
+
   function changeMode(p: Platform, a: Action) {
     const nextAction = p === 'news' || p === 'tv' || p === 'radio' ? 'search_post' : a;
     setPlatform(p); setCoreBroadcastMode(false); setAction(nextAction); setJobId(''); setPage(1); setCursor(''); setFilter(''); setError(''); setRaw(false);
@@ -440,13 +476,14 @@ function Index() {
         </section>
         <section className="mt-8" id="results" aria-label="Hasil pencarian"><div className="results-heading"><div className="view-tabs"><Button variant="ghost" className={`view-tab ${!raw ? 'selected' : ''}`} onClick={() => setRaw(false)}><FileText />{isSocialRequest ? 'Request Job' : platform === 'tv' || platform === 'radio' ? 'Broadcast' : post ? 'Postingan' : 'Profile'} {platformName}<span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">{items.length}</span></Button><Button variant="ghost" className={`view-tab ${raw ? 'selected' : ''}`} onClick={() => setRaw(true)}><Code2 /><span className="hidden sm:inline">Raw JSON Response</span><span className="sm:hidden">JSON</span></Button></div><div className="flex items-center gap-3"><div className="relative"><Search size={12} className="absolute left-2.5 top-2.5 text-muted-foreground" /><Input aria-label="Search results" className="h-8 w-[140px] bg-card pl-8 text-[10px] lg:w-[190px]" placeholder="Search results..." value={filter} onChange={e => setFilter(e.target.value)} /></div><Button variant="outline" size="sm" className="bg-card text-[10px]" onClick={() => copyJSON()}><Copy />Copy JSON</Button></div></div>
           <div className="mb-4 mt-4 flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] text-muted-foreground">Menampilkan <span className="font-semibold text-foreground">{filtered.length}</span> dari {display(pagination['total_items'])} {(platform === 'tv' || platform === 'radio') ? 'rekaman siaran' : post ? 'postingan' : 'profil'}{post && <> untuk <span className="font-semibold text-foreground">“{keyword}”</span></>}</p><span className="flex items-center gap-1.5 text-[9px] text-muted-foreground">{preview ? <><span className="status-dot text-instagram" />Data contoh · 0 kredit</> : viewingSaved ? <><Database size={11} className="text-primary" />Data tersimpan · 0 kredit baru</> : <><span className="status-dot text-primary" />Respons SocioAPI{syncedSearchId ? ' · Tersimpan' : ''}</>}</span></div>
-          {loading ? <div role="status" className="empty-state"><Loader2 className="mx-auto mb-4 animate-spin text-primary" />Mencari {platform === 'tv' || platform === 'radio' ? 'rekaman siaran' : post ? 'postingan' : 'profil'} {platformName}…</div> : <><pre className={`raw-json ${raw ? '' : 'hidden'}`} aria-hidden={!raw}>{JSON.stringify(preview ? result.payload : result, null, 2)}</pre><div className={raw ? 'hidden' : 'grid grid-cols-1 gap-4 xl:grid-cols-2'} aria-hidden={raw}>{filtered.length > 0 ? filtered.map((item, i) => <ResultCard key={`${display(item['original_id'])}-${i}`} item={item} index={i} platform={requestPlatform} action={action} onInspect={setInspect} />) : <div className="empty-state xl:col-span-2"><Search className="mx-auto mb-3 text-muted-foreground" /><h3 className="text-sm font-semibold">{error ? 'Pencarian belum berhasil' : 'Tidak ada hasil ditemukan'}</h3><p className="mt-2 text-xs text-muted-foreground">{error ? 'Periksa pesan di atas dan coba kembali.' : filter ? 'Coba kata lain pada filter pencarian.' : !preview ? `${emptyResultsMessage(result.payload)} Request berhasil, tetapi tidak ada item untuk ditampilkan.` : 'Coba keyword atau akun lain.'}</p></div>}</div></>}
+          {loading ? <div role="status" className="empty-state"><Loader2 className="mx-auto mb-4 animate-spin text-primary" />Mencari {platform === 'tv' || platform === 'radio' ? 'rekaman siaran' : post ? 'postingan' : 'profil'} {platformName}…</div> : <><pre className={`raw-json ${raw ? '' : 'hidden'}`} aria-hidden={!raw}>{JSON.stringify(preview ? result.payload : result, null, 2)}</pre><div className={raw ? 'hidden' : 'grid grid-cols-1 gap-4 xl:grid-cols-2'} aria-hidden={raw}>{filtered.length > 0 ? filtered.map((item, i) => <ResultCard key={`${display(item['original_id'] ?? item['post_id'] ?? item['id'])}-${i}`} item={item} index={i} platform={requestPlatform} action={action} onInspect={setInspect} onViewDetail={openPostDetail} allowDetail={!preview} />) : <div className="empty-state xl:col-span-2"><Search className="mx-auto mb-3 text-muted-foreground" /><h3 className="text-sm font-semibold">{error ? 'Pencarian belum berhasil' : 'Tidak ada hasil ditemukan'}</h3><p className="mt-2 text-xs text-muted-foreground">{error ? 'Periksa pesan di atas dan coba kembali.' : filter ? 'Coba kata lain pada filter pencarian.' : !preview ? `${emptyResultsMessage(result.payload)} Request berhasil, tetapi tidak ada item untuk ditampilkan.` : 'Coba keyword atau akun lain.'}</p></div>}</div></>}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><span className="text-[10px] text-muted-foreground">Page <span className="text-foreground">{currentPage}</span> of {display(totalPages)}</span><div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" className="text-[10px]" disabled={loading || preview || items.length === 0 || currentPage <= 1} onClick={() => runSearch(currentPage - 1, '')}><ArrowLeft />Prev Page</Button><Button variant="outline" size="sm" className="text-[10px]" disabled={loading || preview || items.length === 0 || totalPages === null || currentPage >= totalPages} onClick={() => runSearch(currentPage + 1, '')}>Next Page<ArrowRight /></Button>{post && <Button variant="ghost" size="sm" className="text-[10px] text-primary" disabled={loading || preview || items.length === 0 || !nextCursor} onClick={() => { if (nextCursor) void runSearch(currentPage + 1, nextCursor); }}>Use Next Cursor<ArrowRight /></Button>}</div></div>
         </section>
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5"><span className="footer-note">SocioScope <span className="mx-2">/</span> Social Media Monitoring</span><span className="footer-note flex items-center gap-2"><ShieldCheck size={11} /> Powered by SocioAPI <span className="mx-1">·</span> v1.0</span></footer>
         </>}
       </main>
     </div>
+    <PostDetailDialog open={detailOpen} onOpenChange={setDetailOpen} platform={detailPlatform} postId={detailPostId} httpStatus={detailHttpStatus} loading={detailLoading} error={detailError} payload={detailPayload} creditsUsed={detailCredits} />
     <Dialog open={inspect !== null} onOpenChange={open => { if (!open) setInspect(null); }}><DialogContent className="max-w-2xl"><DialogTitle>Inspect Item JSON</DialogTitle><DialogDescription>Respons asli item {platformName}</DialogDescription><pre className="raw-json max-h-[60vh]">{JSON.stringify(inspect, null, 2)}</pre><Button variant="outline" onClick={() => copyJSON(inspect)}><Copy />Copy JSON</Button></DialogContent></Dialog>
     <AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={user} />
     <Dialog open={historyOpen} onOpenChange={setHistoryOpen}><DialogContent className="max-w-2xl"><DialogTitle>Saved monitoring searches</DialogTitle><DialogDescription>Buka hasil tersimpan tanpa memanggil SocioAPI atau menggunakan kredit baru.</DialogDescription><div className="flex justify-end"><Button variant="ghost" size="sm" className="text-[10px]" disabled={historyLoading} onClick={() => void refreshHistory()}><RefreshCw className={historyLoading ? 'animate-spin' : ''} />Refresh</Button></div>{historyLoading && savedSearches.length === 0 ? <div role="status" className="py-10 text-center text-xs text-muted-foreground"><Loader2 className="mx-auto mb-3 animate-spin text-primary" />Memuat riwayat tersimpan…</div> : savedSearches.length > 0 ? <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">{savedSearches.map(saved => <button type="button" key={saved.id} className="w-full rounded-md border border-border bg-card p-4 text-left transition-colors hover:border-primary/50" onClick={() => openSavedSearch(saved)}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-[12px] font-semibold">{saved.platform.toUpperCase()} · {savedActionLabel(saved.action)} · {savedQuery(saved)}</p><p className="mt-1.5 text-[10px] text-muted-foreground">{dateWIB(saved.created_at)} · {saved.result_count} hasil{saved.job_id ? ` · Job ${saved.job_id}` : ''} · {saved.sync_status === 'failed' ? 'Gagal' : 'Tersimpan'}</p></div><span className="shrink-0 rounded border border-primary/20 bg-success-soft px-2 py-1 font-mono text-[9px] text-primary">{display(saved.credits_used)} kredit</span></div></button>)}</div> : <div className="rounded-md border border-dashed border-border py-10 text-center"><Database className="mx-auto mb-3 text-muted-foreground" /><p className="text-xs font-semibold">Belum ada pencarian tersimpan</p><p className="mt-2 text-[11px] text-muted-foreground">Pencarian berhasil dari semua platform akan tersimpan di riwayat akun Anda.</p></div>}</DialogContent></Dialog>

@@ -1,17 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ExternalLink, Loader2, Radio, RefreshCw, Search, Tv } from 'lucide-react';
+import { Activity, ExternalLink, Loader2, RefreshCw, Search, Tv } from 'lucide-react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getSocioAPIBilling, getSocioAPIRadioSources } from '@/features/monitoring/search.functions';
 import { asRecord, getRadioSourceItems, type RadioSource } from '@/features/monitoring/data';
 
-type SourceFilter = 'tv';
 type MediaFilter = 'all' | 'local' | 'international';
 
-export const Route = createFileRoute('/radio-station-list')({
+export const Route = createFileRoute('/tv-station-list')({
   head: () => ({ meta: [
     { title: 'TV Station List — SocioScope' },
     { name: 'description', content: 'Daftar kanal televisi dari SocioAPI.' },
@@ -29,8 +28,7 @@ function RadioStationListPage() {
   const [outboundIp, setOutboundIp] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('tv');
-  const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
+    const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [loading, setLoading] = useState(false);
   const [loadedAt, setLoadedAt] = useState<string | null>(null);
 
@@ -81,11 +79,11 @@ function RadioStationListPage() {
   }, [loadSources, loading]);
 
   const filtered = useMemo(() => sources.filter(source => {
-    const matchesType = sourceFilter === 'all' || source.type === sourceFilter;
+    const matchesType = source.type === 'tv';
     const matchesMedia = mediaFilter === 'all' || source.media === mediaFilter;
     const matchesQuery = [source.name, source.key_name, source.type, source.media].join(' ').toLowerCase().includes(query.trim().toLowerCase());
     return matchesType && matchesMedia && matchesQuery;
-  }), [sources, sourceFilter, mediaFilter, query]);
+  }), [sources, mediaFilter, query]);
 
   const tvCount = sources.length;
   const localCount = sources.filter(source => source.media === 'local').length;
@@ -98,7 +96,7 @@ function RadioStationListPage() {
         <div className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Radio className="h-4 w-4"/> TV Broadcast / Sources</p>
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Tv className="h-4 w-4"/> TV Broadcast / Sources</p>
               <h1 className="mt-2 text-3xl font-bold tracking-tight">TV Station List</h1>
               <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Direktori kanal televisi yang tersedia pada SocioAPI. Tekan tombol untuk mengambil daftar terbaru dari server SocioAPI.</p>
             </div>
@@ -110,7 +108,7 @@ function RadioStationListPage() {
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric icon={<Activity className="h-5 w-5"/>} label="Total sumber" value={totalSources === null ? '—' : String(totalSources)} detail={sources.length ? `${sources.length} record valid diterima` : 'Belum ada data live'}/>
-            <Metric icon={<Radio className="h-5 w-5"/>} label="Radio" value={String(radioCount)} detail="Sumber siaran TV / live video"/>
+            <Metric icon={<Tv className="h-5 w-5"/>} label="Kanal televisi" value={String(tvCount)} detail="Sumber siaran TV / live video"/>
             <Metric icon={<Tv className="h-5 w-5"/>} label="Televisi" value={String(tvCount)} detail="Kanal televisi"/>
             <Metric icon={<Activity className="h-5 w-5"/>} label="Lokal / Internasional" value={`${localCount} / ${internationalCount}`} detail="Berdasarkan field media"/>
           </div>

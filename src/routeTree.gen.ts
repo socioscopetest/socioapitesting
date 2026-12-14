@@ -93,6 +93,7 @@ export interface FileRoutesByTo {
   '/digest-data': typeof DigestDataRoute
   '/docs': typeof DocsRoute
   '/saved-searches': typeof SavedSearchesRoute
+  '/radio-station-list': typeof RadioStationListRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,6 +106,7 @@ export interface FileRoutesById {
   '/digest-data': typeof DigestDataRoute
   '/docs': typeof DocsRoute
   '/saved-searches': typeof SavedSearchesRoute
+  '/radio-station-list': typeof RadioStationListRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -118,6 +120,7 @@ export interface FileRouteTypes {
     | '/digest-data'
     | '/docs'
     | '/saved-searches'
+    | '/radio-station-list'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -129,6 +132,7 @@ export interface FileRouteTypes {
     | '/digest-data'
     | '/docs'
     | '/saved-searches'
+    | '/radio-station-list'
   id:
     | '__root__'
     | '/'
@@ -140,6 +144,7 @@ export interface FileRouteTypes {
     | '/digest-data'
     | '/docs'
     | '/saved-searches'
+    | '/radio-station-list'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {

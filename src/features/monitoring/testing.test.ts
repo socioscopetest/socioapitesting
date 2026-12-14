@@ -41,7 +41,7 @@ describe('Official SocioAPI documentation catalog', () => {
 describe('SocioAPI endpoint test registry', () => {
   it('contains the currently integrated endpoint routes without claiming full docs coverage', () => {
     expect(implementedEndpointRegistry.length).toBeGreaterThanOrEqual(30);
-    expect(implementedEndpointRegistry.filter(item => item.category !== 'social-detail').every(item => item.coverage === 'implemented-unverified-docs')).toBe(true);
+    expect(implementedEndpointRegistry.filter(item => item.category !== 'social-detail' && item.id !== 'broadcast.sources').every(item => item.coverage === 'implemented-unverified-docs')).toBe(true);
     expect(implementedEndpointRegistry.filter(item => item.category === 'social-detail')).toHaveLength(6);
     expect(implementedEndpointRegistry.find(item => item.id === 'broadcast.sources')).toMatchObject({ path: '/api/v1/transcribe/sources', coverage: 'implemented' });
   });

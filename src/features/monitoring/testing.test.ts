@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildSearchUrl } from './data';
+import { buildPostDetailUrl, buildSearchUrl, DETAIL_PLATFORMS } from './data';
 import { officialEndpointCatalog, officialCatalogStatusCounts } from './catalog';
-import { implementedEndpointRegistry, inspectApiResponse, runHttpNegativeSuite, runLocalTestSuite, runPositiveContractSuite, validateSocioAPIContract, validateTestInput } from './testing';
+import { implementedEndpointRegistry, inspectApiResponse, runHttpNegativeSuite, runLocalTestSuite, runPositiveContractSuite, validatePostDetailInput, validateSocioAPIContract, validateTestInput } from './testing';
 
 describe('Official SocioAPI documentation catalog', () => {
   it('contains all 61 official catalogue entries across 11 modules', () => {
@@ -11,10 +11,10 @@ describe('Official SocioAPI documentation catalog', () => {
   });
   it('tracks the one-by-one route reconciliation statuses', () => {
     expect(officialCatalogStatusCounts).toEqual({
-      Match: 47,
+      Match: 53,
       'Path Mismatch': 0,
       'Parameter Mismatch': 0,
-      'Belum Diimplementasikan': 11,
+      'Belum Diimplementasikan': 5,
       'Perlu Konfirmasi SocioAPI': 3,
     });
   });
@@ -26,6 +26,12 @@ describe('Official SocioAPI documentation catalog', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Parameter Mismatch')).toHaveLength(0);
     expect(officialEndpointCatalog.filter(item => item.status === 'Match')).toHaveLength(47);
   });
+  it('marks six platform Post Detail endpoints as implemented and leaves five other routes pending', () => {
+    const details = officialEndpointCatalog.filter(item => ['instagram.detail','tiktok.detail','twitter.detail','facebook.detail','youtube.detail','threads.detail'].includes(item.id));
+    expect(details).toHaveLength(6);
+    expect(details.every(item => item.status === 'Match' && item.appRoute === item.officialPath)).toBe(true);
+    expect(officialCatalogStatusCounts['Belum Diimplementasikan']).toBe(5);
+  });
   it('does not mark an unimplemented endpoint as an application route', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Belum Diimplementasikan').every(item => item.appRoute === null)).toBe(true);
   });
@@ -34,7 +40,8 @@ describe('Official SocioAPI documentation catalog', () => {
 describe('SocioAPI endpoint test registry', () => {
   it('contains the currently integrated endpoint routes without claiming full docs coverage', () => {
     expect(implementedEndpointRegistry.length).toBeGreaterThanOrEqual(30);
-    expect(implementedEndpointRegistry.every(item => item.coverage === 'implemented-unverified-docs')).toBe(true);
+    expect(implementedEndpointRegistry.filter(item => item.category !== 'social-detail').every(item => item.coverage === 'implemented-unverified-docs')).toBe(true);
+    expect(implementedEndpointRegistry.filter(item => item.category === 'social-detail')).toHaveLength(6);
   });
 });
 
@@ -100,6 +107,25 @@ describe('SocioAPI local negative input validation', () => {
   });
   it('rejects oversized parameter values', () => {
     expect(validateTestInput('instagram','request_post',{keyword:'x'.repeat(501)}).join(' ')).toContain('500');
+  });
+});
+
+describe('Six-platform Post Detail contract', () => {
+  it('builds the documented GET path and required query parameters for all six platforms', () => {
+    for (const platform of DETAIL_PLATFORMS) {
+      const url = buildPostDetailUrl('https://api.socioapi.com', platform, 'post id/123');
+      expect(url.pathname).toBe(`/api/v1/events/${platform}/detail`);
+      expect(url.searchParams.get('platform')).toBe(platform);
+      expect(url.searchParams.get('post_id')).toBe('post id/123');
+    }
+  });
+  it('accepts a non-empty ID for each supported platform', () => {
+    for (const platform of DETAIL_PLATFORMS) expect(validatePostDetailInput(platform, '123456')).toEqual([]);
+  });
+  it('rejects missing, oversized, and unsupported detail inputs without a network call', () => {
+    expect(validatePostDetailInput('instagram', ' ')).toContain('post_id wajib diisi.');
+    expect(validatePostDetailInput('tiktok', 'x'.repeat(301)).join(' ')).toContain('300 karakter');
+    expect(validatePostDetailInput('news', '123')).toContain('Platform tidak mendukung endpoint Post Detail.');
   });
 });
 

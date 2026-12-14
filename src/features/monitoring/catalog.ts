@@ -116,11 +116,11 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "name": "Post Detail",
     "method": "GET",
     "officialPath": "/api/v1/events/tiktok/detail",
-    "appRoute": null,
-    "status": "Belum Diimplementasikan",
+    "appRoute": "/api/v1/events/tiktok/detail",
+    "status": "Match",
     "parameters": "platform dan post_id wajib.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tiktok/v1-tiktok-events-detail-post",
-    "note": "Route detail konten belum tersedia di aplikasi."
+    "note": "Route Post Detail TikTok tersedia; memakai original_id dari hasil Search Post."
   },
   {
     "id": "tiktok.comments",
@@ -212,11 +212,11 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "name": "Post Detail",
     "method": "GET",
     "officialPath": "/api/v1/events/instagram/detail",
-    "appRoute": null,
-    "status": "Belum Diimplementasikan",
+    "appRoute": "/api/v1/events/instagram/detail",
+    "status": "Match",
     "parameters": "platform dan post_id wajib.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/instagram/v1-instagram-events-detail-post",
-    "note": "Route detail konten belum tersedia di aplikasi."
+    "note": "Route Post Detail Instagram tersedia; memakai original_id dari hasil Search Post."
   },
   {
     "id": "instagram.comments",
@@ -296,11 +296,11 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "name": "Post Detail",
     "method": "GET",
     "officialPath": "/api/v1/events/twitter/detail",
-    "appRoute": null,
-    "status": "Belum Diimplementasikan",
+    "appRoute": "/api/v1/events/twitter/detail",
+    "status": "Match",
     "parameters": "platform dan post_id wajib.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/twitter/v1-twitter-events-detail-post",
-    "note": "Route detail konten belum tersedia di aplikasi."
+    "note": "Route Post Detail X/Twitter tersedia; memakai original_id dari hasil Search Post."
   },
   {
     "id": "twitter.comments",
@@ -380,11 +380,11 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "name": "Post Detail",
     "method": "GET",
     "officialPath": "/api/v1/events/facebook/detail",
-    "appRoute": null,
-    "status": "Belum Diimplementasikan",
+    "appRoute": "/api/v1/events/facebook/detail",
+    "status": "Match",
     "parameters": "platform dan post_id wajib.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/facebook/v1-facebook-events-detail-post",
-    "note": "Route detail konten belum tersedia."
+    "note": "Route Post Detail Facebook tersedia; memakai original_id dari hasil Search Post."
   },
   {
     "id": "facebook.comments",
@@ -500,11 +500,11 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "name": "Video Detail",
     "method": "GET",
     "officialPath": "/api/v1/events/youtube/detail",
-    "appRoute": null,
-    "status": "Belum Diimplementasikan",
+    "appRoute": "/api/v1/events/youtube/detail",
+    "status": "Match",
     "parameters": "platform dan post_id wajib.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/youtube/v1-youtube-events-detail-post",
-    "note": "Route detail konten belum tersedia di aplikasi."
+    "note": "Route Video Detail YouTube tersedia; memakai original_id dari hasil Search Post."
   },
   {
     "id": "youtube.comments",
@@ -584,11 +584,11 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "name": "Post Detail",
     "method": "GET",
     "officialPath": "/api/v1/events/threads/detail",
-    "appRoute": null,
-    "status": "Belum Diimplementasikan",
+    "appRoute": "/api/v1/events/threads/detail",
+    "status": "Match",
     "parameters": "platform dan post_id wajib.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/threads/v1-threads-events-detail-post",
-    "note": "Route detail konten belum tersedia di aplikasi."
+    "note": "Route Post Detail Threads tersedia; memakai original_id dari hasil Search Post."
   },
   {
     "id": "threads.comments",

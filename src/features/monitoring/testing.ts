@@ -1,11 +1,11 @@
 import type { Action, Platform } from './data';
 
-export type TestCategory = 'social-search' | 'social-request' | 'broadcast' | 'core';
+export type TestCategory = 'social-search' | 'social-request' | 'social-detail' | 'broadcast' | 'core';
 export type CoverageState = 'implemented-unverified-docs' | 'implemented';
 export interface EndpointDefinition {
   id: string;
   platform: Platform;
-  action: Action;
+  action: Action | 'post_detail';
   label: string;
   category: TestCategory;
   path: string;
@@ -28,6 +28,10 @@ export const implementedEndpointRegistry: EndpointDefinition[] = [
     { id: `${platform}.request-reply`, platform, action: 'request_reply' as Action, label: 'Request Reply', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/reply`, required: ['url'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
     { id: `${platform}.request-profile`, platform, action: 'request_profile' as Action, label: 'Request Profile', category: 'social-request' as TestCategory, path: `/api/v1/social-media/${platform}/profile`, required: ['username'], supportsNegativeTests: true, coverage: 'implemented-unverified-docs' as CoverageState },
   ]),
+  ...(['instagram','tiktok','twitter','facebook','youtube','threads'] as const).map(platform => ({
+    id: `${platform}.detail`, platform, action: 'post_detail' as const, label: 'Post Detail', category: 'social-detail' as TestCategory,
+    path: `/api/v1/events/${platform}/detail`, required: ['platform', 'post_id'], supportsNegativeTests: true, coverage: 'implemented' as CoverageState,
+  })),
   ...(['search-groups','timeline-group','members-group'] as const).map((name, index) => ({
     id: `facebook.${name}`, platform: 'facebook' as Platform, action: (index === 0 ? 'request_search_groups' : index === 1 ? 'request_timeline_group' : 'request_members_group') as Action,
     label: name.replaceAll('-', ' '), category: 'social-request' as TestCategory, path: `/api/v1/social-media/facebook/${name}`,
@@ -132,6 +136,16 @@ const urlRules: Partial<Record<Platform, { hosts:string[]; path:RegExp }>> = {
 };
 
 /** Shared official parameter contract used by the UI validator and server boundary. */
+const DETAIL_PLATFORM_SET = new Set<string>(['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'threads']);
+
+export function validatePostDetailInput(platform: string, postId: string): string[] {
+  const errors: string[] = [];
+  if (!DETAIL_PLATFORM_SET.has(platform)) errors.push('Platform tidak mendukung endpoint Post Detail.');
+  if (!postId.trim()) errors.push('post_id wajib diisi.');
+  if (postId.trim().length > 300) errors.push('post_id maksimal 300 karakter.');
+  return errors;
+}
+
 export function validateSocioAPIContract(platform:Platform, action:Action, params:Record<string,string>): string[] {
   const errors:string[] = [];
   if (action === 'search_post' && (supportedPlatforms.has(platform) || platform === 'news') && !params['event_type']?.trim()) {

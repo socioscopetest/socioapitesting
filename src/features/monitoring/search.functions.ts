@@ -116,7 +116,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     if (url.protocol !== 'https:') throw new Error('SocioAPI memerlukan HTTPS.');
     try {
       const response = await fetch(url, { headers: socioAPIHeaders(key), signal: AbortSignal.timeout(30000), redirect: 'manual' });
-      const raw = asRecord(await response.json().catch(() => ({ message: 'Respons SocioAPI bukan JSON.' })));
+      const raw = asRecord(await response.json().catch(() => ({ status: 'error', status_code: response.status, message: 'Respons SocioAPI bukan JSON.' })));
       const payload = asRecord(redactSensitive(raw));
       const payloadJSON = JSON.stringify(payload);
       const saved = await persist(response.status, raw);

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { display, metric, dateWIB, asRecord, profileMetricValues, type Item, type Platform, type Action } from './data';
 
-export function ResultCard({ item, index, platform, action, onInspect, onViewDetail }: { item: Item; index: number; platform: Platform; action: Action; onInspect: (item: Item) => void; onViewDetail?: (item: Item) => void }) {
+export function ResultCard({ item, index, platform, action, onInspect, onViewDetail, allowDetail = true }: { item: Item; index: number; platform: Platform; action: Action; onInspect: (item: Item) => void; onViewDetail?: (item: Item) => void; allowDetail?: boolean }) {
   const profile = action === 'search_profile';
   const author = asRecord(item['author']);
   const broadcast = platform === 'tv' || platform === 'radio';
@@ -34,7 +34,7 @@ export function ResultCard({ item, index, platform, action, onInspect, onViewDet
   const detailIdValue = item['original_id'] ?? item['post_id'] ?? item['id'];
   const detailId = typeof detailIdValue === 'string' || typeof detailIdValue === 'number' ? String(detailIdValue).trim() : '';
   const detailSupported = ['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'threads'].includes(platform);
-  const canViewDetail = !profile && !broadcast && action === 'search_post' && detailSupported && Boolean(detailId) && !['reply', 'comment'].includes(String(item['type'] ?? '').toLowerCase());
+  const canViewDetail = allowDetail && !profile && !broadcast && action === 'search_post' && detailSupported && Boolean(detailId) && !['reply', 'comment'].includes(String(item['type'] ?? '').toLowerCase());
   return <article className="post-card">
     <div className="post-body">
       <div className="flex items-start justify-between gap-3">

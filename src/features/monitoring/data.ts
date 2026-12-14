@@ -97,3 +97,29 @@ export function previewResult(platform: Platform, action: Action): ApiResult {
     },
   };
 }
+
+
+export interface RadioSource {
+  name: string;
+  key_name: string;
+  media: string;
+  type: string;
+  url: string;
+}
+
+/** Keep only complete source records from the SocioAPI directory response. */
+export function getRadioSourceItems(payload: Item): RadioSource[] {
+  if (!Array.isArray(payload['data'])) return [];
+  return payload['data'].flatMap((value): RadioSource[] => {
+    const item = asRecord(value);
+    const fields = ['name', 'key_name', 'media', 'type', 'url'] as const;
+    if (!fields.every(field => typeof item[field] === 'string' && (item[field] as string).trim().length > 0)) return [];
+    return [{
+      name: (item['name'] as string).trim(),
+      key_name: (item['key_name'] as string).trim(),
+      media: (item['media'] as string).trim().toLowerCase(),
+      type: (item['type'] as string).trim().toLowerCase(),
+      url: (item['url'] as string).trim(),
+    }];
+  });
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSearchUrl } from './data';
 import { officialEndpointCatalog, officialCatalogStatusCounts } from './catalog';
-import { implementedEndpointRegistry, inspectApiResponse, runHttpNegativeSuite, runLocalTestSuite, runPositiveContractSuite, validateTestInput } from './testing';
+import { implementedEndpointRegistry, inspectApiResponse, runHttpNegativeSuite, runLocalTestSuite, runPositiveContractSuite, validateSocioAPIContract, validateTestInput } from './testing';
 
 describe('Official SocioAPI documentation catalog', () => {
   it('contains all 61 official catalogue entries across 11 modules', () => {
@@ -11,9 +11,9 @@ describe('Official SocioAPI documentation catalog', () => {
   });
   it('tracks the one-by-one route reconciliation statuses', () => {
     expect(officialCatalogStatusCounts).toEqual({
-      Match: 18,
+      Match: 47,
       'Path Mismatch': 0,
-      'Parameter Mismatch': 29,
+      'Parameter Mismatch': 0,
       'Belum Diimplementasikan': 11,
       'Perlu Konfirmasi SocioAPI': 3,
     });
@@ -21,6 +21,10 @@ describe('Official SocioAPI documentation catalog', () => {
   it('has a detail documentation link for 58 endpoints and leaves Intelligence contracts unconfirmed', () => {
     expect(officialEndpointCatalog.filter(item => item.docsUrl).length).toBe(58);
     expect(officialEndpointCatalog.filter(item => item.module === 'Intelligence').every(item => item.status === 'Perlu Konfirmasi SocioAPI' && !item.officialPath && !item.docsUrl)).toBe(true);
+  });
+  it('marks every previously mismatched parameter row as reconciled', () => {
+    expect(officialEndpointCatalog.filter(item => item.status === 'Parameter Mismatch')).toHaveLength(0);
+    expect(officialEndpointCatalog.filter(item => item.status === 'Match')).toHaveLength(47);
   });
   it('does not mark an unimplemented endpoint as an application route', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Belum Diimplementasikan').every(item => item.appRoute === null)).toBe(true);
@@ -41,6 +45,45 @@ describe('SocioAPI local negative input validation', () => {
   it('requires event_type for platform Search Post', () => {
     expect(validateTestInput('instagram','search_post',{keyword:'uji'})).toContain('event_type wajib dipilih untuk Search Post.');
     expect(validateTestInput('instagram','search_post',{keyword:'uji',event_type:'post'})).toEqual([]);
+  });
+  it('allows Search Post without keyword when required event_type is present', () => {
+    for (const platform of ['tiktok','instagram','facebook','youtube','threads','twitter'] as const) {
+      expect(validateTestInput(platform,'search_post',{event_type:'post'})).toEqual([]);
+      expect(validateTestInput(platform,'search_post',{})).toContain('event_type wajib dipilih untuk Search Post.');
+    }
+    expect(validateTestInput('news','search_post',{event_type:'post'})).toEqual([]);
+    expect(validateTestInput('tv','search_post',{})).toEqual([]);
+    expect(validateTestInput('radio','search_post',{})).toEqual([]);
+  });
+  it('allows Search Profile with no username or name because both are optional', () => {
+    for (const platform of ['tiktok','instagram','facebook','youtube','threads','twitter'] as const) {
+      expect(validateTestInput(platform,'search_profile',{})).toEqual([]);
+    }
+  });
+  it('enforces the documented 1–300 request count consistently on all six social platforms', () => {
+    const platforms = ['tiktok','instagram','facebook','youtube','threads','twitter'] as const;
+    const actions = ['request_post','request_reply','request_profile'] as const;
+    for (const platform of platforms) {
+      for (const action of actions) {
+        expect(validateSocioAPIContract(platform,action,{count:'300'})).toEqual([]);
+        expect(validateSocioAPIContract(platform,action,{count:'301'}).join(' ')).toContain('1–300');
+        expect(validateSocioAPIContract(platform,action,{})).toEqual([]);
+      }
+    }
+  });
+  it('builds requests with optional search filters omitted and the documented count maximum', () => {
+    const post = buildSearchUrl('https://api.socioapi.com','tiktok','search_post',{keyword:'',event_type:'post'});
+    expect(post.pathname).toBe('/api/v1/events/tiktok/search');
+    expect(Object.fromEntries(post.searchParams)).toEqual({event_type:'post'});
+    const profile = buildSearchUrl('https://api.socioapi.com','instagram','search_profile',{});
+    expect(profile.pathname).toBe('/api/v1/senders/search');
+    expect(Object.fromEntries(profile.searchParams)).toEqual({platform:'instagram'});
+    const broadcast = buildSearchUrl('https://api.socioapi.com','tv','search_post',{keyword:''});
+    expect(Object.fromEntries(broadcast.searchParams)).toEqual({source_type:'tv'});
+    for (const platform of ['tiktok','instagram','facebook','youtube','threads','twitter'] as const) {
+      const request = buildSearchUrl('https://api.socioapi.com',platform,'request_post',{keyword:'uji',count:'300'});
+      expect(request.searchParams.get('count')).toBe('300');
+    }
   });
   it('accepts name-only profile search', () => {
     expect(validateTestInput('facebook','search_profile',{name:'Fraksi NasDem'})).toEqual([]);

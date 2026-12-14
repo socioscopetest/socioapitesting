@@ -24,7 +24,7 @@ describe('Official SocioAPI documentation catalog', () => {
   });
   it('marks every previously mismatched parameter row as reconciled', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Parameter Mismatch')).toHaveLength(0);
-    expect(officialEndpointCatalog.filter(item => item.status === 'Match')).toHaveLength(47);
+    expect(officialEndpointCatalog.filter(item => item.status === 'Match')).toHaveLength(53);
   });
   it('marks six platform Post Detail endpoints as implemented and leaves five other routes pending', () => {
     const details = officialEndpointCatalog.filter(item => ['instagram.detail','tiktok.detail','twitter.detail','facebook.detail','youtube.detail','threads.detail'].includes(item.id));

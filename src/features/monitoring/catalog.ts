@@ -680,11 +680,11 @@ export const officialEndpointCatalog: OfficialEndpointCatalogItem[] = [
     "name": "Stations List",
     "method": "GET",
     "officialPath": "/api/v1/transcribe/sources",
-    "appRoute": null,
-    "status": "Belum Diimplementasikan",
+    "appRoute": "/api/v1/transcribe/sources",
+    "status": "Match",
     "parameters": "Tanpa parameter.",
     "docsUrl": "https://socioapi.com/docs/api-reference/v1/tvradio/api-v1-tv-radio-transcribe-sources",
-    "note": "Endpoint daftar stasiun belum diimplementasikan."
+    "note": "Daftar sumber radio dan TV diambil langsung dari SocioAPI melalui backend."
   },
   {
     "id": "tvradio.detail",

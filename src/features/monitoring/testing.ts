@@ -39,6 +39,7 @@ export const implementedEndpointRegistry: EndpointDefinition[] = [
   })),
   { id:'broadcast.tv', platform:'tv', action:'search_post', label:'TV Broadcast Search', category:'broadcast', path:'/api/v1/transcribe/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
   { id:'broadcast.radio', platform:'radio', action:'search_post', label:'Radio Broadcast Search', category:'broadcast', path:'/api/v1/transcribe/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
+  { id:'broadcast.sources', platform:'radio', action:'search_post', label:'Radio Station List', category:'broadcast', path:'/api/v1/transcribe/sources', required:[], supportsNegativeTests:true, coverage:'implemented' },
   { id:'core.events', platform:'core', action:'search_post', label:'Core Events Search', category:'core', path:'/api/v1/events/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
   { id:'core.senders', platform:'core', action:'search_profile', label:'Core Senders Search', category:'core', path:'/api/v1/senders/search', required:[], supportsNegativeTests:true, coverage:'implemented-unverified-docs' },
 ];

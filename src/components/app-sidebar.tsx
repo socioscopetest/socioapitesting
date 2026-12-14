@@ -51,6 +51,9 @@ export function AppSidebar({ credits = null, creditTitle, children, footerConten
       {platforms.map(({ label, icon: Icon }) => <div key={label} className="sidebar-platform-item">
         <Icon size={16}/><span>{label}</span><span className="sidebar-supported">●</span>
       </div>)}
+      <Link to="/radio-station-list" aria-current={pathname === '/radio-station-list' ? 'page' : undefined} className={`sidebar-platform-item pl-8 text-xs ${pathname === '/radio-station-list' ? 'sidebar-nav-active' : ''}`}>
+        <Radio size={14}/><span>Radio Station List</span>
+      </Link>
     </div>) }
     {footerContent ?? (<div className="sidebar-bottom">
       <Link to="/docs" aria-current={pathname === '/docs' ? 'page' : undefined} className={`sidebar-nav-item ${pathname === '/docs' ? 'sidebar-nav-active' : ''}`}><FileText size={16}/><span>Dokumentasi SocioAPI</span></Link>

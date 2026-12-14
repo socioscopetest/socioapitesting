@@ -11,10 +11,10 @@ describe('Official SocioAPI documentation catalog', () => {
   });
   it('tracks the one-by-one route reconciliation statuses', () => {
     expect(officialCatalogStatusCounts).toEqual({
-      Match: 53,
+      Match: 54,
       'Path Mismatch': 0,
       'Parameter Mismatch': 0,
-      'Belum Diimplementasikan': 5,
+      'Belum Diimplementasikan': 4,
       'Perlu Konfirmasi SocioAPI': 3,
     });
   });
@@ -24,14 +24,14 @@ describe('Official SocioAPI documentation catalog', () => {
   });
   it('marks every previously mismatched parameter row as reconciled', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Parameter Mismatch')).toHaveLength(0);
-    expect(officialEndpointCatalog.filter(item => item.status === 'Match')).toHaveLength(53);
+    expect(officialEndpointCatalog.filter(item => item.status === 'Match')).toHaveLength(54);
   });
-  it('marks six platform Post Detail endpoints as implemented and leaves five other routes pending', () => {
+  it('marks six platform Post Detail endpoints as implemented and tracks the new station directory', () => {
     const details = officialEndpointCatalog.filter(item => ['instagram.detail','tiktok.detail','twitter.detail','facebook.detail','youtube.detail','threads.detail'].includes(item.id));
     expect(details).toHaveLength(6);
     expect(details.every(item => item.status === 'Match' && item.appRoute === item.officialPath)).toBe(true);
-    expect(officialCatalogStatusCounts['Belum Diimplementasikan']).toBe(5);
-    expect(officialCatalogStatusCounts.Match).toBe(53);
+    expect(officialCatalogStatusCounts['Belum Diimplementasikan']).toBe(4);
+    expect(officialCatalogStatusCounts.Match).toBe(54);
   });
   it('does not mark an unimplemented endpoint as an application route', () => {
     expect(officialEndpointCatalog.filter(item => item.status === 'Belum Diimplementasikan').every(item => item.appRoute === null)).toBe(true);
@@ -41,8 +41,9 @@ describe('Official SocioAPI documentation catalog', () => {
 describe('SocioAPI endpoint test registry', () => {
   it('contains the currently integrated endpoint routes without claiming full docs coverage', () => {
     expect(implementedEndpointRegistry.length).toBeGreaterThanOrEqual(30);
-    expect(implementedEndpointRegistry.filter(item => item.category !== 'social-detail').every(item => item.coverage === 'implemented-unverified-docs')).toBe(true);
+    expect(implementedEndpointRegistry.filter(item => item.category !== 'social-detail' && item.id !== 'broadcast.sources').every(item => item.coverage === 'implemented-unverified-docs')).toBe(true);
     expect(implementedEndpointRegistry.filter(item => item.category === 'social-detail')).toHaveLength(6);
+    expect(implementedEndpointRegistry.find(item => item.id === 'broadcast.sources')).toMatchObject({ path: '/api/v1/transcribe/sources', coverage: 'implemented' });
   });
 });
 
@@ -178,5 +179,25 @@ describe('SocioAPI positive contract tests', () => {
     expect(url.pathname).toBe('/api/v1/events/instagram/search');
     expect(url.searchParams.get('keyword')).toBe('uji positif');
     expect(url.searchParams.get('page')).toBe('1');
+  });
+});
+
+
+describe('Radio Station List response normalization', () => {
+  it('accepts radio and TV sources with the documented source fields', async () => {
+    const { getRadioSourceItems } = await import('./data');
+    const items = getRadioSourceItems({ data: [
+      { name: 'RRI PRO 1 Kupang', key_name: 'rri_pro_1_kupang', media: 'local', type: 'radio', url: 'https://radio.example/stream.mp3' },
+      { name: 'CNA', key_name: 'cna', media: 'international', type: 'tv', url: 'https://tv.example/live' },
+    ] });
+    expect(items).toHaveLength(2);
+    expect(items[0]?.name).toBe('RRI PRO 1 Kupang');
+    expect(items[1]?.type).toBe('tv');
+  });
+
+  it('safely ignores malformed source rows and missing data arrays', async () => {
+    const { getRadioSourceItems } = await import('./data');
+    expect(getRadioSourceItems({ data: [{ name: 'Incomplete' }, null, { name: 'Valid', key_name: 'valid', media: 'local', type: 'radio', url: 'https://radio.example/live' }] })).toHaveLength(1);
+    expect(getRadioSourceItems({})).toEqual([]);
   });
 });

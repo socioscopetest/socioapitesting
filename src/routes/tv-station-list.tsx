@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ExternalLink, Loader2, RefreshCw, Search, Tv } from 'lucide-react';
+import { Activity, ExternalLink, Loader2, Radio, RefreshCw, Search, Tv } from 'lucide-react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

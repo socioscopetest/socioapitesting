@@ -137,7 +137,7 @@ export function validateSocioAPIContract(platform:Platform, action:Action, param
   if (action === 'search_post' && (supportedPlatforms.has(platform) || platform === 'news') && !params['event_type']?.trim()) {
     errors.push('event_type wajib dipilih untuk Search Post.');
   }
-  if (supportedPlatforms.has(platform) && action.startsWith('request_') && params['count'] !== undefined && !/^(?:[1-9]|[1-9]\\d|[12]\\d\\d|300)$/.test(params['count'])) {
+  if (supportedPlatforms.has(platform) && action.startsWith('request_') && params['count'] !== undefined && !/^(?:[1-9]|[1-9]\d|[12]\d\d|300)$/.test(params['count'])) {
     errors.push('Count harus berupa angka 1–300; jika dikosongkan SocioAPI memakai nilai default.');
   }
   return errors;

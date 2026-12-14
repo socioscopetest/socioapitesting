@@ -411,6 +411,11 @@ function Index() {
         {platform === 'radio' && <div className="sidebar-platform-submenu" aria-label="Menu Radio Broadcast">
           <Button type="button" variant="ghost" className="sidebar-submenu-item sidebar-submenu-active" onClick={() => changeMode('radio', 'search_post')} disabled={loading}><Radio size={14}/><span>Search Broadcast</span></Button>
         </div>}
+        <div className="sidebar-platform-submenu" aria-label="Radio Station List">
+          <Link to="/radio-station-list" className="sidebar-submenu-item">
+            <Radio size={14}/><span>Radio Station List</span><ArrowUpRight size={12} className="ml-auto opacity-60"/>
+          </Link>
+        </div>
         <Button variant="ghost" className={`sidebar-platform-item ${platform === 'core' ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('core', 'search_post')} disabled={loading}><Layers size={16}/><span>SOCIOAPI Core</span></Button>
         {platform === 'core' && <div className="sidebar-platform-submenu" aria-label="Menu SOCIOAPI Core">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${action === 'search_post' && !coreBroadcastMode ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('core', 'search_post')} disabled={loading}><FileText size={14}/><span>Post Omnichannel</span></Button>

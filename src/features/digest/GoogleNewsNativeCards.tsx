@@ -42,12 +42,12 @@ export function GoogleNewsNativeCards({editionId,onImported}:{editionId:string;o
   useEffect(()=>{void load(feed).catch(cause=>setError(cause instanceof Error?cause.message:'Gagal memuat snapshot.'));},[editionId,feed]);
 
   async function capture() {
-    if(!window.confirm('Ambil feed Google News '+feedLabels[feed]+' secara live? Pengambilan menggunakan kredit Firecrawl.')) return;
+    if(!window.confirm('Ambil feed Google News Indonesia secara live menggunakan Decodo Web Data API? Penggunaan kuota Decodo mungkin dikenakan biaya sesuai paket akun.')) return;
     setBusy(true);setError('');setNotice('');
     try {
       const result=await fetchDigestGoogleNewsSnapshot({data:{editionId,feed,confirmCredits:true}});
       await load(feed);
-      setNotice(`Snapshot ${feedLabels[feed]} tersimpan: ${result.cardCount} kartu dan ${result.articleCount} sumber.${result.creditsUsed==null?'':' Kredit Firecrawl: '+result.creditsUsed+'.'}`);
+      setNotice(`Snapshot ${feedLabels[feed]} tersimpan: ${result.cardCount} kartu dan ${result.articleCount} sumber.${result.creditsUsed==null?'':' Provider: Decodo Web Data API. '+result.creditsUsed+'.'}`);
     } catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengambil Google News.');}
     finally{setBusy(false);}
   }
@@ -89,7 +89,7 @@ export function GoogleNewsNativeCards({editionId,onImported}:{editionId:string;o
   const selectedCount=selected.length;
   return <section className="space-y-4 rounded-xl border bg-card p-5">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold">Google News — Kartu Topik Asli</h2><p className="mt-1 text-sm text-muted-foreground">Pilih sumber dari struktur kartu Google News. SocioScope tidak membuat pengelompokan ulang.</p></div><Button onClick={()=>void capture()} disabled={busy}><RefreshCw size={15} className="mr-2"/>{busy?'Memproses…':'Ambil Berita Live'}</Button></div>
-    <div className="flex flex-wrap gap-2">{(['indonesia','dunia','bisnis'] as Feed[]).map(key=><Button key={key} size="sm" variant={feed===key?'default':'outline'} onClick={()=>setFeed(key)}>{feedLabels[key]}</Button>)}</div>
+    <div className="flex flex-wrap gap-2">{(['indonesia','dunia','bisnis'] as Feed[]).map(key=><Button key={key} size="sm" variant={feed===key?'default':'outline'} disabled={key!=='indonesia'} onClick={()=>setFeed(key)}>{key==='indonesia'?'Indonesia':feedLabels[key]+' (segera)'}</Button>)}</div>
     {error&&<div role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</div>}
     {notice&&<div className="rounded-md border border-emerald-500/30 p-3 text-sm">{notice}</div>}
     {snapshot&&<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Snapshot {new Date(snapshot.fetched_at).toLocaleString('id-ID')} · {snapshot.total_cards} kartu · {snapshot.total_articles} sumber</span><Badge variant="outline">{snapshot.status}</Badge></div>}

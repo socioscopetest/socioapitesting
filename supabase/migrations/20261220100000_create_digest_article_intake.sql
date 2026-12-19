@@ -21,5 +21,5 @@ create policy digest_article_intake_own on public.digest_article_intake for all 
 revoke all privileges on public.digest_article_intake from anon;
 grant select,insert,update,delete on public.digest_article_intake to authenticated;
 update storage.buckets set file_size_limit=20971520,allowed_mime_types=array[
-'application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','image/jpeg','image/png','image/webp','image/jpeg','image/png','image/webp'
+'application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','image/jpeg','image/png','image/webp'
 ] where id='digest-source-files';

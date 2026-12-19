@@ -188,3 +188,68 @@ export const importSocioApiSearchToDigestPool = createServerFn({ method: 'POST' 
       saved: saved?.length ?? 0,
     };
   });
+
+
+/** Extract text from a private uploaded document using Firecrawl's document parsers.
+ * The signed URL is generated only after verifying ownership of the intake row.
+ */
+export const extractDigestUploadedFile = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ intakeId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as any;
+    const userId = context.userId;
+    const { data: row, error: rowError } = await db.from('digest_article_intake')
+      .select('id,user_id,edition_id,mime_type,file_name,storage_path')
+      .eq('id', data.intakeId).eq('user_id', userId).single();
+    if (rowError || !row?.storage_path) throw new Error('File intake tidak ditemukan atau tidak memiliki file.');
+    const allowed = new Set([
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'image/jpeg','image/png','image/webp',
+    ]);
+    if (!allowed.has(row.mime_type)) throw new Error('Tipe file ini tidak memerlukan ekstraksi dokumen.');
+    const { data: signed, error: signedError } = await db.storage.from('digest-source-files')
+      .createSignedUrl(row.storage_path, 300);
+    if (signedError || !signed?.signedUrl) throw new Error('Tidak dapat membuat akses sementara ke file privat.');
+    const apiKey = process.env['FIRECRAWL_API_KEY']?.trim();
+    if (!apiKey) throw new Error('FIRECRAWL_API_KEY belum tersedia di environment server.');
+    const request: Record<string, unknown> = {
+      url: signed.signedUrl,
+      formats: ['markdown'],
+      onlyMainContent: false,
+      maxAge: 0,
+      timeout: 120000,
+    };
+    if (row.mime_type === 'application/pdf') {
+      request['parsers'] = [{ type: 'pdf', mode: 'auto', maxPages: 100 }, 'image'];
+    } else if (row.mime_type.startsWith('image/')) {
+      request['parsers'] = ['image'];
+    }
+    const response = await fetch('https://api.firecrawl.dev/v2/scrape', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(130000),
+      cache: 'no-store',
+    });
+    const payload = await response.json().catch(() => null) as Record<string, any> | null;
+    if (!response.ok || payload?.['success'] === false) {
+      const message = typeof payload?.['error'] === 'string' ? payload['error'] : `HTTP ${response.status}`;
+      throw new Error(`Ekstraksi dokumen gagal: ${message.slice(0, 240)}`);
+    }
+    const page = (payload?.['data'] ?? payload) as Record<string, any>;
+    const markdown = typeof page?.['markdown'] === 'string' ? page['markdown'] : '';
+    if (!markdown.trim()) throw new Error('Tidak ada teks yang berhasil diekstrak. Periksa kualitas file atau coba file lain.');
+    const metadata = (page?.['metadata'] ?? {}) as Record<string, any>;
+    return {
+      content: markdown.slice(0, 40000),
+      title: typeof metadata['title'] === 'string' && metadata['title'].trim()
+        ? metadata['title'].slice(0, 1000)
+        : String(row.file_name || 'Dokumen').replace(/\\.[^.]+$/, ''),
+      publisher: typeof metadata['ogSiteName'] === 'string' ? metadata['ogSiteName'].slice(0, 300) : '',
+      publishedAt: typeof metadata['publishedTime'] === 'string' ? metadata['publishedTime'] : null,
+      pageCount: Array.isArray(page?.['pages']) ? page['pages'].length : null,
+      creditsUsed: payload?.['creditsUsed'] ?? page?.['creditsUsed'] ?? null,
+    };
+  });

@@ -241,6 +241,11 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
         if (outcome === 'success' && parsed) break;
         lastError = errorMessage || `Percobaan ${index + 1} gagal.`;
       } catch (attemptError) {
+        // An audit-write failure is fatal: never continue to a paid retry or snapshot
+        // when the attempt cannot be reliably recorded.
+        if (attemptError instanceof Error && attemptError.message.startsWith('Gagal mencatat audit percobaan Decodo:')) {
+          throw attemptError;
+        }
         // Preserve the audit trail even for network/timeout errors.
         errorMessage = (attemptError instanceof Error ? attemptError.message : 'Kesalahan request Decodo.').slice(0, 300);
         const { error: logError } = await db.from('digest_google_news_fetch_attempts').insert({

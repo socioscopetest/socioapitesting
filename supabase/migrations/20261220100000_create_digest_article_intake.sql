@@ -1,5 +1,3 @@
-create unique index if not exists digest_editions_id_user_id_uidx on public.digest_editions(id,user_id);
-create unique index if not exists digest_articles_id_user_id_uidx on public.digest_articles(id,user_id);
 create table if not exists public.digest_article_intake (
  id uuid primary key default gen_random_uuid(),
  edition_id uuid not null,
@@ -23,5 +21,5 @@ create policy digest_article_intake_own on public.digest_article_intake for all 
 revoke all privileges on public.digest_article_intake from anon;
 grant select,insert,update,delete on public.digest_article_intake to authenticated;
 update storage.buckets set file_size_limit=20971520,allowed_mime_types=array[
-'application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','image/jpeg','image/png','image/webp'
+'application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','image/jpeg','image/png','image/webp','image/jpeg','image/png','image/webp'
 ] where id='digest-source-files';

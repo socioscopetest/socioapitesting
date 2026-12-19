@@ -4,7 +4,8 @@
 Render the live Google News Indonesia, Dunia, and Bisnis feeds as native topic/story cards. Google News is the source of card boundaries and article ordering. SocioScope must not use Gemini or another clustering step to create or merge cards.
 
 ## User experience
-- Three tabs: Indonesia, Dunia, Bisnis.
+- Initial validation enables Indonesia only; Dunia and Bisnis remain visibly disabled until Indonesia extraction is verified.
+- Indonesia uses the exact topic URL supplied by the user: https://news.google.com/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNRE55ZVc0U0FtbGtLQUFQAQ?hl=id&gl=ID&ceid=ID%3Aid.
 - Each tab has an explicit user-triggered "Ambil Berita Live" / refresh action.
 - Display the fetched timestamp, feed label, card count, article count, and extraction status.
 - Render each Google News card independently, preserving page order.
@@ -30,16 +31,19 @@ Use a shared snapshot model rather than Business-only tables:
 - selected source links are associated with the current Digest edition/article pool. Preserve source provenance and Google News card identifiers.
 
 ## Extraction requirements
-- Authenticated server-side Firecrawl Browser capture; API key never reaches the browser.
+- Authenticated server-side Decodo Web Data API capture using POST https://data.decodo.com/v1/scrape with Bearer DECODO_API_KEY and headless: html; the API key never reaches the browser.
+- Parse the returned rendered HTML in the backend. Do not use Firecrawl, SocioAPI, Gemini, or AI clustering for this capture.
+- Fail closed if the rendered HTML does not expose defensible native card boundaries; do not save a guessed or flattened grouping as a successful snapshot.
+- The first validation feed is Indonesia only. Enable Dunia and Bisnis only after the Indonesia feed passes card-boundary, lead/related order, and source metadata checks.
 - Extract actual rendered native Google News card boundaries. Do not infer clusters with AI.
 - Preserve all visible article anchors per card in DOM order; never silently truncate to four. If provider response limits the extraction, expose the limitation in snapshot metadata/UI.
 - Validate URLs, card ordering, non-empty lead stories, and publisher/date metadata.
 - Fail the capture without saving a success snapshot when extraction does not satisfy the schema.
 - Capture each feed independently. Refresh creates a new immutable snapshot; it does not overwrite historical snapshots.
-- Use no SocioAPI credits. Firecrawl usage is user-triggered and must be disclosed before capture.
+- Use no SocioAPI or Firecrawl credits. Decodo usage is user-triggered and must be disclosed before capture.
 
 ## Acceptance criteria
-1. The three tabs load their own latest snapshots independently.
+1. Indonesia loads its own latest snapshot; Dunia and Bisnis remain disabled until Indonesia validation succeeds.
 2. Refreshing one feed does not overwrite another feed's snapshot.
 3. Card boundaries and order match the captured Google News page.
 4. Lead and related article order is preserved.

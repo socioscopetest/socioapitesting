@@ -7,11 +7,13 @@
 - `/digest-apify`: existing Apify QA workspace; retained unchanged.
 
 ## Source responsibilities
-- Google News Business SERP: live browser extraction through the existing authenticated Firecrawl server function. It preserves Google News story-card boundaries, lead article, and the first two related articles; the stored cluster URL opens the remaining perspectives in Google News. Automatic expansion of every additional perspective is a follow-up.
-- Apify Article Store: import from the existing `apify_digest_articles` table. The current stored rows are QA-only, so the UI labels them QA and does not represent them as production-approved.
+- Digest Step 2 Google News: three user-triggered feeds (Indonesia, Dunia, Bisnis) are captured independently through the authenticated server-side Firecrawl Browser integration. Native card boundaries, card order, lead article, related-source order, publisher, publication time, image, and more-coverage URL are preserved. No Gemini clustering and no four-source cap; extractor schema supports up to 40 visible articles per native card and records this provider limit in snapshot metadata. Snapshots are immutable and feed-specific.
+- Google News snapshots use `digest_google_news_snapshots`, `digest_google_news_cards`, and `digest_google_news_articles`; selections import idempotently into the edition's `digest_articles` Article Pool while retaining source provenance. The existing category/topic editorial controls remain below the Step 2 source cards so the current confirmation and generation contract stays intact.\n- Apify Article Store: import from the existing `apify_digest_articles` table. The current stored rows are QA-only, so the UI labels them QA and does not represent them as production-approved.
 - SocioAPI News: import from the user's saved `monitoring_searches` rows where platform=news and action=search_post. This import does not issue a new SocioAPI request or spend SocioAPI credits.
 - Manual URL: Firecrawl server extraction for title and article text. The API key is server-only.
-- Uploaded PDF/DOCX/TXT: stored in a private Supabase Storage bucket with per-user folder policies. The current UI records file metadata; text extraction for uploaded PDF/DOCX is not yet implemented.
+- Manual URL intake: bulk URL paste, server-side Firecrawl extraction, metadata capture, canonical URL duplicate warnings, and user choice to reuse the existing article or save a separate copy.
+- Manual file intake: multi-file private upload for PDF/DOCX/TXT/JPG/PNG/WEBP (20 MB each), queue/status tracking, PDF text extraction with OCR fallback, DOCX text extraction, image OCR, file-hash duplicate warnings, View/Edit metadata, Retry extraction/Re-upload, and delete from the intake queue. Extraction runs server-side through Firecrawl using a short-lived signed URL; the Firecrawl key is never sent to the browser. PDF parsing is capped at 100 pages per file. Upload and processing states use an indeterminate progress indicator (not a fabricated byte percentage) because the current Supabase Storage upload client does not expose per-byte progress callbacks.
+- Manual intake records are stored in `digest_article_intake`; successfully extracted/accepted records link to `digest_articles`. Removing an intake item does not delete an article already used elsewhere.
 
 ## Editorial rules
 1. One edition requires at least 3 categories.
@@ -23,10 +25,10 @@
 7. Regeneration accepts editorial feedback and creates a new generation run.
 
 ## Database
-The three Supabase migrations create:
+The Supabase migrations create:
 - `digest_editions`, `digest_categories`, `digest_topics`
 - `digest_articles`, `digest_topic_sources`
-- `digest_source_domains`, `digest_generation_runs`
+- `digest_source_domains`, `digest_generation_runs`, `digest_article_intake`
 - Private `digest-source-files` Storage bucket
 
 RLS isolates records by `auth.uid()`. Composite ownership foreign keys prevent a user's topic-source link from pointing at another user's article/topic.
@@ -44,7 +46,7 @@ All Gemini features use the shared server-side client in `src/integrations/gemin
 For Preview testing, ensure these variables are available to the feature branch. Existing branch-scoped Preview variables do not automatically apply to a different Git branch.
 
 ## Known follow-ups
-- PDF/DOCX text extraction and parsing after upload.
+- Optional extraction quality review for unusual layouts, encrypted PDFs, and low-resolution images.
 - WYSIWYG editor, DOCX/PDF export, clipboard export and autosave debounce.
 - Drag-and-drop TOC ordering.
 - Apify production environment promotion policy; QA rows remain explicitly labeled.

@@ -168,19 +168,50 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
     if (editionError || !edition) throw new Error('Edisi Digest tidak ditemukan atau bukan milik pengguna.');
 
     const sourceUrl = INDONESIA_FEED_URL;
-    const response = await fetch('https://data.decodo.com/v1/scrape', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ url: sourceUrl, headless: 'html' }),
-      signal: AbortSignal.timeout(90000),
-      cache: 'no-store',
-    });
-    const payload = await response.json().catch(() => ({})) as Record<string, any>;
-    if (!response.ok) throw new Error(String(payload.message || payload.error || `Decodo HTTP ${response.status}`).slice(0, 300));
-    const result = Array.isArray(payload.results) ? payload.results[0] : payload;
+    // Decodo returns the target page inside results[0].content. A top-level
+    // status=failed with 612/613 can have no results at all; retry once with
+    // the opposite rendering mode before reporting a useful diagnostic.
+    // Match the verified Decodo Playground request: premium proxy pool
+    // plus rendered HTML. Keep the fallback on the same proxy pool.
+    const attempts: Array<Record<string, string>> = [
+      { url: sourceUrl, proxy_pool: 'premium', headless: 'html' },
+      { url: sourceUrl, proxy_pool: 'premium' },
+    ];
+    let result: Record<string, any> | null = null;
+    let payload: Record<string, any> = {};
+    let responseStatus = 0;
+    for (const requestBody of attempts) {
+      const response = await fetch('https://data.decodo.com/v1/scrape', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(90000),
+        cache: 'no-store',
+      });
+      responseStatus = response.status;
+      const responseText = await response.text();
+      try { payload = JSON.parse(responseText) as Record<string, any>; }
+      catch { payload = { message: responseText.slice(0, 240) }; }
+      if (!response.ok) {
+        throw new Error(String(payload.message || payload.error || `Decodo HTTP ${response.status}`).slice(0, 300));
+      }
+      result = Array.isArray(payload.results) ? (payload.results[0] ?? null) : null;
+      const content = typeof result?.content === 'string' ? result.content : typeof result?.html === 'string' ? result.html : '';
+      const targetStatus = Number(result?.status_code ?? 0);
+      if (content && (!targetStatus || targetStatus < 400)) break;
+      const apiStatus = Number(payload.status_code ?? 0);
+      if (apiStatus !== 612 && apiStatus !== 613 && targetStatus < 400) break;
+      result = null;
+    }
     const html = typeof result?.content === 'string' ? result.content : typeof result?.html === 'string' ? result.html : '';
-    if (!html || (result?.status_code && Number(result.status_code) >= 400)) {
-      throw new Error('Decodo tidak mengembalikan HTML halaman Google News yang berhasil dirender. Periksa format respons dan pengaturan Web Data API.');
+    if (!html || Number(result?.status_code ?? 0) >= 400) {
+      const code = payload.status_code ?? result?.status_code ?? responseStatus;
+      const message = String(payload.message ?? payload.error ?? '');
+      const taskId = String(payload.task_id ?? result?.task_id ?? '');
+      const responseType = String(result?.type ?? 'unavailable');
+      throw new Error(
+        `Decodo gagal mengambil konten Google News (code ${code || 'unknown'}, type ${responseType}). ${message.slice(0, 180)} ${taskId ? `Task: ${taskId}.` : ''} Periksa status task di Decodo; API HTTP ${responseStatus} tidak selalu berarti halaman target berhasil.`.trim(),
+      );
     }
 
     const parsed = extractNativeCards(html, sourceUrl);

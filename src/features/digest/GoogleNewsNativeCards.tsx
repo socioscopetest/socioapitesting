@@ -4,7 +4,7 @@ import { fetchDigestGoogleNewsSnapshot } from './google-news.functions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { RefreshCw, ExternalLink, Newspaper, CheckSquare, Square } from 'lucide-react';
+import { RefreshCw, ExternalLink, Newspaper, CheckSquare } from 'lucide-react';
 
 type Feed='indonesia'|'dunia'|'bisnis';
 type Snapshot={id:string;feed_key:Feed;fetched_at:string;total_cards:number;total_articles:number;status:string;extraction_metadata:Record<string,any>};
@@ -42,12 +42,13 @@ export function GoogleNewsNativeCards({editionId,onImported}:{editionId:string;o
   useEffect(()=>{void load(feed).catch(cause=>setError(cause instanceof Error?cause.message:'Gagal memuat snapshot.'));},[editionId,feed]);
 
   async function capture() {
+    if(feed!=='indonesia'){setError('Feed Dunia dan Bisnis belum diaktifkan.');return;}
     if(!window.confirm('Ambil feed Google News Indonesia secara live menggunakan Decodo Web Data API? Penggunaan kuota Decodo mungkin dikenakan biaya sesuai paket akun.')) return;
     setBusy(true);setError('');setNotice('');
     try {
       const result=await fetchDigestGoogleNewsSnapshot({data:{editionId,feed,confirmCredits:true}});
       await load(feed);
-      setNotice(`Snapshot ${feedLabels[feed]} tersimpan: ${result.cardCount} kartu dan ${result.articleCount} sumber.${result.creditsUsed==null?'':' Provider: Decodo Web Data API. '+result.creditsUsed+'.'}`);
+      setNotice(`Snapshot ${feedLabels[feed]} tersimpan melalui Decodo Web Data API: ${result.cardCount} kartu dan ${result.articleCount} sumber.`);
     } catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengambil Google News.');}
     finally{setBusy(false);}
   }

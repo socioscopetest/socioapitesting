@@ -82,7 +82,7 @@ export async function generateGeminiText(options: GeminiTextOptions): Promise<Ge
   const body: JsonRecord = {
     model,
     input: options.prompt,
-    response_format: { type: 'text', mime_type: 'application/json' },
+    response_format: [{ type: 'text', mime_type: 'application/json' }],
     store: false,
   };
   if (options.systemInstruction?.trim()) body['system_instruction'] = options.systemInstruction.trim();

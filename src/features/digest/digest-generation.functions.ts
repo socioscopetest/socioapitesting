@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { assertGeminiConfigured, generateGeminiText, getGeminiModel } from '@/integrations/gemini';
 
 const inputSchema = z.object({ editionId: z.string().uuid(), feedback: z.string().max(4000).optional() });
 const generatedSchema = z.object({
@@ -16,10 +17,8 @@ export const generateConfirmedDigest = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const apiKey = process.env['GEMINI_API_KEY']?.trim();
-    const model = process.env['GEMINI_MODEL']?.trim() || 'gemini-3.5-flash-lite';
-    if (!apiKey) throw new Error('GEMINI_API_KEY belum tersedia pada environment server.');
-    if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('GEMINI_MODEL tidak valid.');
+    const model = getGeminiModel();
+    assertGeminiConfigured();
 
     const db = context.supabase as any;
     const userId = context.userId;
@@ -80,15 +79,7 @@ export const generateConfirmedDigest = createServerFn({ method: 'POST' })
         data.feedback ? `Arahan revisi pengguna: ${data.feedback}` : '',
         JSON.stringify(sourcePayload),
       ].filter(Boolean).join('\n\n');
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
-        signal: AbortSignal.timeout(90000), cache: 'no-store',
-      });
-      const payload = await response.json().catch(() => null) as Record<string, any> | null;
-      if (!response.ok) throw new Error(typeof payload?.['error']?.message === 'string' ? payload['error'].message.slice(0,500) : `Gemini HTTP ${response.status}`);
-      const text = payload?.['candidates']?.[0]?.content?.parts?.map((part: any) => part.text ?? '').join('');
-      if (typeof text !== 'string' || !text.trim()) throw new Error('Gemini tidak mengembalikan konten JSON.');
+      const { text } = await generateGeminiText({ prompt, timeoutMs: 90000 });
       const parsed = generatedSchema.parse(JSON.parse(text));
       if (parsed.topics.length !== (topics ?? []).length) throw new Error('Hasil AI tidak mencakup seluruh Topik Ide Pokok.');
       const generatedTopicIds = new Set(parsed.topics.map(item => item.topicId));

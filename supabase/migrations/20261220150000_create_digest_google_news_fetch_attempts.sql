@@ -24,4 +24,8 @@ drop policy if exists "Users read own digest Google News fetch attempts" on publ
 create policy "Users read own digest Google News fetch attempts"
   on public.digest_google_news_fetch_attempts for select to authenticated
   using (user_id = auth.uid());
-grant select on public.digest_google_news_fetch_attempts to authenticated;
+drop policy if exists "Users insert own digest Google News fetch attempts" on public.digest_google_news_fetch_attempts;
+create policy "Users insert own digest Google News fetch attempts"
+  on public.digest_google_news_fetch_attempts for insert to authenticated
+  with check (user_id = auth.uid());
+grant select, insert on public.digest_google_news_fetch_attempts to authenticated;

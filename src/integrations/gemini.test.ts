@@ -47,7 +47,7 @@ describe('shared Gemini Interactions client', () => {
       model: 'gemini-3.5-flash-lite',
       input: 'Return JSON.',
       system_instruction: 'Be concise.',
-      response_format: { type: 'text', mime_type: 'application/json' },
+      response_format: [{ type: 'text', mime_type: 'application/json' }],
       generation_config: { max_output_tokens: 128 },
       store: false,
     });

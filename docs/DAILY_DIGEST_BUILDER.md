@@ -12,7 +12,7 @@
 - SocioAPI News: import from the user's saved `monitoring_searches` rows where platform=news and action=search_post. This import does not issue a new SocioAPI request or spend SocioAPI credits.
 - Manual URL: Firecrawl server extraction for title and article text. The API key is server-only.
 - Manual URL intake: bulk URL paste, server-side Firecrawl extraction, metadata capture, canonical URL duplicate warnings, and user choice to reuse the existing article or save a separate copy.
-- Manual file intake: multi-file private upload for PDF/DOCX/TXT/JPG/PNG/WEBP (20 MB each), queue/status tracking, TXT text extraction, file-hash duplicate warnings, View/Edit metadata, Retry/Re-upload, and delete from the intake queue. PDF/DOCX/image OCR extraction is not yet enabled; those files remain `needs_review` until content is extracted by a later parser/OCR integration or entered in Edit. Upload and processing states use an indeterminate progress indicator (not a fabricated byte percentage) because the current Supabase Storage upload client does not expose per-byte progress callbacks.
+- Manual file intake: multi-file private upload for PDF/DOCX/TXT/JPG/PNG/WEBP (20 MB each), queue/status tracking, PDF text extraction with OCR fallback, DOCX text extraction, image OCR, file-hash duplicate warnings, View/Edit metadata, Retry extraction/Re-upload, and delete from the intake queue. Extraction runs server-side through Firecrawl using a short-lived signed URL; the Firecrawl key is never sent to the browser. PDF parsing is capped at 100 pages per file. Upload and processing states use an indeterminate progress indicator (not a fabricated byte percentage) because the current Supabase Storage upload client does not expose per-byte progress callbacks.
 - Manual intake records are stored in `digest_article_intake`; successfully extracted/accepted records link to `digest_articles`. Removing an intake item does not delete an article already used elsewhere.
 
 ## Editorial rules
@@ -46,7 +46,7 @@ All Gemini features use the shared server-side client in `src/integrations/gemin
 For Preview testing, ensure these variables are available to the feature branch. Existing branch-scoped Preview variables do not automatically apply to a different Git branch.
 
 ## Known follow-ups
-- PDF/DOCX/image text extraction and OCR after upload.
+- Optional extraction quality review for unusual layouts, encrypted PDFs, and low-resolution images.
 - WYSIWYG editor, DOCX/PDF export, clipboard export and autosave debounce.
 - Drag-and-drop TOC ordering.
 - Apify production environment promotion policy; QA rows remain explicitly labeled.

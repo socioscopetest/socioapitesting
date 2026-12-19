@@ -43,6 +43,8 @@ export const fetchDigestArticle = createServerFn({ method: 'POST' })
       content: markdown.slice(0,40000),
       publishedAt: typeof metadata['publishedTime'] === 'string' ? metadata['publishedTime'] : null,
       imageUrl: typeof metadata['ogImage'] === 'string' ? metadata['ogImage'] : null,
+      publisher: typeof metadata['ogSiteName'] === 'string' ? metadata['ogSiteName'].slice(0, 300) : typeof metadata['siteName'] === 'string' ? metadata['siteName'].slice(0, 300) : null,
+      author: typeof metadata['author'] === 'string' ? metadata['author'].slice(0, 300) : null,
       creditsUsed: payload?.['creditsUsed'] ?? page?.['creditsUsed'] ?? null,
     };
   });

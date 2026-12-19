@@ -1,6 +1,7 @@
+create unique index if not exists digest_editions_id_user_id_uidx on public.digest_editions(id,user_id);
 create table if not exists public.digest_article_intake (
  id uuid primary key default gen_random_uuid(),
- edition_id uuid not null references public.digest_editions(id) on delete cascade,
+ edition_id uuid not null,
  user_id uuid not null references auth.users(id) on delete cascade,
  source_kind text not null check(source_kind in ('url','file')),
  source_url text, file_name text, mime_type text, file_size bigint, storage_path text,
@@ -9,7 +10,8 @@ create table if not exists public.digest_article_intake (
  article_id uuid references public.digest_articles(id) on delete set null,
  duplicate_article_id uuid references public.digest_articles(id) on delete set null,
  extracted_metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(extracted_metadata)='object'),
- error_message text, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+ error_message text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+ constraint digest_article_intake_edition_owner_fk foreign key(edition_id,user_id) references public.digest_editions(id,user_id) on delete cascade
 );
 create index if not exists digest_article_intake_edition_created_idx on public.digest_article_intake(edition_id,created_at desc);
 create index if not exists digest_article_intake_user_status_idx on public.digest_article_intake(user_id,status);

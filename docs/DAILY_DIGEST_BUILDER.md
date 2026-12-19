@@ -39,6 +39,8 @@ Server-side secrets only:
 - `GEMINI_API_KEY`: required for AI generation.
 - `GEMINI_MODEL`: optional; defaults to `gemini-3.5-flash-lite`.
 
+All Gemini features use the shared server-side client in `src/integrations/gemini.ts`, which calls the Gemini Interactions API with `store: false`. Digest prompts, validation schemas, editorial checks, database writes, and regeneration behavior remain feature-owned and unchanged.
+
 For Preview testing, ensure these variables are available to the feature branch. Existing branch-scoped Preview variables do not automatically apply to a different Git branch.
 
 ## Known follow-ups

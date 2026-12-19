@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { asRecord, buildSearchUrl, creditsUsed } from '@/features/monitoring/data';
 import { parseDigestPublishedDate } from './date-window';
+import { assertGeminiConfigured, generateGeminiText, getGeminiModel } from '@/integrations/gemini';
 
 const discoverSchema = z.object({
   queryIds: z.array(z.string().min(1).max(80)).min(1).max(5),
@@ -35,10 +36,8 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
     const userId = context.userId;
     const apiKey = process.env['SOCIOAPI_API_KEY']?.trim();
     if (!apiKey) throw new Error('SOCIOAPI_API_KEY belum tersedia di environment server.');
-    const geminiKey = process.env['GEMINI_API_KEY']?.trim();
-    const model = process.env['GEMINI_MODEL']?.trim() || 'gemini-3.5-flash-lite';
-    if (!geminiKey) throw new Error('GEMINI_API_KEY belum tersedia di environment server.');
-    if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('GEMINI_MODEL tidak valid.');
+    const model = getGeminiModel();
+    assertGeminiConfigured();
 
     const { data: edition, error: editionError } = await db.from('digest_editions')
       .select('id,user_id').eq('id', data.editionId).eq('user_id', userId).single();
@@ -139,15 +138,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         'Kategori yang diizinkan: ' + JSON.stringify(allowedCategories),
         'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item['title'], publisher: item['publisher'], domain: item['domain'], publishedAt: item['published_at'], snippet: item['snippet'], query: item['source_query_id'] }))),
       ].join('\n\n');
-      const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } }),
-        signal: AbortSignal.timeout(90000), cache: 'no-store',
-      });
-      const aiPayload = await aiResponse.json().catch(() => null) as Record<string, any> | null;
-      if (!aiResponse.ok) throw new Error(typeof aiPayload?.['error']?.message === 'string' ? aiPayload['error'].message.slice(0, 300) : `Gemini HTTP ${aiResponse.status}`);
-      const outputText = aiPayload?.['candidates']?.[0]?.content?.parts?.map((part: any) => part.text ?? '').join('');
-      if (typeof outputText !== 'string' || !outputText.trim()) throw new Error('Gemini tidak menghasilkan hasil clustering JSON.');
+      const { text: outputText } = await generateGeminiText({ prompt, timeoutMs: 90000 });
       const parsed = JSON.parse(outputText);
       if (!Array.isArray(parsed.topics)) throw new Error('Format clustering Gemini tidak valid.');
 

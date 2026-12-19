@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { asRecord, getItems } from './data';
+import { assertGeminiConfigured, generateGeminiText, getGeminiModel, GeminiApiError } from '@/integrations/gemini';
 
 const inputSchema = z.object({ toolId: z.string().uuid() });
 
@@ -35,14 +36,11 @@ function postText(item: Record<string, unknown>): string {
     .map(value => value.trim()).filter(Boolean).join(' ').slice(0, 1400);
 }
 
-function safeGeminiError(status: number, body: unknown): string {
-  const root = asRecord(body);
-  const error = asRecord(root['error']);
-  const message = typeof error['message'] === 'string' ? error['message'] : '';
-  if (status === 429) return 'Kuota gratis Gemini sedang habis atau mencapai batas permintaan. Coba lagi nanti.';
+function safeGeminiError(status: number, providerMessage: string): string {
+  if (status === 429) return 'Kuota Gemini sedang habis atau mencapai batas permintaan. Coba lagi nanti.';
   if (status === 401 || status === 403) return 'Gemini menolak API key. Periksa GEMINI_API_KEY pada Environment Variables Vercel.';
   if (status >= 500) return 'Layanan Gemini sedang mengalami gangguan. Coba lagi beberapa saat.';
-  return message ? `Gemini menolak permintaan: ${message.slice(0, 240)}` : `Gemini merespons HTTP ${status}.`;
+  return providerMessage ? `Gemini menolak permintaan: ${providerMessage.slice(0, 240)}` : `Gemini merespons HTTP ${status}.`;
 }
 
 /** AI analysis uses only saved monitoring rows owned by the authenticated user. No SocioAPI endpoint is called. */
@@ -50,10 +48,8 @@ export const analyzeCustomToolWithGemini = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(async ({ data, context }): Promise<GeminiAnalysisResult> => {
-    const apiKey = process.env['GEMINI_API_KEY']?.trim();
-    if (!apiKey) throw new Error('GEMINI_API_KEY belum dipasang di Vercel Environment Variables.');
-    const model = (process.env['GEMINI_MODEL'] || 'gemini-3.5-flash-lite').trim();
-    if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) throw new Error('Konfigurasi GEMINI_MODEL tidak valid.');
+    const model = getGeminiModel();
+    assertGeminiConfigured();
 
     const { data: tool, error: toolError } = await context.supabase
       .from('custom_tools')
@@ -120,33 +116,21 @@ export const analyzeCustomToolWithGemini = createServerFn({ method: 'POST' })
       JSON.stringify(records),
     ].join('\n\n');
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    let response: Response;
+    let generatedText: string;
     try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: 'Anda adalah analis social intelligence yang akurat, hati-hati, dan transparan.' }] },
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 2200 },
-        }),
-        signal: AbortSignal.timeout(45000),
-        cache: 'no-store',
+      const result = await generateGeminiText({
+        prompt,
+        systemInstruction: 'Anda adalah analis social intelligence yang akurat, hati-hati, dan transparan.',
+        maxOutputTokens: 2200,
+        timeoutMs: 45000,
       });
+      generatedText = result.text;
     } catch (cause) {
-      console.error('Gemini upstream request failed:', cause instanceof Error ? cause.name : 'unknown');
-      throw new Error('Server tidak dapat menjangkau Gemini API. Periksa koneksi server atau coba lagi.');
+      if (cause instanceof GeminiApiError) {
+        throw new Error(safeGeminiError(cause.status, cause.providerMessage));
+      }
+      throw cause;
     }
-
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(safeGeminiError(response.status, body));
-    const candidates = asRecord(body)['candidates'];
-    const candidate = Array.isArray(candidates) ? asRecord(candidates[0]) : {};
-    const content = asRecord(candidate['content']);
-    const parts = Array.isArray(content['parts']) ? content['parts'] : [];
-    const generatedText = parts.map(part => asRecord(part)['text']).find(value => typeof value === 'string');
-    if (typeof generatedText !== 'string') throw new Error('Gemini tidak mengembalikan hasil analisis dalam format yang dapat dibaca.');
     let parsed: unknown;
     try { parsed = JSON.parse(generatedText); } catch { throw new Error('Respons Gemini bukan JSON valid. Silakan ulangi analisis.'); }
     const result = analysisSchema.safeParse(parsed);

@@ -42,10 +42,10 @@ Configure secrets in Vercel Project Settings, not in Git:
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` — browser-safe Supabase connection
 - `APIFY_API_TOKEN` — server-only Apify credential for Daily Digest
 - `FIRECRAWL_API_KEY` — server-only browser extraction credential; QA use should remain in Preview
-- `GEMINI_API_KEY` — server-only Gemini credential for Custom Tools
-- `GEMINI_MODEL` — optional model selection
+- `GEMINI_API_KEY` — server-only Gemini credential shared by Digest Generation, Topic Discovery, and Custom Tools
+- `GEMINI_MODEL` — optional shared model override; defaults to `gemini-3.5-flash-lite`
 
-Never use `VITE_*` for provider secrets. Never commit real secret values, service-role keys, or database passwords.
+All three AI features call the shared server-only Gemini Interactions client (`/v1beta/interactions`) with stateless requests (`store: false`). Keep provider credentials server-side; never use `VITE_*` for provider secrets. Never commit real secret values, service-role keys, or database passwords.
 
 ## Database changes
 

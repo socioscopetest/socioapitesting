@@ -10,7 +10,7 @@ import { ManualArticleIntake } from '@/features/digest/ManualArticleIntake';
 import { CheckCircle2, Circle, Plus, Sparkles } from 'lucide-react';
 
 export const Route = createFileRoute('/digest-builder')({
-  head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Bangun Daily Executive Digest dari Topic Cards SocioAPI News dan sumber berita terkurasi.' }] }),
+  head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Kelola sumber berita manual dan hasil discovery untuk Daily Executive Digest.' }] }),
   component: DigestBuilderPage,
 });
 

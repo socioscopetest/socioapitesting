@@ -11,7 +11,9 @@
 - Apify Article Store: import from the existing `apify_digest_articles` table. The current stored rows are QA-only, so the UI labels them QA and does not represent them as production-approved.
 - SocioAPI News: import from the user's saved `monitoring_searches` rows where platform=news and action=search_post. This import does not issue a new SocioAPI request or spend SocioAPI credits.
 - Manual URL: Firecrawl server extraction for title and article text. The API key is server-only.
-- Uploaded PDF/DOCX/TXT: stored in a private Supabase Storage bucket with per-user folder policies. The current UI records file metadata; text extraction for uploaded PDF/DOCX is not yet implemented.
+- Manual URL intake: bulk URL paste, server-side Firecrawl extraction, metadata capture, canonical URL duplicate warnings, and user choice to reuse the existing article or save a separate copy.
+- Manual file intake: multi-file private upload for PDF/DOCX/TXT/JPG/PNG/WEBP (20 MB each), queue/status tracking, TXT text extraction, file-hash duplicate warnings, View/Edit metadata, Retry/Re-upload, and delete from the intake queue. PDF/DOCX/image OCR extraction is not yet enabled; those files remain `needs_review` until content is extracted by a later parser/OCR integration or entered in Edit.
+- Manual intake records are stored in `digest_article_intake`; successfully extracted/accepted records link to `digest_articles`. Removing an intake item does not delete an article already used elsewhere.
 
 ## Editorial rules
 1. One edition requires at least 3 categories.
@@ -23,10 +25,10 @@
 7. Regeneration accepts editorial feedback and creates a new generation run.
 
 ## Database
-The three Supabase migrations create:
+The Supabase migrations create:
 - `digest_editions`, `digest_categories`, `digest_topics`
 - `digest_articles`, `digest_topic_sources`
-- `digest_source_domains`, `digest_generation_runs`
+- `digest_source_domains`, `digest_generation_runs`, `digest_article_intake`
 - Private `digest-source-files` Storage bucket
 
 RLS isolates records by `auth.uid()`. Composite ownership foreign keys prevent a user's topic-source link from pointing at another user's article/topic.
@@ -44,7 +46,7 @@ All Gemini features use the shared server-side client in `src/integrations/gemin
 For Preview testing, ensure these variables are available to the feature branch. Existing branch-scoped Preview variables do not automatically apply to a different Git branch.
 
 ## Known follow-ups
-- PDF/DOCX text extraction and parsing after upload.
+- PDF/DOCX/image text extraction and OCR after upload.
 - WYSIWYG editor, DOCX/PDF export, clipboard export and autosave debounce.
 - Drag-and-drop TOC ordering.
 - Apify production environment promotion policy; QA rows remain explicitly labeled.

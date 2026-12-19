@@ -171,9 +171,11 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
     // Decodo returns the target page inside results[0].content. A top-level
     // status=failed with 612/613 can have no results at all; retry once with
     // the opposite rendering mode before reporting a useful diagnostic.
+    // Match the verified Decodo Playground request: premium proxy pool
+    // plus rendered HTML. Keep the fallback on the same proxy pool.
     const attempts: Array<Record<string, string>> = [
-      { url: sourceUrl, headless: 'html' },
-      { url: sourceUrl },
+      { url: sourceUrl, proxy_pool: 'premium', headless: 'html' },
+      { url: sourceUrl, proxy_pool: 'premium' },
     ];
     let result: Record<string, any> | null = null;
     let payload: Record<string, any> = {};

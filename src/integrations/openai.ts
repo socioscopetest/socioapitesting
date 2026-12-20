@@ -111,15 +111,22 @@ export async function generateOpenAIJson<T = unknown>(
     throw new Error(`OpenAI belum menyelesaikan generasi (status: ${details}). Coba lagi.`);
   }
 
+  const output = Array.isArray(payload['output']) ? payload['output'] : [];
+  const outputParts = output.flatMap(item => {
+    const message = asRecord(item);
+    return message['type'] === 'message' && Array.isArray(message['content'])
+      ? message['content']
+      : [];
+  });
   const outputText = typeof payload['output_text'] === 'string'
     ? payload['output_text'].trim()
-    : '';
+    : outputParts
+      .filter(part => asRecord(part)['type'] === 'output_text')
+      .map(part => String(asRecord(part)['text'] ?? ''))
+      .join('')
+      .trim();
   if (!outputText) {
-    const output = Array.isArray(payload['output']) ? payload['output'] : [];
-    const refusal = output.flatMap(item => {
-      const content = asRecord(item)['content'];
-      return Array.isArray(content) ? content : [];
-    }).find(part => asRecord(part)['type'] === 'refusal');
+    const refusal = outputParts.find(part => asRecord(part)['type'] === 'refusal');
     if (refusal) throw new Error('OpenAI menolak membuat naskah dari permintaan ini.');
     throw new Error('OpenAI Responses API tidak mengembalikan teks hasil.');
   }

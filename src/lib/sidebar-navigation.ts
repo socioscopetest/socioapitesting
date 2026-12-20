@@ -5,6 +5,9 @@ export const PRIMARY_SIDEBAR_ITEMS = [
   { to: '/saved-searches', label: 'Saved searches', icon: Bookmark },
   { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
   { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
+] as const;
+
+export const DAILY_DIGEST_ITEMS = [
   { to: '/daily-digest', label: 'SocioAPI News Discovery', icon: Newspaper },
   { to: '/digest-builder', label: 'Digest Builder', icon: FileText },
   { to: '/digest-data', label: 'Digest Data', icon: Database },
@@ -36,7 +39,7 @@ export function getRouteSidebarKey(pathname: string): string {
   if (normalized === '/custom-tools-research' || normalized.startsWith('/custom-tools-research/')) {
     return 'route:/custom-tools';
   }
-  const routes = [...PRIMARY_SIDEBAR_ITEMS.map(item => item.to), '/docs', '/radio-station-list', '/tv-station-list'];
+  const routes = [...PRIMARY_SIDEBAR_ITEMS.map(item => item.to), ...DAILY_DIGEST_ITEMS.map(item => item.to), '/docs', '/radio-station-list', '/tv-station-list'];
   const route = routes
     .filter(candidate => candidate === '/' ? normalized === '/' : normalized === candidate || normalized.startsWith(candidate + '/'))
     .sort((a, b) => b.length - a.length)[0] ?? normalized;

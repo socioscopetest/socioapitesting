@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PRIMARY_SIDEBAR_ITEMS,
+  DAILY_DIGEST_ITEMS,
   getDashboardSidebarKey,
   getRouteSidebarKey,
   isSidebarItemActive,
@@ -53,6 +54,18 @@ describe('central sidebar navigation state', () => {
       const active = PRIMARY_SIDEBAR_ITEMS.filter(item => isSidebarItemActive(key, `route:${item.to}`));
       expect(active.map(item => item.to)).toEqual([selected.to]);
     }
+  });
+
+  it('groups all digest pages under the Daily Digest navigation parent', () => {
+    for (const item of DAILY_DIGEST_ITEMS) {
+      const key = getRouteSidebarKey(item.to);
+      expect(isSidebarItemActive(key, `route:${item.to}`)).toBe(true);
+      expect(DAILY_DIGEST_ITEMS.some(candidate => isSidebarItemActive(key, `route:${candidate.to}`))).toBe(true);
+      expect(isSidebarItemActive(key, 'route:/custom-tools')).toBe(false);
+    }
+    expect(DAILY_DIGEST_ITEMS.map(item => item.label)).toEqual([
+      'SocioAPI News Discovery', 'Digest Builder', 'Digest Data',
+    ]);
   });
 
   it('keeps station lists and documentation separate from Dashboard', () => {

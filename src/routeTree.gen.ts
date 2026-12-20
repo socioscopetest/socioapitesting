@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiTestingRouteImport } from './routes/api-testing'
 import { Route as CustomToolsRouteImport } from './routes/custom-tools'
+import { Route as CustomToolsResearchRouteImport } from './routes/custom-tools-research'
 import { Route as DailyDigestRouteImport } from './routes/daily-digest'
 import { Route as DigestApifyRouteImport } from './routes/digest-apify'
 import { Route as DigestBuilderRouteImport } from './routes/digest-builder'
@@ -34,6 +35,11 @@ const ApiTestingRoute = ApiTestingRouteImport.update({
 const CustomToolsRoute = CustomToolsRouteImport.update({
   id: '/custom-tools',
   path: '/custom-tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomToolsResearchRoute = CustomToolsResearchRouteImport.update({
+  id: '/custom-tools-research',
+  path: '/custom-tools-research',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DailyDigestRoute = DailyDigestRouteImport.update({
@@ -81,6 +87,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api-testing': typeof ApiTestingRoute
   '/custom-tools': typeof CustomToolsRoute
+  '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/custom-tools-research': typeof CustomToolsResearchRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -94,6 +102,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api-testing': typeof ApiTestingRoute
   '/custom-tools': typeof CustomToolsRoute
+  '/custom-tools-research': typeof CustomToolsResearchRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -123,6 +132,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api-testing'
     | '/custom-tools'
+    | '/custom-tools-research'
     | '/daily-digest'
     | '/digest-apify'
     | '/digest-builder'
@@ -163,6 +173,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiTestingRoute: typeof ApiTestingRoute
   CustomToolsRoute: typeof CustomToolsRoute
+  CustomToolsResearchRoute: typeof CustomToolsResearchRoute
   DailyDigestRoute: typeof DailyDigestRoute
   DigestApifyRoute: typeof DigestApifyRoute
   DigestBuilderRoute: typeof DigestBuilderRoute
@@ -194,6 +205,13 @@ declare module '@tanstack/react-router' {
       path: '/custom-tools'
       fullPath: '/custom-tools'
       preLoaderRoute: typeof CustomToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/custom-tools-research': {
+      id: '/custom-tools-research'
+      path: '/custom-tools-research'
+      fullPath: '/custom-tools-research'
+      preLoaderRoute: typeof CustomToolsResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/daily-digest': {
@@ -259,6 +277,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiTestingRoute: ApiTestingRoute,
   CustomToolsRoute: CustomToolsRoute,
+  CustomToolsResearchRoute: CustomToolsResearchRoute,
   DailyDigestRoute: DailyDigestRoute,
   DigestApifyRoute: DigestApifyRoute,
   DigestBuilderRoute: DigestBuilderRoute,

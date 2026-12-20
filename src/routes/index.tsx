@@ -353,7 +353,7 @@ function Index() {
         <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
         <div className="sidebar-source-count">9 supported sources</div>
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:tiktok') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('tiktok', 'search_post')} disabled={loading}><Music2 size={16}/><span>TikTok</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'tiktok' && <div className="sidebar-platform-submenu" aria-label="Menu TikTok">
+        {platform === 'tiktok' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu TikTok">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
@@ -361,7 +361,7 @@ function Index() {
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
         </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:instagram') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('instagram', 'search_post')} disabled={loading}><Instagram size={16}/><span>Instagram</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'instagram' && <div className="sidebar-platform-submenu" aria-label="Menu Instagram">
+        {platform === 'instagram' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Instagram">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
@@ -369,7 +369,7 @@ function Index() {
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
         </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:facebook') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('facebook', 'search_post')} disabled={loading}><Facebook size={16}/><span>Facebook</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'facebook' && <div className="sidebar-platform-submenu" aria-label="Menu Facebook">
+        {platform === 'facebook' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Facebook">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
@@ -380,7 +380,7 @@ function Index() {
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_members_group') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_members_group')} disabled={loading}><Zap size={14}/><span>Request Members Group</span></Button>
         </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:youtube') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('youtube', 'search_post')} disabled={loading}><Youtube size={16}/><span>YouTube</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'youtube' && <div className="sidebar-platform-submenu" aria-label="Menu YouTube">
+        {platform === 'youtube' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu YouTube">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Channel / Profile</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
@@ -388,7 +388,7 @@ function Index() {
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
         </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:threads') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('threads', 'search_post')} disabled={loading}><AtSign size={16}/><span>Threads</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'threads' && <div className="sidebar-platform-submenu" aria-label="Menu Threads">
+        {platform === 'threads' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Threads">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
@@ -396,7 +396,7 @@ function Index() {
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
         </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:twitter') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('twitter', 'search_post')} disabled={loading}><AtSign size={16}/><span>X / Twitter</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'twitter' && <div className="sidebar-platform-submenu" aria-label="Menu X Twitter">
+        {platform === 'twitter' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu X Twitter">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
@@ -404,11 +404,11 @@ function Index() {
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
         </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:news') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('news', 'search_post')} disabled={loading}><Newspaper size={16}/><span>News</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'news' && <div className="sidebar-platform-submenu" aria-label="Menu News">
+        {platform === 'news' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu News">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('news', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Articles</span></Button>
         </div>}
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:tv') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('tv', 'search_post')} disabled={loading}><Radio size={16}/><span>TV Broadcast</span></Button>
-        {platform === 'tv' && <div className="sidebar-platform-submenu" aria-label="Menu TV Broadcast">
+        {platform === 'tv' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu TV Broadcast">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tv', 'search_post')} disabled={loading}><Radio size={14}/><span>Search Broadcast</span></Button>
         </div>}
         <div className="sidebar-platform-submenu" aria-label="TV Station List">
@@ -417,7 +417,7 @@ function Index() {
           </Link>
         </div>
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:radio') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('radio', 'search_post')} disabled={loading}><Radio size={16}/><span>Radio Broadcast</span></Button>
-        {platform === 'radio' && <div className="sidebar-platform-submenu" aria-label="Menu Radio Broadcast">
+        {platform === 'radio' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Radio Broadcast">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('radio', 'search_post')} disabled={loading}><Radio size={14}/><span>Search Broadcast</span></Button>
         </div>}
         <div className="sidebar-platform-submenu" aria-label="Radio Station List">
@@ -426,7 +426,7 @@ function Index() {
           </Link>
         </div>
         <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('core', 'search_post')} disabled={loading}><Layers size={16}/><span>SOCIOAPI Core</span></Button>
-        {platform === 'core' && <div className="sidebar-platform-submenu" aria-label="Menu SOCIOAPI Core">
+        {platform === 'core' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu SOCIOAPI Core">
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core:action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('core', 'search_post')} disabled={loading}><FileText size={14}/><span>Post Omnichannel</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core:action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('core', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Profile Omnichannel</span></Button>
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core:action:broadcast') ? 'sidebar-submenu-active' : ''}`} onClick={() => { changeMode('core', 'search_post'); setCoreBroadcastMode(true); }} disabled={loading}><Radio size={14}/><span>TV/Radio Broadcast</span></Button>

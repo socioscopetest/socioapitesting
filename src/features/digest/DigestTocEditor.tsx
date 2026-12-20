@@ -295,6 +295,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
         const categoryKey = suggestion.categoryKey;
         if (excludedNow.has('category:' + categoryKey)) continue;
         let category = workingCategories.find(item => item.ai_key === categoryKey || slug(item.name) === slug(suggestion.categoryName));
+        let createdCategory = false;
         if (!category) {
           const { data, error: insertError } = await db.from('digest_categories').insert({
             edition_id: editionId, user_id: userId, name: suggestion.categoryName,
@@ -303,10 +304,21 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
           if (insertError) throw insertError;
           category = { ...data, topics: [] } as Category;
           workingCategories.push(category);
+          createdCategory = true;
+        } else if (!category.ai_key) {
+          const { error: keyError } = await db.from('digest_categories').update({ ai_key: categoryKey }).eq('id', category.id);
+          if (keyError) throw keyError;
+          category.ai_key = categoryKey;
         }
+
         for (const topicSuggestion of suggestion.topics) {
           if (excludedNow.has('topic:' + topicSuggestion.topicKey)) continue;
           let topic = workingCategories.flatMap(item => item.topics).find(item => item.ai_key === topicSuggestion.topicKey || (slug(item.title) === slug(topicSuggestion.title) && item.category_id === category?.id));
+          const candidateArticleIds = topicSuggestion.articleIds.filter(articleId =>
+            !excludedNow.has('article:' + articleId)
+            && !workingCategories.some(item => item.topics.some(existing => existing.sources.some(source => source.id === articleId))),
+          );
+          if (!topic && candidateArticleIds.length === 0) continue;
           if (!topic) {
             const { data, error: insertError } = await db.from('digest_topics').insert({
               edition_id: editionId, category_id: category.id, user_id: userId,
@@ -322,19 +334,21 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
             if (keyError) throw keyError;
             topic.ai_key = topicSuggestion.topicKey;
           }
-          for (const articleId of topicSuggestion.articleIds) {
-            if (excludedNow.has('article:' + articleId)) continue;
-            const alreadyLinked = workingCategories.some(item => item.topics.some(existing => existing.sources.some(source => source.id === articleId)));
-            if (alreadyLinked) continue;
+          for (const articleId of candidateArticleIds) {
             const { error: linkError } = await db.from('digest_topic_sources').insert({
               topic_id: topic.id, article_id: articleId, user_id: userId,
               source_role: 'supporting', sort_order: topic.sources.length + 1,
             });
-            if (linkError && !String(linkError.message).toLowerCase().includes('duplicate')) throw linkError;
+            if (linkError) throw linkError;
             const source = articles.find(item => item.id === articleId);
             if (source) topic.sources.push(source);
             addedSources++;
           }
+        }
+        if (createdCategory && category.topics.length === 0) {
+          const { error: deleteError } = await db.from('digest_categories').delete().eq('id', category.id).eq('user_id', userId);
+          if (deleteError) throw deleteError;
+          workingCategories.splice(workingCategories.findIndex(item => item.id === category?.id), 1);
         }
       }
       setNotice('Saran diterapkan tanpa menimpa perubahan manual. Topik baru: ' + addedTopics + '; sumber baru: ' + addedSources + '.');

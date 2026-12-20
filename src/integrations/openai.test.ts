@@ -34,7 +34,7 @@ describe('shared OpenAI Responses client', () => {
       id: 'resp_test',
       status: 'completed',
       model: 'gpt-6.3-astra',
-      output_text: '{"ok":true}',
+      output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"ok":true}', annotations: [] }] }],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
 

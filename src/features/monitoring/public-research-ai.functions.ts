@@ -55,7 +55,8 @@ export const analyzePublicResearchSources = createServerFn({ method: 'POST' })
         const text = contentText(item);
         if (!text) continue;
         const rawDate = item.published_at ?? item.publish_date ?? item.created_at ?? item.date;
-        const publishedAt = typeof rawDate === 'string' ? rawDate : typeof rawDate === 'number' ? new Date(rawDate > 1e12 ? rawDate : rawDate*1000).toISOString() : null;
+        const parsedDate = typeof rawDate === 'string' ? new Date(rawDate) : typeof rawDate === 'number' ? new Date(rawDate > 1e12 ? rawDate : rawDate*1000) : null;
+        const publishedAt = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null;
         records.push({
           record_index: records.length, source_id: source.id, platform: source.platform, query,
           original_id: typeof (item.original_id ?? item.id) === 'string' || typeof (item.original_id ?? item.id) === 'number' ? String(item.original_id ?? item.id) : null,
@@ -85,7 +86,6 @@ export const analyzePublicResearchSources = createServerFn({ method: 'POST' })
     try { parsed = JSON.parse(generated); } catch { throw new Error('Respons AI bukan JSON valid. Analisis tidak disimpan.'); }
     const validated = responseSchema.safeParse(parsed);
     if (!validated.success) throw new Error('Struktur hasil AI tidak sesuai skema. Analisis tidak disimpan.');
-    const sourceById = new Map(sources.map(source=>[source.id,source]));
     const recordByIndex = new Map(records.map(record=>[record.record_index,record]));
     const output = validated.data.analyses.flatMap(analysis => {
       const record = recordByIndex.get(analysis.record_index);

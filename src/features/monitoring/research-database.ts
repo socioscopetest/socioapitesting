@@ -21,3 +21,10 @@ type ResearchDatabase = Omit<Database, 'public'> & {
 export function researchClient(client: SupabaseClient<Database>): SupabaseClient<ResearchDatabase> {
   return client as unknown as SupabaseClient<ResearchDatabase>;
 }
+
+export type KolFilterRow = { user_id:string; platform:string; min_followers:number; min_avg_likes:number; min_avg_comments:number; min_views:number; min_engagement_rate:number; min_posts:number; active_within_days:number; require_original_content:boolean; excluded_account_types:Json; updated_at:string };
+export type KolCandidateRow = { id:string; user_id:string; platform:string; account_key:string; username:string|null; display_name:string|null; profile_url:string|null; avatar_url:string|null; followers:number|null; following:number|null; avg_likes:number|null; avg_comments:number|null; views:number|null; engagement_rate:number|null; post_count:number|null; last_active_at:string|null; account_type:string|null; qualification_status:string; passed:boolean; reasons:Json; missing_metrics:Json; metrics_json:Json; source_search_id:string|null; first_seen_at:string; last_seen_at:string; updated_at:string };
+export type KolDatabase = Omit<ResearchDatabase,'public'> & { public: Omit<ResearchDatabase['public'],'Tables'> & { Tables: ResearchDatabase['public']['Tables'] & {
+  custom_tool_kol_filters:{Row:KolFilterRow;Insert:Partial<KolFilterRow>&Pick<KolFilterRow,'user_id'|'platform'>;Update:Partial<KolFilterRow>;Relationships:[]};
+  custom_tool_kol_candidates:{Row:KolCandidateRow;Insert:Partial<KolCandidateRow>&Pick<KolCandidateRow,'user_id'|'platform'|'account_key'|'qualification_status'|'passed'>;Update:Partial<KolCandidateRow>;Relationships:[]};
+} } };

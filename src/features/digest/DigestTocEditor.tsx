@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { generateDigestTocSuggestions } from './digest-toc.functions';
+import { fetchDigestArticle } from './digest-builder.functions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -305,6 +306,39 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
     } finally { setBusy(false); }
   }
 
+  async function extractSource(article: Article) {
+    if (!article.article_url) return;
+    if (!window.confirm('Ambil isi artikel dari sumber asli menggunakan Firecrawl? Pengambilan ini dapat menggunakan kuota Firecrawl.')) return;
+    setBusy(true); setError(''); setNotice('Mengambil isi artikel dari penerbit asli…');
+    try {
+      const extracted = await fetchDigestArticle({ data: { url: article.article_url } });
+      const finalUrl = extracted.url || article.article_url;
+      let domain: string | null = null;
+      try { domain = new URL(finalUrl).hostname.replace(/^www\\./, '').toLowerCase(); } catch { /* retain existing domain */ }
+      const { data: registry } = await db.from('digest_source_domains').select('id,domain,publisher_name,credibility_tier').eq('is_active', true);
+      const matched = (registry ?? []).find((row: any) => domain && (domain === row.domain || domain.endsWith('.' + row.domain)))
+        ?? (registry ?? []).find((row: any) => extracted.publisher && String(row.publisher_name).toLowerCase() === extracted.publisher.toLowerCase());
+      const { error: updateError } = await db.from('digest_articles').update({
+        title: extracted.title || article.title,
+        article_url: finalUrl,
+        publisher: extracted.publisher || article.publisher,
+        domain: domain || article.domain,
+        published_at: extracted.publishedAt || article.published_at,
+        image_url: extracted.imageUrl || null,
+        body_text: extracted.content,
+        credibility_tier: matched?.credibility_tier ?? article.credibility_tier,
+        domain_registry_id: matched?.id ?? null,
+        updated_at: new Date().toISOString(),
+      }).eq('id', article.id);
+      if (updateError) throw updateError;
+      setNotice('Konten artikel berhasil diambil. ' + extracted.content.length.toLocaleString('id-ID') + ' karakter.');
+      await load(); await onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Ekstraksi artikel gagal.');
+      setNotice('');
+    } finally { setBusy(false); }
+  }
+
   async function removeSource(topic: Topic, article: Article) {
     if (!window.confirm('Keluarkan sumber ini dari TOC? Artikel tetap tersimpan di Article Pool.')) return;
     setBusy(true);
@@ -484,6 +518,13 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
     setBusy(true); setError('');
     try {
       const { data: auth } = await supabase.auth.getUser();
+      const userId = auth.user?.id;
+      const emptyCategories = categories.filter(category => category.topics.length === 0);
+      for (const category of emptyCategories) await recordExclusion('category', category.ai_key || slug(category.name));
+      if (emptyCategories.length) {
+        const { error: cleanupError } = await db.from('digest_categories').delete().in('id', emptyCategories.map(category => category.id)).eq('user_id', userId);
+        if (cleanupError) throw cleanupError;
+      }
       const now = new Date().toISOString();
       const { error: updateError } = await db.from('digest_editions').update({
         status: 'confirmed', editorial_confirmed_at: now, updated_at: now,
@@ -546,6 +587,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
                 <p className="mt-1 text-sm font-medium">{source.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{source.published_at?new Date(source.published_at).toLocaleDateString('id-ID'):'Tanggal tidak tersedia'} · Asal: {source.source_type}</p>
                 {source.article_url&&<a className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline" href={source.article_url} target="_blank" rel="noreferrer">Buka artikel <ExternalLink className="h-3 w-3"/></a>}
+                {source.body_text?.trim().length<250&&source.article_url&&<Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={()=>void extractSource(source)} disabled={busy}><RefreshCw className="mr-1 h-3 w-3"/>Ambil isi artikel</Button>}
               </div>
               <select className="h-8 max-w-40 rounded-md border bg-background px-2 text-xs" defaultValue="" onChange={event=>{if(event.target.value)void moveSource(source,event.target.value);}}><option value="">Pindahkan ke…</option>{allTopics.filter(item=>item.id!==topic.id).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select>
               <Button size="icon" variant="ghost" title="Keluarkan sumber" onClick={()=>void removeSource(topic,source)}><Trash2 className="h-4 w-4 text-destructive"/></Button>

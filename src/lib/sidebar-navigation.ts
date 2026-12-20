@@ -30,7 +30,12 @@ export function getDashboardSidebarKey(selection: DashboardSidebarSelection): st
 }
 
 export function getRouteSidebarKey(pathname: string): string {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const normalized = pathname.replace(/\\/+$/, '') || '/';
+  // The research workspace is a child workspace of Custom Tools, so keep its
+  // parent navigation item selected just like other nested Custom Tools routes.
+  if (normalized === '/custom-tools-research' || normalized.startsWith('/custom-tools-research/')) {
+    return 'route:/custom-tools';
+  }
   const routes = [...PRIMARY_SIDEBAR_ITEMS.map(item => item.to), '/docs', '/radio-station-list', '/tv-station-list'];
   const route = routes
     .filter(candidate => candidate === '/' ? normalized === '/' : normalized === candidate || normalized.startsWith(candidate + '/'))

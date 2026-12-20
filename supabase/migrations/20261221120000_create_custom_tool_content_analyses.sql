@@ -23,8 +23,8 @@ create table if not exists public.custom_tool_content_analyses (
   ai_model text not null default 'unknown',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint custom_tool_analysis_source_owner_fk foreign key (source_search_id,user_id)
-    references public.monitoring_searches(id,user_id) on delete cascade
+  constraint custom_tool_analysis_source_fk foreign key (source_search_id)
+    references public.monitoring_searches(id) on delete cascade
 );
 
 create index if not exists custom_tool_content_analyses_user_created_idx

@@ -32,7 +32,7 @@ function slug(value: string): string {
 }
 
 function publisherKey(value: string): string {
-  return value.toLowerCase().replace(/\\.(co\\.id|com|id)$/g, '').replace(/com$/g, '').replace(/[^a-z0-9]/g, '');
+  return value.toLowerCase().replace(/\.(co\.id|com|id)$/g, '').replace(/com$/g, '').replace(/[^a-z0-9]/g, '');
 }
 
 export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })

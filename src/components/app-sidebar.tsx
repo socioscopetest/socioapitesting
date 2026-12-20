@@ -59,7 +59,7 @@ export function AppSidebar({ credits = null, creditTitle, children, footerConten
       </Link>
     </div>) }
     {footerContent ?? (<div className="sidebar-bottom">
-      <Link to="/docs" aria-current={pathname === '/docs' ? 'page' : undefined} className={`sidebar-nav-item ${pathname === '/docs' ? 'sidebar-nav-active' : ''}`}><FileText size={16}/><span>Dokumentasi SocioAPI</span></Link>
+      <Link to="/docs" aria-current={pathname === '/docs' ? 'page' : undefined} className={`sidebar-nav-item ${isSidebarItemActive(selectedKey, 'route:/docs') ? 'sidebar-nav-active' : ''}`}><FileText size={16}/><span>Dokumentasi SocioAPI</span></Link>
       <Link to="/" className="sidebar-nav-item"><CircleHelp size={16}/><span>Bantuan</span></Link>
       <Link to="/" className="sidebar-nav-item"><UserRound size={16}/><span>Akun workspace</span></Link>
     </div>) }

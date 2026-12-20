@@ -1,0 +1,240 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { AppSidebar } from '@/components/app-sidebar';
+import { AuthDialog } from '@/features/auth/auth-dialog';
+import { supabase } from '@/integrations/supabase/client';
+import { searchSocioAPI, getSocioAPIPostDetail } from '@/features/monitoring/search.functions';
+import { analyzePublicResearchSources } from '@/features/monitoring/public-research-ai.functions';
+import { asRecord, getItems, display, metric, dateWIB } from '@/features/monitoring/data';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
+import { ArrowLeft, Search, Loader2, Upload, UserRound, FileText, Hash, ListFilter, ExternalLink, Sparkles } from 'lucide-react';
+
+type Platform = 'instagram' | 'tiktok' | 'twitter' | 'threads' | 'youtube';
+type Method = 'profile' | 'posts' | 'hashtag' | 'issue' | 'import';
+type Result = { platform: Platform; method: Method; http_status: number; items: Record<string, unknown>[]; source_id: string | null; credits: number | null; message: string };
+const platformOptions: Array<{ id: Platform; label: string }> = [
+  { id: 'instagram', label: 'Instagram' }, { id: 'tiktok', label: 'TikTok' }, { id: 'twitter', label: 'X / Twitter' }, { id: 'threads', label: 'Threads' }, { id: 'youtube', label: 'YouTube' },
+];
+const exclusionOptions = ['Artis','Komika','Musisi','Aktor dan aktris','Akun hiburan','Akun jual beli','Akun spam','Akun pengunggah ulang tanpa komentar orisinal'];
+const issueOptions = ['Pemerintahan','Politik','Ekonomi','APBN','Pajak','Makan Bergizi Gratis','Danantara','IKN','DPR','BUMN','Pendidikan','Kesehatan','Ketenagakerjaan','Korupsi','Penegakan hukum','Demokrasi','Lingkungan','Pertambangan','Bencana','Kebijakan publik','Ketimpangan sosial','Infrastruktur','Lainnya'];
+const methodOptions: Array<{ id: Method; label: string; description: string }> = [
+  { id: 'profile', label: 'Pencarian Profil', description: 'Username, nama akun, URL profil, atau daftar username.' },
+  { id: 'posts', label: 'Pencarian Unggahan', description: 'Kata kunci, frasa, atau URL unggahan bila endpoint mendukung.' },
+  { id: 'hashtag', label: 'Pencarian Hashtag', description: 'Cari hashtag melalui pencarian keyword. Bukan endpoint hashtag khusus.' },
+  { id: 'issue', label: 'Pencarian Isu', description: 'Pilih isu dan jalankan pencarian unggahan terkait.' },
+  { id: 'import', label: 'Impor Daftar Akun', description: 'Unggah daftar username dari CSV atau teks berformat CSV.' },
+];
+const methodIcon = (method: Method) => method === 'profile' ? UserRound : method === 'posts' ? FileText : method === 'hashtag' ? Hash : method === 'issue' ? ListFilter : Upload;
+const safeUrl = (value: unknown) => typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
+const getText = (item: Record<string, unknown>) => [item.text,item.post,item.caption,item.title,item.description,item.content].find(value => typeof value === 'string') as string | undefined;
+
+export const Route = createFileRoute('/custom-tools-research')({
+  head: () => ({ meta: [{ title: 'Riset Media Sosial — Custom Tools | SocioScope' }, { name: 'description', content: 'Pencarian dan riset konten media sosial publik melalui SocioAPI.' }] }),
+  component: CustomToolsResearchPage,
+});
+
+function CustomToolsResearchPage() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [method, setMethod] = useState<Method>('profile');
+  const [platforms, setPlatforms] = useState<Platform[]>(['instagram']);
+  const [query, setQuery] = useState('');
+  const [issue, setIssue] = useState('Pemerintahan');
+  const [accountFile, setAccountFile] = useState<File | null>(null);
+  const [running, setRunning] = useState(false);
+  const [results, setResults] = useState<Result[]>([]);
+  const [excluded, setExcluded] = useState<string[]>(exclusionOptions);
+  const [customIssues, setCustomIssues] = useState<string[]>(issueOptions);
+  const [newIssue, setNewIssue] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const [aiRunning, setAiRunning] = useState(false);
+  const [analysisRows, setAnalysisRows] = useState<Record<string, unknown>[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => { if (active) { setUserId(data.session?.user.id ?? null); setAuthLoading(false); } }).catch(() => { if (active) setAuthLoading(false); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id ?? null));
+    return () => { active = false; data.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    void supabase.from('custom_tool_research_settings').select('issue_categories,excluded_account_types').eq('user_id',userId).maybeSingle().then(({data,error}) => {
+      if (error) { toast.error('Pengaturan riset gagal dimuat.'); return; }
+      if (Array.isArray(data?.issue_categories)) setCustomIssues(data.issue_categories.filter((value):value is string=>typeof value==='string'));
+      if (Array.isArray(data?.excluded_account_types)) setExcluded(data.excluded_account_types.filter((value):value is string=>typeof value==='string'));
+    });
+  }, [userId]);
+
+  async function saveResearchSettings() {
+    if (!userId) return;
+    const {error}=await supabase.from('custom_tool_research_settings').upsert({
+      user_id:userId, issue_categories:customIssues, excluded_account_types:excluded, updated_at:new Date().toISOString(),
+    },{onConflict:'user_id'});
+    if(error) toast.error('Pengaturan gagal disimpan. Terapkan migrasi pengaturan riset terlebih dahulu.');
+    else toast.success('Pengaturan isu dan pengecualian berhasil disimpan.');
+  }
+
+  const allItems = useMemo(() => results.flatMap(result => result.items.map(item => ({ ...item, __platform: result.platform, __method: result.method, __source_id: result.source_id }))), [results]);
+  const totalCredits = results.reduce((sum, result) => sum + (result.credits ?? 0), 0);
+  const totalSucceeded = results.filter(result => result.http_status >= 200 && result.http_status < 300).length;
+  const categoryDistribution = useMemo(() => analysisRows.reduce<Record<string,number>>((counts,row) => { const value=String(row.manual_category??row.category??'PERLU VERIFIKASI'); counts[value]=(counts[value]??0)+1; return counts; },{}),[analysisRows]);
+  const formatDistribution = useMemo(() => analysisRows.reduce<Record<string,number>>((counts,row) => { const value=String(row.manual_format??row.format??'Lainnya'); counts[value]=(counts[value]??0)+1; return counts; },{}),[analysisRows]);
+
+  const togglePlatform = (platform: Platform) => setPlatforms(current => current.includes(platform) ? current.filter(value => value !== platform) : [...current, platform]);
+
+  async function readAccounts(): Promise<string[]> {
+    if (method === 'import') {
+      if (!accountFile) throw new Error('Pilih file CSV atau TXT berisi daftar akun terlebih dahulu.');
+      if (/\.xlsx?$/i.test(accountFile.name)) throw new Error('File Excel belum dapat diproses pada versi ini. Simpan sebagai CSV UTF-8, lalu unggah kembali.');
+      const raw = await accountFile.text();
+      return [...new Set(raw.split(/\r?\n/).map(line => {
+        const firstCell = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)[0] ?? '';
+        return firstCell.trim().replace(/^"|"$/g, '').replace(/^@/, '');
+      }).filter(value => value && !/^(username|user_name|akun|profile)$/i.test(value)))].slice(0, 100);
+    }
+    return [...new Set(query.split(/[\r\n,;]+/).map(value => value.trim()).filter(Boolean))].slice(0, 100);
+  }
+
+  async function runAiAnalysis() {
+    const sourceSearchIds = [...new Set(results.map(result => result.source_id).filter((id): id is string => Boolean(id)))];
+    if (!sourceSearchIds.length) { toast.error('Tidak ada sumber pencarian tersimpan yang dapat dianalisis.'); return; }
+    setAiRunning(true);
+    try {
+      const response = await analyzePublicResearchSources({ data: { sourceSearchIds } });
+      setAnalysisRows(response.analyses as unknown as Record<string, unknown>[]);
+      toast.success(`Analisis AI selesai untuk ${response.analyzed_count} unggahan.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Analisis AI gagal dijalankan.');
+    } finally { setAiRunning(false); }
+  }
+
+  async function updateManualClassification(id: string, field: 'manual_category' | 'manual_format', value: string) {
+    const { error } = await supabase.from('custom_tool_content_analyses').update({ [field]: value || null, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId);
+    if (error) { toast.error('Koreksi klasifikasi gagal disimpan. Pastikan migrasi analisis sudah diterapkan.'); return; }
+    setAnalysisRows(current => current.map(row => row.id === id ? { ...row, [field]: value || null } : row));
+    toast.success('Koreksi klasifikasi disimpan.');
+  }
+
+  async function runSearch() {
+    if (!userId) { setAuthOpen(true); return; }
+    if (!platforms.length) { toast.error('Pilih minimal satu platform.'); return; }
+    setRunning(true);
+    setResults([]);
+    const collected: Result[] = [];
+    try {
+      let inputs: string[] = [];
+      if (method === 'profile' || method === 'import') inputs = await readAccounts();
+      else if (method === 'issue') inputs = [issue];
+      else inputs = [...new Set(query.split(/[\r\n]+/).map(value => value.trim()).filter(Boolean))];
+      if (!inputs.length) throw new Error('Masukkan setidaknya satu kata kunci, hashtag, atau username.');
+      const maxCalls = 100;
+      let calls = 0;
+      for (const platform of platforms) {
+        for (const value of inputs) {
+          if (calls >= maxCalls) break;
+          calls++;
+          const profile = method === 'profile' || method === 'import';
+          const isUrl = /^https?:\/\//i.test(value);
+          let params: Record<string,string>;
+          if (profile) {
+            let username = value;
+            if (isUrl) {
+              try { const parsed = new URL(value); username = parsed.pathname.split('/').filter(Boolean).find(part => part.startsWith('@'))?.slice(1) ?? parsed.pathname.split('/').filter(Boolean).at(-1) ?? value; } catch { username = value; }
+            }
+            const isHandle = /^@/.test(value) || isUrl || !/\s/.test(value);
+            params = isHandle
+              ? { platform, username: username.replace(/^@/, ''), page: '1', size: '20' }
+              : { platform, name: username, page: '1', size: '20' };
+          } else if (isUrl) {
+            const parsedId = (() => {
+              try {
+                const url = new URL(value);
+                if (platform === 'twitter') return url.pathname.match(/\/status\/(\d+)/)?.[1] ?? null;
+                if (platform === 'tiktok') return url.pathname.match(/\/video\/(\d+)/)?.[1] ?? null;
+                if (platform === 'instagram') return url.pathname.match(/\/(?:p|reel|tv)\/([^/?]+)/)?.[1] ?? null;
+                if (platform === 'threads') return url.pathname.match(/\/post\/([^/?]+)/)?.[1] ?? url.pathname.match(/^\/t\/([^/?]+)/)?.[1] ?? null;
+                if (platform === 'youtube') return url.searchParams.get('v') ?? url.pathname.match(/\/(?:shorts|live|embed)\/([^/?]+)/)?.[1] ?? (url.hostname === 'youtu.be' ? url.pathname.slice(1) : null);
+              } catch { return null; }
+              return null;
+            })();
+            if (!parsedId) throw new Error(`URL unggahan tidak dapat dikenali untuk platform ${platformOptions.find(item=>item.id===platform)?.label}.`);
+            try {
+              const detail = await getSocioAPIPostDetail({ data: { platform, post_id: parsedId } });
+              const payload = JSON.parse(detail.payloadJSON) as Record<string, unknown>;
+              const items = getItems(payload);
+              const billing = asRecord(payload.billing);
+              const charge = billing.credit_used ?? billing.credits_used;
+              const persisted = await supabase.from('monitoring_searches').insert({
+                user_id:userId, platform, action:'search_post', params_json:{url:value,post_id:parsedId},
+                response_json:payload, http_status:detail.http_status,
+                credits_used:typeof charge==='number'?charge:null, result_count:detail.http_status>=200&&detail.http_status<300?items.length:0,
+              }).select('id').single();
+              collected.push({ platform, method, http_status:detail.http_status, items, source_id:persisted.data?.id??null, credits:typeof charge==='number'?charge:null, message:typeof payload.message==='string'?payload.message:'Detail unggahan diterima.' });
+              setResults([...collected]);
+            } catch(error) {
+              collected.push({ platform, method, http_status:0, items:[], source_id:null, credits:null, message:error instanceof Error?error.message:'Pengambilan detail unggahan gagal.' });
+              setResults([...collected]);
+            }
+            continue;
+          } else {
+            const keyword = method === 'hashtag' ? (value.startsWith('#') ? value : '#'+value) : value;
+            params = { keyword, event_type: 'post', page: '1' };
+          }
+          try {
+            const response = await searchSocioAPI({ data: { platform, action: profile ? 'search_profile' : 'search_post', params } });
+            const payload = JSON.parse(response.payloadJSON) as Record<string, unknown>;
+            const items = getItems(payload);
+            const billing = asRecord(payload.billing);
+            const charge = billing.credit_used ?? billing.credits_used;
+            const result: Result = { platform, method, http_status: response.http_status, items, source_id: response.synced_search_id ?? null, credits: typeof charge === 'number' ? charge : null, message: typeof payload.message === 'string' ? payload.message : response.http_status >= 200 && response.http_status < 300 ? 'Permintaan berhasil.' : 'Pencarian gagal.' };
+            collected.push(result);
+            setResults([...collected]);
+          } catch (error) {
+            collected.push({ platform, method, http_status: 0, items: [], source_id: null, credits: null, message: error instanceof Error ? error.message : 'Pencarian gagal.' });
+            setResults([...collected]);
+          }
+        }
+      }
+      const success = collected.filter(item => item.http_status >= 200 && item.http_status < 300).length;
+      if (success) toast.success(`Pencarian selesai. ${collected.reduce((sum,item)=>sum+item.items.length,0)} hasil diterima.`);
+      else toast.error('Tidak ada pencarian yang berhasil. Periksa respons SocioAPI.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Pencarian tidak dapat dijalankan.');
+    } finally { setRunning(false); }
+  }
+
+  if (authLoading) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+  if (!userId) return <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center"><h1 className="text-2xl font-bold">Riset Media Sosial</h1><p className="mt-2 text-sm text-muted-foreground">Masuk untuk menggunakan pencarian SocioAPI.</p><Button className="mt-5" onClick={() => setAuthOpen(true)}>Masuk</Button><AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={userId} /></div>;
+
+  return <div className="min-h-screen"><AppSidebar /><div className="app-main">
+    <header className="topbar"><div className="flex items-center gap-2 text-xs"><Link to="/custom-tools" className="text-muted-foreground hover:text-foreground">Custom Tools</Link><span>/</span><span className="font-semibold">Riset Media Sosial</span></div><Button variant="outline" size="sm" onClick={() => setShowSettings(value => !value)}>Pengaturan isu & pengecualian</Button></header>
+    <main className="dashboard mx-auto w-full max-w-7xl px-5 py-8 md:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">SocioAPI · Riset Media Sosial</p><h1 className="mt-2 text-3xl font-extrabold">Riset & Pemantauan Media Sosial</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Temukan profil dan unggahan publik terkait pemerintahan, kebijakan negara, ekonomi nasional, dan politik Indonesia.</p></div><Link to="/custom-tools" className="inline-flex items-center gap-2 text-sm text-primary"><ArrowLeft size={15}/>Kembali ke Custom Tools</Link></div>
+      <section className="mt-7 rounded-xl border border-border bg-card p-5">
+        <h2 className="text-base font-bold">1. Pilih metode pencarian</h2><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{methodOptions.map(option => { const Icon=methodIcon(option.id); return <button key={option.id} type="button" onClick={() => setMethod(option.id)} className={`rounded-lg border p-3 text-left transition-colors ${method===option.id?'border-primary bg-primary/5':'border-border hover:border-primary/50'}`}><Icon size={18} className="text-primary"/><span className="mt-2 block text-xs font-semibold">{option.label}</span><span className="mt-1 block text-[10px] leading-relaxed text-muted-foreground">{option.description}</span></button>; })}</div>
+        <div className="mt-6"><h3 className="text-sm font-semibold">2. Pilih platform</h3><p className="mt-1 text-xs text-muted-foreground">Pilih satu atau beberapa platform untuk pencarian yang sama.</p><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{platformOptions.map(platform => <label key={platform.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3 text-sm"><input type="checkbox" checked={platforms.includes(platform.id)} onChange={() => togglePlatform(platform.id)} className="h-4 w-4 accent-primary"/>{platform.label}</label>)}</div></div>
+        <div className="mt-6"><h3 className="text-sm font-semibold">3. Masukkan kriteria pencarian</h3>
+          {method==='issue' ? <div className="mt-3 max-w-xl"><label className="text-xs font-medium">Kategori isu</label><select value={issue} onChange={event=>setIssue(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm">{customIssues.map(item=><option key={item} value={item}>{item}</option>)}</select><p className="mt-2 text-xs text-muted-foreground">Kategori isu dikirim sebagai keyword pencarian. Perluasan query per isu dapat ditambahkan dari Pengaturan.</p></div>
+          : method==='import' ? <div className="mt-3 max-w-xl"><label className="text-xs font-medium">File daftar akun (CSV atau TXT)</label><Input type="file" accept=".csv,.txt,.xlsx,.xls" onChange={event=>setAccountFile(event.target.files?.[0]??null)} className="mt-1"/><p className="mt-2 text-xs text-muted-foreground">Satu username per baris atau kolom pertama CSV. Maksimal 100 akun per proses. XLS/XLSX belum aktif; ekspor menjadi CSV UTF-8.</p></div>
+          : <div className="mt-3 max-w-3xl"><label className="text-xs font-medium">{method==='profile'?'Username, nama akun, atau URL profil':method==='hashtag'?'Hashtag (satu atau beberapa)':'Kata kunci atau frasa (satu per baris)'}</label><textarea value={query} onChange={event=>setQuery(event.target.value)} rows={4} placeholder={method==='profile'?'@username\nNama akun\nhttps://www.instagram.com/username/':method==='hashtag'?'#EkonomiIndonesia\n#KebijakanPublik':'kebijakan pemerintah\nanggaran negara'} className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"/><p className="mt-2 text-xs text-muted-foreground">{method==='hashtag'?'Hashtag diproses sebagai keyword pada endpoint pencarian unggahan yang tersedia.':'Pisahkan beberapa masukan dengan baris baru. Pencarian akan dilakukan per masukan dan platform.'}</p></div>}
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3"><Button onClick={() => void runSearch()} disabled={running || platforms.length===0}>{running?<Loader2 className="animate-spin"/>:<Search size={15}/>}Mulai pencarian SocioAPI</Button><span className="text-xs text-muted-foreground">Setiap permintaan dapat menggunakan kredit sesuai ketentuan endpoint SocioAPI.</span></div>
+      </section>
+      {showSettings && <section className="mt-5 grid gap-4 rounded-xl border border-border bg-card p-5 md:grid-cols-2"><div><h2 className="font-semibold">Kategori isu</h2><div className="mt-3 flex gap-2"><Input value={newIssue} onChange={event=>setNewIssue(event.target.value)} placeholder="Tambah kategori isu"/><Button onClick={()=>{if(newIssue.trim()&&!customIssues.includes(newIssue.trim()))setCustomIssues(current=>[...current,newIssue.trim()]);setNewIssue('');}}>Tambah</Button></div><div className="mt-3 flex flex-wrap gap-2">{customIssues.map(item=><button key={item} onClick={()=>setCustomIssues(current=>current.filter(value=>value!==item))} className="rounded-full border border-border px-3 py-1 text-xs">{item} ×</button>)}</div><p className="mt-2 text-[10px] text-muted-foreground">Kategori isu dan daftar pengecualian disimpan pada pengaturan akun Anda.</p></div><div><h2 className="font-semibold">Pengecualian jenis akun</h2><p className="mt-2 text-xs text-muted-foreground">Tandai indikasi akun yang perlu dikecualikan atau diperiksa manual. Sistem tidak menyimpulkan karakter pemilik akun.</p><div className="mt-3 grid grid-cols-2 gap-2">{exclusionOptions.map(item=><label key={item} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={excluded.includes(item)} onChange={event=>setExcluded(current=>event.target.checked?[...current,item]:current.filter(value=>value!==item))}/>{item}</label>)}<div className="mt-4"><Button size="sm" onClick={() => void saveResearchSettings()}>Simpan pengaturan</Button></div></div></div></section>}
+      {results.length>0 && <section className="mt-7 space-y-4"><div className="grid gap-3 sm:grid-cols-3"><div className="kpi-card"><span className="text-xs text-muted-foreground">Hasil terkumpul</span><div className="kpi-number">{allItems.length.toLocaleString('id-ID')}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Permintaan berhasil</span><div className="kpi-number">{totalSucceeded}/{results.length}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Kredit dilaporkan</span><div className="kpi-number">{totalCredits.toLocaleString('id-ID')}</div></div></div>
+        <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Hasil pencarian</h2><p className="text-xs text-muted-foreground">Data mentah berasal dari respons SocioAPI dan disimpan pada riwayat monitoring.</p></div><Button variant="outline" size="sm" onClick={()=>setResults([])}>Bersihkan tampilan</Button></div>
+          <div className="mt-4 space-y-2">{results.map((result,index)=><div key={index} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"><div><p className="text-xs font-semibold">{platformOptions.find(item=>item.id===result.platform)?.label} · {methodOptions.find(item=>item.id===result.method)?.label}</p><p className="mt-1 text-[11px] text-muted-foreground">{result.message} · HTTP {result.http_status||'—'} · {result.items.length} hasil · {result.credits===null?'Kredit belum dilaporkan':result.credits+' kredit'}</p></div><span className={`rounded-full px-2 py-1 text-[10px] ${result.http_status>=200&&result.http_status<300?'bg-emerald-500/10 text-emerald-700':'bg-destructive/10 text-destructive'}`}>{result.http_status>=200&&result.http_status<300?'Berhasil':'Gagal'}</span></div>)}</div>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Sparkles size={17} className="text-primary"/><h2 className="text-lg font-bold">Analisis AI berbasis bukti</h2></div><Button onClick={() => void runAiAnalysis()} disabled={aiRunning || !results.some(result=>result.source_id)}>{aiRunning?<Loader2 className="animate-spin"/>:<Sparkles size={15}/>}Analisis unggahan terpilih</Button></div><p className="mt-2 text-xs text-muted-foreground">AI memakai teks dari hasil SocioAPI yang berhasil dan tersimpan. Kutipan pendukung diperiksa kembali agar cocok secara verbatim dengan sumber. Tingkat keyakinan hanya mengukur kecukupan bukti untuk klasifikasi bahasa.</p>
+          <div className="mt-3 flex flex-wrap gap-2">{results.filter(result=>result.source_id).map((result,index)=><span key={result.source_id} className="rounded-full border border-border px-3 py-1 text-[10px]">{platformOptions.find(item=>item.id===result.platform)?.label} · sumber {index+1}</span>)}</div>
+          {analysisRows.length>0 && <><div className="mt-4 grid gap-2 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs font-semibold">Distribusi kategori</p><div className="mt-2 flex flex-wrap gap-2">{Object.entries(categoryDistribution).map(([name,count])=><span key={name} className="rounded-full border border-border px-2 py-1 text-[10px]">{name}: {count}</span>)}</div></div><div className="rounded-lg border border-border p-3"><p className="text-xs font-semibold">Distribusi format</p><div className="mt-2 flex flex-wrap gap-2">{Object.entries(formatDistribution).map(([name,count])=><span key={name} className="rounded-full border border-border px-2 py-1 text-[10px]">{name}: {count}</span>)}</div></div></div><div className="mt-5 space-y-3">{analysisRows.map((row,index)=>{const categories=['PROVOKE','INFLUENCER','CAMPURAN','TIDAK RELEVAN','PERLU VERIFIKASI'];const formats=['Political Satire','Political Commentary','Economic Commentary','Independent Media','Data & Research','Social Criticism','Public Policy Analysis','Investigative Journalism','Digital Activism','Lainnya'];const id=String(row.id??index);return <article key={id} className="rounded-lg border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{String(row.topic||'Topik belum teridentifikasi')}</strong><span className="rounded-full border border-border px-2 py-1 text-[10px]">{String(row.platform)} · Keyakinan {String(row.confidence)}</span></div><p className="mt-2 text-xs leading-relaxed">{String(row.summary)}</p><p className="mt-2 text-xs text-muted-foreground">Alasan: {String(row.reason)}</p><blockquote className="mt-3 border-l-2 border-primary pl-3 text-xs italic">{String(row.supporting_excerpt)}</blockquote><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Kategori AI / koreksi manual<select value={String(row.manual_category??row.category)} onChange={event=>void updateManualClassification(id,'manual_category',event.target.value===String(row.category)?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{categories.map(value=><option key={value} value={value}>{value}</option>)}</select></label><label className="text-xs font-medium">Format AI / koreksi manual<select value={String(row.manual_format??row.format)} onChange={event=>void updateManualClassification(id,'manual_format',event.target.value===String(row.format)?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{formats.map(value=><option key={value} value={value}>{value}</option>)}</select></label></div><div className="mt-3 flex flex-wrap gap-3 text-[10px] text-muted-foreground"><span>Status: {String(row.verification_status)}</span><span>Tanggal: {String(row.published_at??'Data belum tersedia')}</span><span>URL: {String(row.source_url??'Data belum tersedia')}</span></div><p className="mt-2 text-[10px] text-muted-foreground">Keterbatasan: {String(row.limitation_note)}</p></article>})}</div></>}
+        </div>
+        <div className="rounded-xl border border-border bg-card p-5"><h2 className="text-lg font-bold">Daftar unggahan dan profil</h2><div className="mt-4 space-y-3">{allItems.map((item,index)=>{const url=safeUrl(item.url??item.permalink??item.post_url);const profile=String(item.username??item.author_username??'');const title=String(item.name??item.fullname??item.author_name??profile??'Akun tidak diketahui');const body=getText(item);const avatar=safeUrl(item.avatar??item.profile_picture??item.author_avatar);return <article key={String(item.original_id??item.id??index)} className="rounded-lg border border-border p-4"><div className="flex items-start gap-3">{avatar?<img src={avatar} alt="" className="h-11 w-11 rounded-full object-cover"/>:<div className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary"><UserRound size={18}/></div>}<div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{title}</strong><span className="rounded border border-border px-2 py-0.5 text-[10px]">{platformOptions.find(value=>value.id===item.__platform)?.label}</span></div><p className="text-xs text-muted-foreground">@{profile||'Data belum tersedia'}</p><p className="mt-1 text-xs text-muted-foreground">{String(item.bio??'')}</p></div>{url&&<a href={url} target="_blank" rel="noreferrer" className="text-primary"><ExternalLink size={15}/></a>}</div>{body&&<p className="mt-3 whitespace-pre-wrap text-sm">{body}</p>}<div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground"><span>{dateWIB(item.published_at??item.publish_date??item.created_at)}</span><span>Pengikut: {metric(item.follower_count??item.followers)}</span><span>Mengikuti: {metric(item.following_count??item.following)}</span><span>Jumlah konten: {metric(item.event_count??item.posts??item.videos)}</span><span>Interaksi: {metric(item.engagement??item.likes??item.like_count)}</span>{url&&<a href={url} target="_blank" rel="noreferrer" className="text-primary underline">Buka sumber asli</a>}</div></article>})}</div></div>
+      </section>}
+    </main>
+  </div></div>;
+}

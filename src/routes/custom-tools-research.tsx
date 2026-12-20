@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AuthDialog } from '@/features/auth/auth-dialog';
 import { supabase } from '@/integrations/supabase/client';
-import { searchSocioAPI } from '@/features/monitoring/search.functions';
+import { searchSocioAPI, getSocioAPIPostDetail } from '@/features/monitoring/search.functions';
 import { analyzePublicResearchSources } from '@/features/monitoring/public-research-ai.functions';
 import { asRecord, getItems, display, metric, dateWIB } from '@/features/monitoring/data';
 import { Button } from '@/components/ui/button';
@@ -127,6 +127,37 @@ function CustomToolsResearchPage() {
             params = isHandle
               ? { platform, username: username.replace(/^@/, ''), page: '1', size: '20' }
               : { platform, name: username, page: '1', size: '20' };
+          } else if (isUrl) {
+            const parsedId = (() => {
+              try {
+                const url = new URL(value);
+                if (platform === 'twitter') return url.pathname.match(/\/status\/(\d+)/)?.[1] ?? null;
+                if (platform === 'tiktok') return url.pathname.match(/\/video\/(\d+)/)?.[1] ?? null;
+                if (platform === 'instagram') return url.pathname.match(/\/(?:p|reel|tv)\/([^/?]+)/)?.[1] ?? null;
+                if (platform === 'threads') return url.pathname.match(/\/post\/([^/?]+)/)?.[1] ?? url.pathname.match(/^\/t\/([^/?]+)/)?.[1] ?? null;
+                if (platform === 'youtube') return url.searchParams.get('v') ?? url.pathname.match(/\/(?:shorts|live|embed)\/([^/?]+)/)?.[1] ?? (url.hostname === 'youtu.be' ? url.pathname.slice(1) : null);
+              } catch { return null; }
+              return null;
+            })();
+            if (!parsedId) throw new Error(`URL unggahan tidak dapat dikenali untuk platform ${platformOptions.find(item=>item.id===platform)?.label}.`);
+            try {
+              const detail = await getSocioAPIPostDetail({ data: { platform, post_id: parsedId } });
+              const payload = JSON.parse(detail.payloadJSON) as Record<string, unknown>;
+              const items = getItems(payload);
+              const billing = asRecord(payload.billing);
+              const charge = billing.credit_used ?? billing.credits_used;
+              const persisted = await supabase.from('monitoring_searches').insert({
+                user_id:userId, platform, action:'search_post', params_json:{url:value,post_id:parsedId},
+                response_json:payload, http_status:detail.http_status,
+                credits_used:typeof charge==='number'?charge:null, result_count:detail.http_status>=200&&detail.http_status<300?items.length:0,
+              }).select('id').single();
+              collected.push({ platform, method, http_status:detail.http_status, items, source_id:persisted.data?.id??null, credits:typeof charge==='number'?charge:null, message:typeof payload.message==='string'?payload.message:'Detail unggahan diterima.' });
+              setResults([...collected]);
+            } catch(error) {
+              collected.push({ platform, method, http_status:0, items:[], source_id:null, credits:null, message:error instanceof Error?error.message:'Pengambilan detail unggahan gagal.' });
+              setResults([...collected]);
+            }
+            continue;
           } else {
             const keyword = method === 'hashtag' ? (value.startsWith('#') ? value : '#'+value) : value;
             params = { keyword, event_type: 'post', page: '1' };

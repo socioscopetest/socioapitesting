@@ -204,7 +204,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       const { data: auth } = await supabase.auth.getUser();
       const { error: insertError } = await db.from('digest_topics').insert({
         edition_id: editionId, category_id: category.id, user_id: auth.user?.id,
-        title, sort_order: category.topics.length + 1, origin: 'manual',
+        title, ai_key: slug(category.name + '-' + title), sort_order: category.topics.length + 1, origin: 'manual',
         user_modified_at: new Date().toISOString(),
       });
       if (insertError) throw insertError;
@@ -283,6 +283,10 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
             topic = { ...data, sources: [] } as Topic;
             category.topics.push(topic);
             addedTopics++;
+          } else if (!topic.ai_key) {
+            const { error: keyError } = await db.from('digest_topics').update({ ai_key: topicSuggestion.topicKey }).eq('id', topic.id);
+            if (keyError) throw keyError;
+            topic.ai_key = topicSuggestion.topicKey;
           }
           for (const articleId of topicSuggestion.articleIds) {
             if (excludedNow.has('article:' + articleId)) continue;
@@ -498,7 +502,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       const category = categories.find(item => item.id === topic.category_id);
       const { data: newRow, error: insertError } = await db.from('digest_topics').insert({
         edition_id: editionId, category_id: topic.category_id, user_id: auth.user?.id,
-        title: title.trim(), sort_order: (category?.topics.length ?? 0) + 1,
+        title: title.trim(), ai_key: slug((category?.name ?? '') + '-' + title.trim()), sort_order: (category?.topics.length ?? 0) + 1,
         origin: 'manual', user_modified_at: new Date().toISOString(),
       }).select('id').single();
       if (insertError) throw insertError;

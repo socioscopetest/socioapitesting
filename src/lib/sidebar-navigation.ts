@@ -1,11 +1,11 @@
-import { Activity, Bookmark, Wrench, FlaskConical, FileText, Database } from 'lucide-react';
+import { Activity, Bookmark, Wrench, FlaskConical, FileText, Database, Newspaper } from 'lucide-react';
 
 export const PRIMARY_SIDEBAR_ITEMS = [
   { to: '/', label: 'Dashboard', icon: Activity },
   { to: '/saved-searches', label: 'Saved searches', icon: Bookmark },
   { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
   { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
-  { to: '/daily-digest', label: 'SocioAPI News Discovery', icon: FileText },
+  { to: '/daily-digest', label: 'SocioAPI News Discovery', icon: Newspaper },
   { to: '/digest-builder', label: 'Digest Builder', icon: FileText },
   { to: '/digest-data', label: 'Digest Data', icon: Database },
 ] as const;

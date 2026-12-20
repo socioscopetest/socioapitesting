@@ -7,6 +7,8 @@ import { researchClient } from '@/features/monitoring/research-database';
 import { supabase } from '@/integrations/supabase/client';
 import { searchSocioAPI, getSocioAPIPostDetail } from '@/features/monitoring/search.functions';
 import { analyzePublicResearchSources } from '@/features/monitoring/public-research-ai.functions';
+import { evaluateAndSaveKolCandidates, loadKolCandidates, loadKolFilters, saveKolFilter } from '@/features/monitoring/kol.functions';
+import type { KolEvaluation, KolFilter, KolPlatform } from '@/features/monitoring/kol-evaluation';
 import { asRecord, getItems, display, metric, dateWIB } from '@/features/monitoring/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +22,8 @@ const platformOptions: Array<{ id: Platform; label: string }> = [
   { id: 'instagram', label: 'Instagram' }, { id: 'tiktok', label: 'TikTok' }, { id: 'twitter', label: 'X / Twitter' }, { id: 'threads', label: 'Threads' }, { id: 'youtube', label: 'YouTube' },
 ];
 const exclusionOptions = ['Artis','Komika','Musisi','Aktor dan aktris','Akun hiburan','Akun jual beli','Akun spam','Akun pengunggah ulang tanpa komentar orisinal'];
+const kolPlatforms: KolPlatform[] = ['instagram','tiktok','twitter','threads','youtube'];
+const defaultKolFilter = (): KolFilter => ({ min_followers:10000,min_avg_likes:100,min_avg_comments:10,min_views:1000,min_engagement_rate:2,min_posts:20,active_within_days:30,require_original_content:false,excluded_account_types:[] });
 const issueOptions = ['Pemerintahan','Politik','Ekonomi','APBN','Pajak','Makan Bergizi Gratis','Danantara','IKN','DPR','BUMN','Pendidikan','Kesehatan','Ketenagakerjaan','Korupsi','Penegakan hukum','Demokrasi','Lingkungan','Pertambangan','Bencana','Kebijakan publik','Ketimpangan sosial','Infrastruktur','Lainnya'];
 const methodOptions: Array<{ id: Method; label: string; description: string }> = [
   { id: 'profile', label: 'Pencarian Profil', description: 'Username, nama akun, URL profil, atau daftar username.' },
@@ -54,6 +58,11 @@ function CustomToolsResearchPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
   const [analysisRows, setAnalysisRows] = useState<Record<string, unknown>[]>([]);
+  const [kolFilterPlatform, setKolFilterPlatform] = useState<KolPlatform>('instagram');
+  const [kolFilters, setKolFilters] = useState<Record<KolPlatform,KolFilter>>({instagram:defaultKolFilter(),tiktok:defaultKolFilter(),twitter:defaultKolFilter(),threads:defaultKolFilter(),youtube:defaultKolFilter()});
+  const [kolCandidates, setKolCandidates] = useState<Record<string,unknown>[]>([]);
+  const [kolEvaluations, setKolEvaluations] = useState<Array<{platform:KolPlatform;evaluation:KolEvaluation}>>([]);
+  const [kolSaving, setKolSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +79,37 @@ function CustomToolsResearchPage() {
       if (Array.isArray(data?.excluded_account_types)) setExcluded(data.excluded_account_types.filter((value):value is string=>typeof value==='string'));
     });
   }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    Promise.all([loadKolFilters(),loadKolCandidates()]).then(([filterResult,candidateResult]) => {
+      if (!active) return;
+      setKolFilters(current => {
+        const next={...current};
+        for (const row of filterResult.filters) {
+          const platform=row.platform as KolPlatform;
+          if (kolPlatforms.includes(platform)) next[platform]={min_followers:row.min_followers,min_avg_likes:row.min_avg_likes,min_avg_comments:row.min_avg_comments,min_views:row.min_views,min_engagement_rate:Number(row.min_engagement_rate),min_posts:row.min_posts,active_within_days:row.active_within_days,require_original_content:row.require_original_content,excluded_account_types:Array.isArray(row.excluded_account_types)?row.excluded_account_types.filter((v):v is string=>typeof v==='string'):[]};
+        }
+        return next;
+      });
+      setKolCandidates(candidateResult.candidates as unknown as Record<string,unknown>[]);
+    }).catch(error=>{if(active)toast.error(error instanceof Error?error.message:'Data kandidat KOL gagal disinkronkan.');});
+    return ()=>{active=false;};
+  },[userId]);
+
+  function updateKolFilter(field:keyof KolFilter,value:number|boolean|string[]) {
+    setKolFilters(current=>({...current,[kolFilterPlatform]:{...current[kolFilterPlatform],[field]:value}}));
+  }
+
+  async function persistKolFilter() {
+    setKolSaving(true);
+    try {
+      await saveKolFilter({data:{platform:kolFilterPlatform,filter:kolFilters[kolFilterPlatform]}});
+      toast.success('Filter '+platformOptions.find(x=>x.id===kolFilterPlatform)?.label+' tersimpan di database.');
+    } catch(error) { toast.error(error instanceof Error?error.message:'Filter KOL gagal disimpan.'); }
+    finally { setKolSaving(false); }
+  }
 
   async function saveResearchSettings() {
     if (!userId) return;
@@ -196,6 +236,15 @@ function CustomToolsResearchPage() {
             const result: Result = { platform, method, http_status: response.http_status, items, source_id: response.synced_search_id ?? null, credits: typeof charge === 'number' ? charge : null, message: typeof payload['message'] === 'string' ? payload['message'] : response.http_status >= 200 && response.http_status < 300 ? 'Permintaan berhasil.' : 'Pencarian gagal.' };
             collected.push(result);
             setResults([...collected]);
+            if (profile && response.http_status >= 200 && response.http_status < 300 && items.length) {
+              try {
+                const synced=await evaluateAndSaveKolCandidates({data:{platform,sourceSearchId:response.synced_search_id??null,candidates:items}});
+                setKolEvaluations(current=>[...current,...synced.results.map(evaluation=>({platform,evaluation}))]);
+                const refreshed=await loadKolCandidates();
+                setKolCandidates(refreshed.candidates as unknown as Record<string,unknown>[]);
+                toast.success(synced.saved_count+' profil '+platformOptions.find(x=>x.id===platform)?.label+' dievaluasi dan disinkronkan ke database kandidat KOL.');
+              } catch(error) { toast.error(error instanceof Error?error.message:'Evaluasi/sinkronisasi kandidat KOL gagal.'); }
+            }
           } catch (error) {
             collected.push({ platform, method, http_status: 0, items: [], source_id: null, credits: null, message: error instanceof Error ? error.message : 'Pencarian gagal.' });
             setResults([...collected]);

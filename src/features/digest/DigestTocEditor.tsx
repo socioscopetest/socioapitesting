@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
-import { CheckCircle2, Circle, GripVertical, Plus, RefreshCw, Sparkles, Trash2, ExternalLink, AlertTriangle, ArrowRightLeft, Merge, Split } from 'lucide-react';
+import { CheckCircle2, Circle, GripVertical, Plus, RefreshCw, Sparkles, Trash2, ExternalLink, AlertTriangle, Merge, Split } from 'lucide-react';
 
 const db = supabase as any;
 const MASTER_CATEGORIES = [

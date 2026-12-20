@@ -323,7 +323,7 @@ function CustomToolsResearchPage() {
                   const followerNumber=Number(followers);
                   const calculatedEr=Number.isFinite(followerNumber)&&followerNumber>0&&(item['like_count']!==undefined||item['likes']!==undefined)&&(item['comment_count']!==undefined||item['comments']!==undefined)?((likes+comments+(Number.isFinite(shares)?shares:0))/followerNumber)*100:null;
                   const er=directEr!==undefined&&directEr!==null?Number(directEr):calculatedEr;
-                  const displayName=String(item['name']??item['full_name']??item['fullname']??item['author_name']??username||'Akun tidak diketahui');
+                  const displayName=String((item['name']??item['full_name']??item['fullname']??item['author_name']??username)||'Akun tidak diketahui');
                   return <tr key={String(item['original_id']??item['id']??(platform+'-'+index))} className="align-top hover:bg-muted/30">
                     <td className="px-3 py-3">{avatar?<img src={avatar} alt={displayName} className="h-10 w-10 rounded-full border border-border object-cover"/>:<div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-muted-foreground"><UserRound size={17}/></div>}</td>
                     <td className="px-3 py-3"><div className="font-semibold text-foreground">{username?('@'+username.replace(/^@/,'')):displayName}</div><div className="mt-1 text-[10px] text-muted-foreground">{platformOptions.find(option=>option.id===platform)?.label}</div></td>

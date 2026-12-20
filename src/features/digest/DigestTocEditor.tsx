@@ -166,7 +166,16 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
 
   useEffect(() => { void load(); }, [editionId]);
 
+  async function markEditionDraft() {
+    const { data: auth } = await supabase.auth.getUser();
+    const { error: updateError } = await db.from('digest_editions').update({
+      status: 'draft', editorial_confirmed_at: null, updated_at: new Date().toISOString(),
+    }).eq('id', editionId).eq('user_id', auth.user?.id);
+    if (updateError) throw updateError;
+  }
+
   async function markEdited(table: 'digest_categories' | 'digest_topics', id: string, values: Record<string, unknown>) {
+    await markEditionDraft();
     const { error: updateError } = await db.from(table).update({
       ...values,
       origin: 'manual',
@@ -179,6 +188,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function addCategory() {
+    await markEditionDraft();
     if (!newCategory || !MASTER_CATEGORIES.includes(newCategory as any)) return;
     setBusy(true); setError('');
     try {
@@ -197,6 +207,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function addTopic(category: Category) {
+    await markEditionDraft();
     const title = (newTopics[category.id] ?? '').trim();
     if (!title) return;
     setBusy(true); setError('');
@@ -239,6 +250,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function applySuggestions() {
+    await markEditionDraft();
     if (!suggestions || !runId) return;
     setBusy(true); setError('');
     try {
@@ -344,6 +356,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function removeSource(topic: Topic, article: Article) {
+    await markEditionDraft();
     if (!window.confirm('Keluarkan sumber ini dari TOC? Artikel tetap tersimpan di Article Pool.')) return;
     setBusy(true);
     try {
@@ -356,6 +369,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function addSource(topic: Topic) {
+    await markEditionDraft();
     const articleId = sourceChoices[topic.id];
     if (!articleId) return;
     setBusy(true); setError('');
@@ -374,6 +388,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function moveSource(article: Article, targetTopicId: string) {
+    await markEditionDraft();
     if (!targetTopicId) return;
     setBusy(true);
     try {
@@ -392,6 +407,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function deleteTopic(topic: Topic) {
+    await markEditionDraft();
     if (!window.confirm('Hapus Topik Ide Pokok ini beserta tautan sumbernya dari TOC? Artikel tetap berada di Article Pool.')) return;
     setBusy(true);
     try {
@@ -404,6 +420,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function deleteCategory(category: Category) {
+    await markEditionDraft();
     if (!window.confirm('Hapus kategori ini beserta topik dan tautan sumbernya dari TOC? Artikel tetap berada di Article Pool.')) return;
     setBusy(true);
     try {
@@ -419,6 +436,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function reorderCategories(sourceId: string, targetId: string) {
+    await markEditionDraft();
     if (!sourceId || !targetId || sourceId === targetId) return;
     const next = [...categories];
     const from = next.findIndex(item => item.id === sourceId);
@@ -439,6 +457,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function reorderTopics(category: Category, sourceId: string, targetId: string) {
+    await markEditionDraft();
     if (!sourceId || !targetId || sourceId === targetId) return;
     const next = [...category.topics];
     const from = next.findIndex(item => item.id === sourceId);
@@ -459,6 +478,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function mergeSelectedTopics() {
+    await markEditionDraft();
     if (selectedTopicIds.length < 2) return;
     const target = allTopics.find(topic => topic.id === selectedTopicIds[0]);
     if (!target) return;
@@ -492,6 +512,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function splitSelectedSources(topic: Topic) {
+    await markEditionDraft();
     const chosen = topic.sources.filter(source => selectedSourceIds.includes(source.id));
     if (!chosen.length || chosen.length >= topic.sources.length) return;
     const title = window.prompt('Judul untuk Topik Ide Pokok baru:');

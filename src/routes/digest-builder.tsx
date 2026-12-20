@@ -3,12 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { generateConfirmedDigest } from '@/features/digest/digest-generation.functions';
+import { DigestGenerationWorkspace } from '@/features/digest/DigestGenerationWorkspace';
 import { SocioApiTopicDiscovery } from '@/features/digest/SocioApiTopicDiscovery';
 import { ManualArticleIntake } from '@/features/digest/ManualArticleIntake';
 import { GoogleNewsNativeCards } from '@/features/digest/GoogleNewsNativeCards';
 import { DigestTocEditor } from '@/features/digest/DigestTocEditor';
-import { Sparkles } from 'lucide-react';
+
 
 export const Route = createFileRoute('/digest-builder')({
   head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Kelola sumber berita manual dan hasil discovery untuk Daily Executive Digest.' }] }),
@@ -26,7 +26,6 @@ function DigestBuilderPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
-  const [generationFeedback, setGenerationFeedback] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState(1);
@@ -90,25 +89,6 @@ function DigestBuilderPage() {
     finally { setBusy(false); }
   }
 
-  async function runAiGeneration() {
-    if (!edition || (edition.status !== 'confirmed' && edition.status !== 'ready')) {
-      setError('Konfirmasi struktur wajib dilakukan sebelum AI.');
-      return;
-    }
-    setBusy(true); setError('');
-    setNotice('Gemini sedang menyusun Ringkasan dan Insight berdasarkan sumber terpilih…');
-    try {
-      const result = await generateConfirmedDigest({ data: { editionId: edition.id, feedback: generationFeedback || undefined } });
-      setEdition({ ...edition, status: 'ready' });
-      await loadEdition(edition.id);
-      setStep(5);
-      setNotice('Digest berhasil dibuat oleh ' + result.model + ' untuk ' + result.topicCount + ' topik. Hasil tersimpan di database.');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Generasi AI gagal.');
-      setNotice('');
-    } finally { setBusy(false); }
-  }
-
   async function copyDigest() {
     const lines=[edition?.title||'Daily Executive Digest',edition?.edition_date||'', ''];
     for(const category of topicsByCategory) {
@@ -136,7 +116,7 @@ function DigestBuilderPage() {
       {step===1&&<div className="space-y-5"><ManualArticleIntake editionId={edition.id} onImported={async message=>{await loadEdition(edition.id);setNotice(message);}}/><details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer font-medium">Sumber alternatif: SocioAPI News Discovery</summary><div className="mt-4"><SocioApiTopicDiscovery editionId={edition.id} onImported={async message=>{await loadEdition(edition.id);setNotice(message);}}/></div></details></div>}
       {step===2&&<div className="space-y-4"><GoogleNewsNativeCards editionId={edition.id} onImported={async message=>{await loadEdition(edition.id);setNotice(message);}}/><section className="rounded-xl border bg-card p-5"><h2 className="font-semibold">Article Pool untuk TOC</h2><p className="mt-1 text-sm text-muted-foreground">Bahan dari Step 1 tetap tersedia. Artikel Google News yang kamu pilih akan masuk ke Article Pool. Pada Step 3, AI menganalisis seluruh bahan milik edisi ini dan menyarankan pengelompokan kategori, Topik Ide Pokok, serta sumber.</p><p className="mt-3 text-xs text-muted-foreground">Step 3 hanya menggunakan bahan yang terhubung ke edisi aktif melalui intake Step 1, pilihan Step 2, atau tautan TOC yang sudah ada; artikel milik edisi lain tidak ikut dianalisis.</p></section></div>}
       {step===3&&<DigestTocEditor editionId={edition.id} onPrevious={()=>setStep(2)} onChanged={async()=>{await loadEdition(edition.id);const {data:current}=await db.from('digest_editions').select('*').eq('id',edition.id).maybeSingle();if(current)setEdition(current);}} onConfirmed={()=>{setEdition({...edition,status:'confirmed'});setStep(4);setNotice('TOC dikonfirmasi. Lanjutkan ke Step 4 untuk penulisan Digest.');}}/>}
-      {step===4&&<section className="rounded-xl border bg-card p-5"><div className="flex items-center gap-2"><Sparkles size={18}/><h2 className="font-semibold">Generate Digest dengan Gemini</h2></div><p className="mt-2 text-sm text-muted-foreground">AI hanya menerima kategori, topik, dan artikel yang sudah dipilih serta dikonfirmasi. Untuk setiap topik, AI membuat Ringkasan faktual dan Insight analitis secara terpisah.</p><label className="mt-4 block text-sm font-medium">Feedback / arahan tambahan (opsional)</label><textarea value={generationFeedback} onChange={e=>setGenerationFeedback(e.target.value)} rows={3} className="mt-1 w-full rounded-md border bg-background p-3 text-sm" placeholder="Contoh: fokuskan pada dampak kebijakan terhadap industri dan risiko jangka pendek…"/><div className="mt-4 rounded-lg border bg-muted/30 p-3 text-sm"><p className="font-medium">Pemeriksaan sebelum generasi</p><p className="mt-1 text-muted-foreground">{categories.length} kategori · {topics.length} topik · sumber terhubung {topics.reduce((n,t)=>n+((t as any).sources?.length??0),0)} artikel</p><p className="mt-1 text-xs text-muted-foreground">Model: GEMINI_MODEL (default gemini-3.5-flash-lite). API key hanya dibaca server-side.</p></div><Button className="mt-4" onClick={()=>void runAiGeneration()} disabled={busy||(edition.status!=='confirmed'&&edition.status!=='ready')}><Sparkles size={15} className="mr-2"/>{busy?'AI sedang bekerja…':edition.status==='ready'?'Generate ulang dengan feedback':'Generate Digest sekarang'}</Button><p className="mt-3 text-xs text-muted-foreground">Setiap generasi dicatat pada digest_generation_runs. Sistem memeriksa bahwa AI hanya mengembalikan sumber yang sudah ditautkan ke masing-masing topik.</p></section>}
+      {step===4&&<DigestGenerationWorkspace editionId={edition.id} onContinue={()=>setStep(5)}/>}
       {step===5&&<section className="rounded-xl border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Edit & Export Digest</h2><p className="mt-1 text-sm text-muted-foreground">Edit Ringkasan dan Insight; perubahan disimpan saat kolom kehilangan fokus.</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void copyDigest()}>Copy to clipboard</Button><Button size="sm" variant="outline" onClick={()=>window.print()}>Print / Save PDF</Button></div></div>{topicsByCategory.map(cat=><article key={cat.id} className="mt-4 rounded-lg border p-3"><h3 className="font-semibold">{cat.name}</h3>{cat.topics.map(topic=><div key={topic.id} className="mt-3 space-y-2"><h4 className="font-medium">{topic.title}</h4><label className="block text-sm">Ringkasan</label><textarea defaultValue={topic.summary} onBlur={e=>void saveCopy(topic,'summary',e.target.value)} rows={5} className="w-full rounded-md border bg-background p-3 text-sm"/><label className="block text-sm">Insight</label><textarea defaultValue={topic.insight} onBlur={e=>void saveCopy(topic,'insight',e.target.value)} rows={5} className="w-full rounded-md border bg-background p-3 text-sm"/><div className="rounded-md bg-muted/30 p-3"><p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Sumber Berita</p>{((topic as any).sources??[]).map((source:Article)=><div key={source.id} className="mb-1 text-xs"><a className="text-primary underline" href={source.article_url||'#'} target="_blank" rel="noreferrer">{source.publisher||source.domain||'Media'} — {source.title}</a><span className="ml-2 text-muted-foreground">{source.credibility_tier}</span></div>)}</div></div>)}</article>)}</section>}
     </>}
     {notice&&<div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}{error&&<div role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">{error}</div>}

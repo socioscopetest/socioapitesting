@@ -136,6 +136,10 @@ export const generateDigestTopic = createServerFn({ method: 'POST' })
         .update({ status: 'succeeded', output_snapshot: output, completed_at: new Date().toISOString() })
         .eq('id', run.id).eq('user_id', userId);
       if (updateRunError) throw new Error('Versi AI tersimpan, tetapi status proses gagal diperbarui.');
+      const { error: editionUpdateError } = await db.from('digest_editions').update({
+        status: 'confirmed', generated_at: null, updated_at: new Date().toISOString(),
+      }).eq('id', edition.id).eq('user_id', userId);
+      if (editionUpdateError) throw new Error('Versi AI tersimpan, tetapi status edisi gagal diperbarui.');
       return { runId: run.id, version, model: result.model, summaryWords, insightWords };
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Generasi AI gagal.';

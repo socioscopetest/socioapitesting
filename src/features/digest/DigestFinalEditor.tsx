@@ -19,6 +19,7 @@ type FinalDocument = {
 export function DigestFinalEditor({ editionId }: { editionId: string }) {
   const editorRef = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editRevision = useRef(0);
   const [documentRow, setDocumentRow] = useState<FinalDocument | null>(null);
   const [title, setTitle] = useState('Daily Executive Digest');
   const [contentHtml, setContentHtml] = useState('');
@@ -62,17 +63,19 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
     if (!documentRow || !dirty || sourceChanged) return;
     setSaving(true);
     setError('');
+    const savingRevision = editRevision.current;
+    const contentToSave = editorRef.current?.innerHTML ?? contentHtml;
     try {
       const saved = await saveDigestFinalDocument({ data: {
         editionId,
         title,
-        contentHtml: editorRef.current?.innerHTML ?? contentHtml,
+        contentHtml: contentToSave,
         tocData,
         sourceFingerprint: documentRow.source_fingerprint,
         baseUpdatedAt: documentRow.updated_at,
       } }) as FinalDocument;
       setDocumentRow(current => current ? { ...current, ...saved } : current);
-      setDirty(false);
+      setDirty(editRevision.current !== savingRevision);
       setNotice('Semua perubahan tersimpan.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Gagal menyimpan dokumen.');
@@ -88,6 +91,8 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
     return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
   }, [dirty, contentHtml, title, tocData, loading, sourceChanged, save]);
 
+  function markDirty() { editRevision.current += 1; setDirty(true); }
+
   function updateTocLabel(categoryId: string, topicId: string | null, label: string) {
     const next = { items: tocData.items.map(category => category.id !== categoryId ? category : {
       ...category,
@@ -102,7 +107,7 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
       setContentHtml(editor.innerHTML);
     }
     setTocData(next);
-    setDirty(true);
+    markDirty();
   }
 
   function format(command: string, value?: string) {
@@ -110,7 +115,7 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
     document.execCommand(command, false, value);
     if (editorRef.current) {
       setContentHtml(editorRef.current.innerHTML);
-      setDirty(true);
+      markDirty();
     }
   }
 
@@ -190,13 +195,13 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
           <Button size="icon" variant="ghost" aria-label="Insert link" onClick={() => { const url = window.prompt('Masukkan URL HTTPS'); if (url && /^https:\/\//i.test(url)) format('createLink', url); }}><Link2 className="h-4 w-4"/></Button>
           <Button size="icon" variant="ghost" aria-label="Bullet list" onClick={() => format('insertUnorderedList')}><List className="h-4 w-4"/></Button>
         </div>
-        <input value={title} disabled={sourceChanged} onChange={event => { const nextTitle = event.target.value; setTitle(nextTitle); const heading = editorRef.current?.querySelector<HTMLElement>('#digest-title'); if (heading) heading.textContent = nextTitle; if (editorRef.current) setContentHtml(editorRef.current.innerHTML); setDirty(true); }} aria-label="Judul dokumen" className="digest-final-title mx-8 mt-6 w-[calc(100%-4rem)] border-b bg-transparent pb-3 text-2xl font-bold tracking-tight focus:outline-none"/>
+        <input value={title} disabled={sourceChanged} onChange={event => { const nextTitle = event.target.value; setTitle(nextTitle); const heading = editorRef.current?.querySelector<HTMLElement>('#digest-title'); if (heading) heading.textContent = nextTitle; if (editorRef.current) setContentHtml(editorRef.current.innerHTML); markDirty(); }} aria-label="Judul dokumen" className="digest-final-title mx-8 mt-6 w-[calc(100%-4rem)] border-b bg-transparent pb-3 text-2xl font-bold tracking-tight focus:outline-none"/>
         <div
           ref={editorRef}
           contentEditable={!sourceChanged}
           suppressContentEditableWarning
           onPaste={event => { event.preventDefault(); const text = event.clipboardData.getData('text/plain'); document.execCommand('insertText', false, text); }}
-          onInput={event => { setContentHtml(event.currentTarget.innerHTML); setDirty(true); }}
+          onInput={event => { setContentHtml(event.currentTarget.innerHTML); markDirty(); }}
           className="digest-final-print-content digest-final-content min-h-[70vh] px-8 py-6 text-sm leading-7 outline-none"
           aria-label="Isi dokumen Digest yang dapat diedit"
         />

@@ -1,6 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { getRouteSidebarKey, isSidebarItemActive } from '@/lib/sidebar-navigation';
+import { getRouteSidebarKey, isSidebarItemActive, PRIMARY_SIDEBAR_ITEMS } from '@/lib/sidebar-navigation';
 import {
   Activity, Bookmark, Wrench, FlaskConical, FileText, Database, Globe2, Music2,
   Instagram, Facebook, Youtube, AtSign, Newspaper, Radio, CircleHelp, UserRound, Coins,
@@ -21,15 +21,7 @@ const platforms = [
 export function AppSidebar({ credits = null, creditTitle, children, footerContent, activeKey }: { credits?: number | null; creditTitle?: string; children?: ReactNode; footerContent?: ReactNode; activeKey?: string }) {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const selectedKey = activeKey ?? getRouteSidebarKey(pathname);
-  const items = [
-    { to: '/', label: 'Dashboard', icon: Activity },
-    { to: '/saved-searches', label: 'Saved searches', icon: Bookmark },
-    { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
-    { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
-    { to: '/daily-digest', label: 'SocioAPI News Discovery', icon: Newspaper },
-    { to: '/digest-builder', label: 'Digest Builder', icon: FileText },
-    { to: '/digest-data', label: 'Digest Data', icon: Database },
-  ] as const;
+  const items = PRIMARY_SIDEBAR_ITEMS;
 
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">
     <div className="sidebar-brand-row">

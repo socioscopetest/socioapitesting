@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { Activity, FileText, CircleHelp, UserRound, Coins } from 'lucide-react';
-import { getRouteSidebarKey, isSidebarItemActive, PRIMARY_SIDEBAR_ITEMS } from '@/lib/sidebar-navigation';
+import { getRouteSidebarKey, isSidebarItemActive, PRIMARY_SIDEBAR_ITEMS, DAILY_DIGEST_ITEMS } from '@/lib/sidebar-navigation';
 import { Button } from '@/components/ui/button';
 import { SidebarPlatformMenu } from '@/components/sidebar-platform-menu';
 import { useSidebarSelection, type SidebarSelection } from '@/components/sidebar-selection';
@@ -70,6 +70,18 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
           <Icon size={16}/><span>{item.label}</span>
         </Link>;
       })}
+      <div className={`sidebar-nav-item sidebar-nav-group-heading ${DAILY_DIGEST_ITEMS.some(item => isSidebarItemActive(selectedKey, `route:${item.to}`)) ? 'sidebar-nav-active' : ''}`} aria-label="Daily Digest">
+        <Activity size={16}/><span>Daily Digest</span>
+      </div>
+      <div className="sidebar-nav-submenu">
+        {DAILY_DIGEST_ITEMS.map(item => {
+          const Icon = item.icon;
+          const active = isSidebarItemActive(selectedKey, `route:${item.to}`);
+          return <Link key={item.to} to={item.to} aria-current={active ? 'page' : undefined} className={`sidebar-nav-item sidebar-nav-subitem ${active ? 'sidebar-nav-active' : ''}`}>
+            <Icon size={15}/><span>{item.label}</span>
+          </Link>;
+        })}
+      </div>
     </nav>
     <SidebarPlatformMenu platform={current.platform} activeSidebarKey={selectedKey} statusCheckMode={current.statusCheckMode} loading={loading} statusLoading={statusLoading} changeMode={selectMode} onBroadcast={selectBroadcast} onStatus={selectStatus}/>
     <div className="sidebar-bottom">

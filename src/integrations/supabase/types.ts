@@ -459,6 +459,30 @@ export type Database = {
           },
         ]
       }
+      custom_tool_research_settings: {
+        Row: {
+          created_at: string
+          excluded_account_types: NonNullable<Json>
+          issue_categories: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          excluded_account_types?: NonNullable<Json>
+          issue_categories?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          excluded_account_types?: NonNullable<Json>
+          issue_categories?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       custom_tool_runs: {
         Row: {
           completed_at: string | null

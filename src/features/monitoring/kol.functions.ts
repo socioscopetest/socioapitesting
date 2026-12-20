@@ -17,7 +17,7 @@ const filterSchema = z.object({
  require_original_content:z.boolean(),
  excluded_account_types:z.array(z.string().max(100)).max(50),
 });
-const defaults=(platform:KolPlatform):KolFilter=>({min_followers:10000,min_avg_likes:100,min_avg_comments:10,min_views:1000,min_engagement_rate:2,min_posts:20,active_within_days:30,require_original_content:false,excluded_account_types:[]});
+const defaults=():KolFilter=>({min_followers:10000,min_avg_likes:100,min_avg_comments:10,min_views:1000,min_engagement_rate:2,min_posts:20,active_within_days:30,require_original_content:false,excluded_account_types:[]});
 const dbOf=(client:unknown)=>client as import('@supabase/supabase-js').SupabaseClient<KolDatabase>;
 
 export const saveKolFilter = createServerFn({method:'POST'})
@@ -52,7 +52,7 @@ export const evaluateAndSaveKolCandidates = createServerFn({method:'POST'})
   if(filterError)throw new Error('Filter KOL gagal dibaca: '+filterError.message);
   const filter:KolFilter=storedFilter?{
    min_followers:storedFilter.min_followers,min_avg_likes:storedFilter.min_avg_likes,min_avg_comments:storedFilter.min_avg_comments,min_views:storedFilter.min_views,min_engagement_rate:Number(storedFilter.min_engagement_rate),min_posts:storedFilter.min_posts,active_within_days:storedFilter.active_within_days,require_original_content:storedFilter.require_original_content,excluded_account_types:Array.isArray(storedFilter.excluded_account_types)?storedFilter.excluded_account_types.filter((v):v is string=>typeof v==='string'):[]
-  }:defaults(platform);
+  }:defaults();
   if(data.sourceSearchId){
    const {data:source,error}=await db.from('monitoring_searches').select('id').eq('id',data.sourceSearchId).eq('user_id',context.userId).maybeSingle();
    if(error||!source)throw new Error('Sumber pencarian tidak ditemukan atau bukan milik pengguna ini.');

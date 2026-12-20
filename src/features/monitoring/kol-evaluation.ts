@@ -27,7 +27,7 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  const accountType=String(pick(item,['account_type','category','type'])??'')||null;
  const originality=pick(item,['is_original','original_content','is_original_content']);
  const isOriginal=typeof originality==='boolean'?originality:typeof originality==='string'?['true','original','yes'].includes(originality.toLowerCase()):null;
- const missing:string[]=[];if(filter.require_original_content&&isOriginal===null)missing.push('originality');if(followers===null)missing.push('followers');if(likes===null)missing.push('likes');if(comments===null)missing.push('comments');if(posts===null)missing.push('post_count');if(last===null)missing.push('last_active_at');
+ const missing:string[]=[];if(filter.require_original_content&&isOriginal===null)missing.push('originality');if(followers===null)missing.push('followers');if((platform==='tiktok'||platform==='youtube')&&views===null)missing.push('views');if(likes===null)missing.push('likes');if(comments===null)missing.push('comments');if(posts===null)missing.push('post_count');if(last===null)missing.push('last_active_at');
  const reasons:string[]=[];let failed=false;let weak=false;
  const check=(label:string,value:number|null,min:number)=>{if(value===null){reasons.push(label+': data tidak tersedia dari SocioAPI.');return;}if(value<min){failed=true;reasons.push(label+': '+value+' di bawah minimum '+min+'.');}else reasons.push(label+': memenuhi ('+value+' ≥ '+min+').');};
  check('Followers',followers,filter.min_followers);
@@ -36,7 +36,7 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  if(platform==='tiktok'||platform==='youtube')check('Views',views,filter.min_views);
  if(er===null){reasons.push('Engagement rate: tidak dapat dihitung karena metrik interaksi/followers tidak lengkap.');}else if(er<filter.min_engagement_rate){failed=true;reasons.push('Engagement rate: '+er.toFixed(2)+'% di bawah minimum '+filter.min_engagement_rate+'%.');}else reasons.push('Engagement rate: memenuhi ('+er.toFixed(2)+'%).');
  check('Jumlah konten',posts,filter.min_posts);
- if(last){const age=(now.getTime()-new Date(last).getTime())/86400000;if(filter.active_within_days>0&&age>filter.active_within_days){failed=true;reasons.push('Aktivitas terakhir '+Math.floor(age)+' hari lalu, melewati batas '+filter.active_within_days+' hari.');}else reasons.push('Aktivitas akun masih dalam rentang yang ditentukan.');}
+ if(last){const age=(now.getTime()-new Date(last).getTime())/86400000;if(filter.active_within_days>0&&age>filter.active_within_days){failed=true;reasons.push('Aktivitas terakhir '+Math.floor(age)+' hari lalu, melewati batas '+filter.active_within_days+' hari.');}else reasons.push('Aktivitas akun masih dalam rentang yang ditentukan.');}else reasons.push('Aktivitas terakhir: data tidak tersedia dari SocioAPI.');
  if(filter.require_original_content){if(isOriginal===false){failed=true;reasons.push('Konten orisinal: profil tidak memenuhi persyaratan konten orisinal.');}else if(isOriginal===true)reasons.push('Konten orisinal: indikator SocioAPI menyatakan orisinal.');else reasons.push('Konten orisinal: indikator tidak tersedia dari SocioAPI.');}
  if(accountType&&filter.excluded_account_types.some(x=>accountType.toLowerCase().includes(x.toLowerCase()))){failed=true;reasons.push('Jenis akun "'+accountType+'" termasuk pengecualian.');}
  if(followers!==null&&followers>=filter.min_followers&&er!==null&&er<filter.min_engagement_rate)weak=true;

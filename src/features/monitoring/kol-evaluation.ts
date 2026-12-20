@@ -6,7 +6,7 @@ const pick=(o:Record<string,unknown>,keys:string[]):unknown=>{for(const k of key
 const num=(v:unknown):number|null=>{if(typeof v==='number'&&Number.isFinite(v))return v;if(typeof v==='string'&&v.trim()&&Number.isFinite(Number(v)))return Number(v);return null;};
 const date=(v:unknown):string|null=>{if(typeof v!=='string'&&typeof v!=='number')return null;const d=new Date(v);return Number.isNaN(d.getTime())?null:d.toISOString();};
 export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unknown>,filter:KolFilter,now=new Date()):KolEvaluation{
- const stats=record(item['metrics']);const user=record(item['user']);const owner=record(item['owner']);const author=record(item['author']);const profile=record(item['profile']);
+ const stats={...record(item['metrics']),...record(item['statistics'])};const user=record(item['user']);const owner=record(item['owner']);const author=record(item['author']);const profile=record(item['profile']);
  const followers=num(pick(item,['followers','follower_count','subscriber_count','subscribers'])??pick(stats,['followers','follower_count','subscriber_count'])??pick(user,['followers','follower_count'])??pick(profile,['followers','follower_count']));
  const following=num(pick(item,['following','following_count'])??pick(stats,['following','following_count'])??pick(user,['following','following_count']));
  const postItems=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
@@ -14,14 +14,16 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  const likes=num(pick(item,['avg_likes','average_likes','likes_avg'])??pick(stats,['avg_likes','average_likes']))??(postLikes.length?postLikes.reduce((a,b)=>a+b,0)/postLikes.length:null);
  const postComments=postItems.map(v=>num(pick(record(v),['comments','comment_count']))).filter((v):v is number=>v!==null);
  const comments=num(pick(item,['avg_comments','average_comments','comments_avg'])??pick(stats,['avg_comments','average_comments']))??(postComments.length?postComments.reduce((a,b)=>a+b,0)/postComments.length:null);
- const views=num(pick(item,['views','view_count','video_views'])??pick(stats,['views','view_count']));
- const posts=num(pick(item,['posts_count','post_count','event_count','video_count','videos'])??pick(stats,['posts_count','post_count','video_count']));
+ const postViews=postItems.map(v=>num(pick(record(v),['views','view_count','play_count']))).filter((v):v is number=>v!==null);
+ const views=num(pick(item,['avg_views','average_views','views','view_count','video_views'])??pick(stats,['avg_views','average_views','views','view_count']))??(postViews.length?postViews.reduce((a,b)=>a+b,0)/postViews.length:null);
+ const posts=num(pick(item,['posts_count','post_count','event_count','video_count','videos'])??pick(stats,['posts_count','post_count','video_count']))??(postItems.length?postItems.length:null);
  const explicitEr=num(pick(item,['engagement_rate','engagementRate'])??pick(stats,['engagement_rate','engagementRate']));
  const er=explicitEr??(followers&&followers>0&&likes!==null&&comments!==null?((likes+comments)/followers)*100:null);
- const last=date(pick(item,['last_active_at','last_post_at','last_posted_at','updated_at','created_at'])??pick(stats,['last_active_at','last_post_at']));
+ const postDates=postItems.map(v=>date(pick(record(v),['created_at','published_at','timestamp','created_time']))).filter((v):v is string=>v!==null).sort();
+ const last=date(pick(item,['last_active_at','last_post_at','last_posted_at','updated_at','created_at'])??pick(stats,['last_active_at','last_post_at']))??postDates.at(-1)??null;
  const username=String(pick(item,['username','unique_id','handle','channel_name'])??pick(user,['username','unique_id'])??pick(author,['username'])??pick(owner,['username'])??'')||null;
  const displayName=String(pick(item,['full_name','fullname','name','title','display_name'])??pick(user,['full_name','name'])??pick(author,['name'])??'')||null;
- const accountKey=(username??String(pick(item,['id','user_id','channel_id'])??'' )).toLowerCase();
+ const accountKey=(username??String(pick(item,['id','user_id','channel_id'])??pick(user,['id','user_id'])??pick(profile,['id'])??'' )).toLowerCase();
  const url=pick(item,['profile_url','url','external_url','channel_url'])??pick(profile,['url']);
  const avatar=pick(item,['avatar','avatar_url','profile_picture','thumbnail'])??pick(user,['avatar','profile_picture']);
  const accountType=String(pick(item,['account_type','category','type'])??'')||null;

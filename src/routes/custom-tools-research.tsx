@@ -175,7 +175,7 @@ function CustomToolsResearchPage() {
       else inputs = [...new Set(query.split(/[\r\n]+/).map(value => value.trim()).filter(Boolean))];
       if (!inputs.length) throw new Error('Masukkan setidaknya satu kata kunci, hashtag, atau username.');
       if (method === 'profile' || method === 'import') {
-        for (const platform of platforms) await saveKolFilter({data:{platform:platform as KolPlatform,filter:{...kolFilters[platform as KolPlatform],excluded_account_types:excluded}}});
+        for (const platform of platforms) await saveKolFilter({data:{platform:platform as KolPlatform,filter:kolFilters[platform as KolPlatform]}});
       }
       const maxCalls = 100;
       let calls = 0;

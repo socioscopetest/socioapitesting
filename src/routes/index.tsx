@@ -167,8 +167,6 @@ function Index() {
       console.error('Unable to load saved appearance preference:', error);
       if (active) { setTheme('light'); document.documentElement.classList.remove('dark'); setThemeLoading(false); }
     });
-    const activeSidebarKey = getDashboardSidebarKey({ platform, action, coreBroadcastMode, statusCheckMode });
-
   return () => { active = false; };
   }, [userId]);
   useEffect(() => {
@@ -338,6 +336,8 @@ function Index() {
   if (!user) return <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
     <AuthDialog open={true} onOpenChange={() => setAuthOpen(true)} user={user} />
   </div>
+  const activeSidebarKey = getDashboardSidebarKey({ platform, action, coreBroadcastMode, statusCheckMode });
+
   return <div className="min-h-screen">
     <AppSidebar
       activeKey={activeSidebarKey}

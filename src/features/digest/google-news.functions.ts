@@ -168,36 +168,128 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
     if (editionError || !edition) throw new Error('Edisi Digest tidak ditemukan atau bukan milik pengguna.');
 
     const sourceUrl = INDONESIA_FEED_URL;
-    const response = await fetch('https://data.decodo.com/v1/scrape', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ url: sourceUrl, headless: 'html' }),
-      signal: AbortSignal.timeout(90000),
-      cache: 'no-store',
-    });
-    const payload = await response.json().catch(() => ({})) as Record<string, any>;
-    if (!response.ok) throw new Error(String(payload.message || payload.error || `Decodo HTTP ${response.status}`).slice(0, 300));
-    const result = Array.isArray(payload.results) ? payload.results[0] : payload;
-    const html = typeof result?.content === 'string' ? result.content : typeof result?.html === 'string' ? result.html : '';
-    if (!html || (result?.status_code && Number(result.status_code) >= 400)) {
-      throw new Error('Decodo tidak mengembalikan HTML halaman Google News yang berhasil dirender. Periksa format respons dan pengaturan Web Data API.');
+    // Two controlled attempts against the Indonesian geo: rendered HTML first,
+    // then the non-rendered response. Never repeat an identical billable request.
+    // A result is accepted only after the native Google News card parser validates it.
+    const attempts: Array<{ body: Record<string, string>; renderingMode: 'html' | 'default' }> = [
+      { body: { url: sourceUrl, proxy_pool: 'premium', headless: 'html', geo: 'id' }, renderingMode: 'html' },
+      { body: { url: sourceUrl, proxy_pool: 'premium', geo: 'id' }, renderingMode: 'default' },
+    ];
+    const db = context.supabase as any;
+    const attemptHistory: Array<{ attemptNo:number; taskId:string|null; httpStatus:number|null; apiStatusCode:number|null; targetStatusCode:number|null; responseType:string|null; outcome:string; renderingMode:string; geo:string }> = [];
+    let result: Record<string, any> | null = null;
+    let parsed: z.infer<typeof pageSchema> | null = null;
+    let lastError = '';
+    let lastTaskId = '';
+
+    for (let index = 0; index < attempts.length; index++) {
+      const attempt = attempts[index];
+      let httpStatus: number | null = null;
+      let payload: Record<string, any> = {};
+      let target: Record<string, any> | null = null;
+      let outcome: 'success' | 'failed' | 'invalid_content' = 'failed';
+      let errorMessage = '';
+      try {
+        const response = await fetch('https://data.decodo.com/v1/scrape', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(attempt.body),
+          signal: AbortSignal.timeout(90000),
+          cache: 'no-store',
+        });
+        httpStatus = response.status;
+        const responseText = await response.text();
+        try { payload = JSON.parse(responseText) as Record<string, any>; }
+        catch { payload = { message: responseText.slice(0, 240) }; }
+        target = Array.isArray(payload.results) ? (payload.results[0] ?? null) : null;
+        const taskId = String(payload.task_id ?? target?.task_id ?? '') || null;
+        if (taskId) lastTaskId = taskId;
+        const apiStatusCode = Number(payload.status_code ?? 0) || null;
+        const targetStatusCode = Number(target?.status_code ?? 0) || null;
+        const responseType = String(target?.type ?? payload.type ?? '') || null;
+        const html = typeof target?.content === 'string' ? target.content : typeof target?.html === 'string' ? target.html : '';
+
+        if (!response.ok) {
+          errorMessage = String(payload.message || payload.error || `Decodo HTTP ${response.status}`).slice(0, 300);
+        } else if (!html || (targetStatusCode !== null && targetStatusCode >= 400) || (apiStatusCode !== null && [612, 613].includes(apiStatusCode))) {
+          errorMessage = String(payload.message ?? target?.message ?? 'Decodo tidak mengembalikan konten halaman yang dapat digunakan.').slice(0, 300);
+        } else {
+          try {
+            parsed = extractNativeCards(html, sourceUrl);
+            outcome = 'success';
+            result = target;
+          } catch (parseError) {
+            outcome = 'invalid_content';
+            errorMessage = (parseError instanceof Error ? parseError.message : 'Struktur Google News tidak valid.').slice(0, 300);
+          }
+        }
+
+        const logRow = {
+          user_id: context.userId, edition_id: data.editionId, feed_key: data.feed,
+          attempt_no: index + 1, rendering_mode: attempt.renderingMode, geo: 'id',
+          task_id: taskId, http_status: httpStatus, api_status: String(payload.status ?? '') || null,
+          api_status_code: apiStatusCode, target_status_code: targetStatusCode,
+          response_type: responseType, outcome, error_message: errorMessage || null,
+        };
+        const { error: logError } = await db.from('digest_google_news_fetch_attempts').insert(logRow);
+        if (logError) throw new Error('Gagal mencatat audit percobaan Decodo: ' + logError.message);
+
+        attemptHistory.push({
+          attemptNo: index + 1, taskId, httpStatus, apiStatusCode, targetStatusCode,
+          responseType, outcome, renderingMode: attempt.renderingMode, geo: 'id',
+        });
+        if (outcome === 'success' && parsed) break;
+        lastError = errorMessage || `Percobaan ${index + 1} gagal.`;
+      } catch (attemptError) {
+        // An audit-write failure is fatal: never continue to a paid retry or snapshot
+        // when the attempt cannot be reliably recorded.
+        if (attemptError instanceof Error && attemptError.message.startsWith('Gagal mencatat audit percobaan Decodo:')) {
+          throw attemptError;
+        }
+        // Preserve the audit trail even for network/timeout errors.
+        errorMessage = (attemptError instanceof Error ? attemptError.message : 'Kesalahan request Decodo.').slice(0, 300);
+        const { error: logError } = await db.from('digest_google_news_fetch_attempts').insert({
+          user_id: context.userId, edition_id: data.editionId, feed_key: data.feed,
+          attempt_no: index + 1, rendering_mode: attempt.renderingMode, geo: 'id',
+          task_id: String(payload.task_id ?? target?.task_id ?? '') || null,
+          http_status: httpStatus, api_status: String(payload.status ?? '') || null,
+          api_status_code: Number(payload.status_code ?? 0) || null,
+          target_status_code: Number(target?.status_code ?? 0) || null,
+          response_type: String(target?.type ?? payload.type ?? '') || null,
+          outcome: 'failed', error_message: errorMessage,
+        });
+        if (logError) throw new Error('Gagal mencatat audit percobaan Decodo: ' + logError.message);
+        attemptHistory.push({
+          attemptNo: index + 1, taskId: String(payload.task_id ?? target?.task_id ?? '') || null,
+          httpStatus, apiStatusCode: Number(payload.status_code ?? 0) || null,
+          targetStatusCode: Number(target?.status_code ?? 0) || null,
+          responseType: String(target?.type ?? payload.type ?? '') || null,
+          outcome: 'failed', renderingMode: attempt.renderingMode, geo: 'id',
+        });
+        lastError = errorMessage;
+      }
     }
 
-    const parsed = extractNativeCards(html, sourceUrl);
+    if (!parsed || !result) {
+      const taskIds = attemptHistory.map(item => item.taskId).filter(Boolean).join(', ') || lastTaskId || 'tidak tersedia';
+      throw new Error(
+        `Google News Indonesia belum berhasil diambil setelah ${attemptHistory.length} percobaan terkontrol. Task ID: ${taskIds}. Detail terakhir: ${lastError || 'konten tidak valid'}. Tidak ada snapshot yang disimpan.`,
+      );
+    }
+
     const cards = parsed.cards.map((card, index) => ({
       ...card, order: index + 1,
       articles: card.articles.filter(article => isNewsUrl(article.url)),
     })).filter(card => card.articles.length);
     if (!cards.length) throw new Error('Tidak ada kartu berita Google News yang valid. Snapshot tidak disimpan.');
 
-    const db = context.supabase as any;
     const fetchedAt = new Date().toISOString();
     const { data: snapshot, error: snapshotError } = await db.from('digest_google_news_snapshots').insert({
       user_id: context.userId, edition_id: data.editionId, feed_key: data.feed, source_url: sourceUrl,
       fetched_at: fetchedAt, status: 'success', total_cards: cards.length,
       total_articles: cards.reduce((sum, card) => sum + card.articles.length, 0),
       extraction_metadata: { provider: 'decodo_web_data_api', page_title: parsed.pageTitle ?? null,
-        status_code: result?.status_code ?? null, article_limit_per_card: 40,
+        status_code: result?.status_code ?? null, attempt_history: attemptHistory, article_limit_per_card: 40,
         extraction_limit_note: 'DOM-derived native-card extraction; no AI clustering and no four-source cap.' },
     }).select('id').single();
     if (snapshotError || !snapshot) throw new Error('Gagal menyimpan snapshot Google News: ' + (snapshotError?.message ?? 'unknown'));
@@ -219,5 +311,5 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
     }
     return { snapshotId: snapshot.id, feed: data.feed, cardCount: cards.length,
       articleCount: cards.reduce((sum, card) => sum + card.articles.length, 0), fetchedAt,
-      provider: 'decodo_web_data_api', statusCode: result?.status_code ?? null };
+      provider: 'decodo_web_data_api', statusCode: result?.status_code ?? null, attempts: attemptHistory };
   });

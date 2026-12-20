@@ -23,7 +23,7 @@ const platformOptions: Array<{ id: Platform; label: string }> = [
 ];
 const exclusionOptions = ['Artis','Komika','Musisi','Aktor dan aktris','Akun hiburan','Akun jual beli','Akun spam','Akun pengunggah ulang tanpa komentar orisinal'];
 const kolPlatforms: KolPlatform[] = ['instagram','tiktok','twitter','threads','youtube'];
-const defaultKolFilter = (): KolFilter => ({ min_followers:10000,min_avg_likes:100,min_avg_comments:10,min_views:1000,min_engagement_rate:2,min_posts:20,active_within_days:30,require_original_content:false,excluded_account_types:[] });
+const defaultKolFilter = (): KolFilter => ({ min_followers:10000,min_avg_likes:100,min_avg_comments:10,min_views:1000,min_engagement_rate:2,min_posts:20,active_within_days:30,require_original_content:false,excluded_account_types:exclusionOptions });
 const issueOptions = ['Pemerintahan','Politik','Ekonomi','APBN','Pajak','Makan Bergizi Gratis','Danantara','IKN','DPR','BUMN','Pendidikan','Kesehatan','Ketenagakerjaan','Korupsi','Penegakan hukum','Demokrasi','Lingkungan','Pertambangan','Bencana','Kebijakan publik','Ketimpangan sosial','Infrastruktur','Lainnya'];
 const methodOptions: Array<{ id: Method; label: string; description: string }> = [
   { id: 'profile', label: 'Pencarian Profil', description: 'Username, nama akun, URL profil, atau daftar username.' },
@@ -174,6 +174,9 @@ function CustomToolsResearchPage() {
       else if (method === 'issue') inputs = [issue];
       else inputs = [...new Set(query.split(/[\r\n]+/).map(value => value.trim()).filter(Boolean))];
       if (!inputs.length) throw new Error('Masukkan setidaknya satu kata kunci, hashtag, atau username.');
+      if (method === 'profile' || method === 'import') {
+        for (const platform of platforms) await saveKolFilter({data:{platform:platform as KolPlatform,filter:{...kolFilters[platform as KolPlatform],excluded_account_types:excluded}}});
+      }
       const maxCalls = 100;
       let calls = 0;
       for (const platform of platforms) {
@@ -278,9 +281,10 @@ function CustomToolsResearchPage() {
         <div className="mt-6 rounded-xl border border-primary/30 bg-primary/[0.03] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-bold">4. Filter & kualifikasi kandidat KOL</h3><p className="mt-1 text-xs text-muted-foreground">Disimpan per pengguna dan per platform. SocioAPI tetap menerima parameter endpoint resminya; kriteria ini dievaluasi pada data profil yang dikembalikan.</p></div><select value={kolFilterPlatform} onChange={event=>setKolFilterPlatform(event.target.value as KolPlatform)} className="h-9 rounded-md border border-input bg-background px-3 text-xs">{platformOptions.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {([{key:'min_followers',label:'Minimum followers'},{key:'min_avg_likes',label:'Minimum likes'},{key:'min_avg_comments',label:'Minimum komentar'},{key:'min_views',label:'Minimum views'},{key:'min_engagement_rate',label:'Minimum engagement rate (%)'},{key:'min_posts',label:'Minimum jumlah konten'},{key:'active_within_days',label:'Aktif dalam (hari)'}] as const).map(field=><label key={field.key} className="text-xs font-medium">{field.label}<Input type="number" min="0" step={field.key==='min_engagement_rate'?'0.1':'1'} value={kolFilters[kolFilterPlatform][field.key]} onChange={event=>updateKolFilter(field.key,Math.max(0,Number(event.target.value)||0))} className="mt-1 h-9"/></label>)}
+            {([{key:'min_followers',label:'Minimum followers'},{key:'min_avg_likes',label:'Minimum rata-rata likes'},{key:'min_avg_comments',label:'Minimum rata-rata komentar'},{key:'min_views',label:'Minimum views'},{key:'min_engagement_rate',label:'Minimum engagement rate (%)'},{key:'min_posts',label:'Minimum jumlah konten'},{key:'active_within_days',label:'Aktif dalam (hari)'}] as const).map(field=><label key={field.key} className="text-xs font-medium">{field.label}<Input type="number" min="0" step={field.key==='min_engagement_rate'?'0.1':'1'} value={kolFilters[kolFilterPlatform][field.key]} onChange={event=>updateKolFilter(field.key,Math.max(0,Number(event.target.value)||0))} className="mt-1 h-9"/></label>)}
           </div>
           <label className="mt-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={kolFilters[kolFilterPlatform].require_original_content} onChange={event=>updateKolFilter('require_original_content',event.target.checked)}/>Wajibkan indikasi konten orisinal (jika data SocioAPI mendukung)</label>
+          <div className="mt-3"><p className="text-xs font-semibold">Kecualikan jenis akun</p><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{exclusionOptions.map(item=><label key={item} className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={kolFilters[kolFilterPlatform].excluded_account_types.includes(item)} onChange={event=>updateKolFilter('excluded_account_types',event.target.checked?[...kolFilters[kolFilterPlatform].excluded_account_types,item]:kolFilters[kolFilterPlatform].excluded_account_types.filter(value=>value!==item))}/>{item}</label>)}</div></div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="max-w-2xl text-[11px] text-muted-foreground">Metrik yang tidak dikirim SocioAPI ditandai sebagai tidak tersedia dan masuk status Perlu Verifikasi; tidak dianggap nol. Views diterapkan terutama untuk TikTok dan YouTube.</p><Button size="sm" onClick={()=>void persistKolFilter()} disabled={kolSaving}>{kolSaving?<Loader2 className="animate-spin"/>:null}Simpan filter platform</Button></div>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-3"><Button onClick={() => void runSearch()} disabled={running || platforms.length===0}>{running?<Loader2 className="animate-spin"/>:<Search size={15}/>}Mulai pencarian SocioAPI</Button><span className="text-xs text-muted-foreground">Setiap permintaan dapat menggunakan kredit sesuai ketentuan endpoint SocioAPI.</span></div>

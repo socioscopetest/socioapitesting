@@ -356,8 +356,8 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function removeSource(topic: Topic, article: Article) {
-    await markEditionDraft();
     if (!window.confirm('Keluarkan sumber ini dari TOC? Artikel tetap tersimpan di Article Pool.')) return;
+    await markEditionDraft();
     setBusy(true);
     try {
       await recordExclusion('article', article.id);
@@ -388,8 +388,8 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function moveSource(article: Article, targetTopicId: string) {
-    await markEditionDraft();
     if (!targetTopicId) return;
+    await markEditionDraft();
     setBusy(true);
     try {
       const { data: auth } = await supabase.auth.getUser();
@@ -407,8 +407,8 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function deleteTopic(topic: Topic) {
-    await markEditionDraft();
     if (!window.confirm('Hapus Topik Ide Pokok ini beserta tautan sumbernya dari TOC? Artikel tetap berada di Article Pool.')) return;
+    await markEditionDraft();
     setBusy(true);
     try {
       await recordExclusion('topic', topic.ai_key || slug((categories.find(category => category.id === topic.category_id)?.name ?? '') + '-' + topic.title));
@@ -420,8 +420,8 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function deleteCategory(category: Category) {
-    await markEditionDraft();
     if (!window.confirm('Hapus kategori ini beserta topik dan tautan sumbernya dari TOC? Artikel tetap berada di Article Pool.')) return;
+    await markEditionDraft();
     setBusy(true);
     try {
       await recordExclusion('category', category.ai_key || slug(category.name));
@@ -478,12 +478,12 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function mergeSelectedTopics() {
-    await markEditionDraft();
     if (selectedTopicIds.length < 2) return;
     const target = allTopics.find(topic => topic.id === selectedTopicIds[0]);
     if (!target) return;
     const title = window.prompt('Judul Topik Ide Pokok hasil penggabungan:', target.title);
     if (!title?.trim()) return;
+    await markEditionDraft();
     setBusy(true);
     try {
       const { data: auth } = await supabase.auth.getUser();
@@ -512,11 +512,11 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
   }
 
   async function splitSelectedSources(topic: Topic) {
-    await markEditionDraft();
     const chosen = topic.sources.filter(source => selectedSourceIds.includes(source.id));
     if (!chosen.length || chosen.length >= topic.sources.length) return;
     const title = window.prompt('Judul untuk Topik Ide Pokok baru:');
     if (!title?.trim()) return;
+    await markEditionDraft();
     setBusy(true);
     try {
       const { data: auth } = await supabase.auth.getUser();

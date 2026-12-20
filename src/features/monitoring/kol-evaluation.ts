@@ -31,7 +31,8 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  const isOriginal=typeof originality==='boolean'?originality:typeof originality==='string'?['true','original','yes'].includes(originality.toLowerCase()):null;
  const missing:string[]=[];if(filter.require_original_content&&isOriginal===null)missing.push('originality');if(followers===null)missing.push('followers');if((platform==='tiktok'||platform==='youtube')&&views===null)missing.push('views');if(likes===null)missing.push('likes');if(comments===null)missing.push('comments');if(posts===null)missing.push('post_count');if(last===null)missing.push('last_active_at');
  const reasons:string[]=[];let failed=false;let weak=false;
- const check=(label:string,value:number|null,min:number)=>{if(value===null){reasons.push(label+': data tidak tersedia dari SocioAPI.');return;}if(value<min){failed=true;reasons.push(label+': '+value+' di bawah minimum '+min+'.');}else reasons.push(label+': memenuhi ('+value+' ≥ '+min+').');};
+ const microNiche=followers!==null&&followers>=Math.max(1000,Math.floor(filter.min_followers/5))&&followers<filter.min_followers&&er!==null&&er>=filter.min_engagement_rate;
+ const check=(label:string,value:number|null,min:number)=>{if(value===null){reasons.push(label+': data tidak tersedia dari SocioAPI.');return;}if(value<min){if(label==='Followers'&&microNiche){reasons.push('Followers: '+value+' di bawah ambang akun besar '+min+', tetapi dipertimbangkan sebagai Micro/Niche KOL karena engagement rate memenuhi.');return;}failed=true;reasons.push(label+': '+value+' di bawah minimum '+min+'.');}else reasons.push(label+': memenuhi ('+value+' ≥ '+min+').');};
  check('Followers',followers,filter.min_followers);
  check('Rata-rata likes',likes,filter.min_avg_likes);
  check('Rata-rata komentar',comments,filter.min_avg_comments);
@@ -44,6 +45,6 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  if(followers!==null&&followers>=filter.min_followers&&er!==null&&er<filter.min_engagement_rate)weak=true;
  if(!accountKey){missing.push('account_identifier');reasons.push('Identitas akun tidak tersedia; profil tidak dapat disimpan sebagai kandidat.');}
  let status:KolEvaluation['status'];
- if(!accountKey)status='PERLU_VERIFIKASI';else if(failed)status=weak?'ENGAGEMENT_RENDAH':'TIDAK_MEMENUHI';else if(missing.length)status='PERLU_VERIFIKASI';else if(followers!==null&&followers>=filter.min_followers)status='KANDIDAT_KOL';else if(followers!==null&&followers>=Math.max(1000,filter.min_followers/5)&&er!==null&&er>=filter.min_engagement_rate)status='MICRO_NICHE_KOL';else status='AKUN_BESAR';
+ if(!accountKey)status='PERLU_VERIFIKASI';else if(failed)status=weak?'ENGAGEMENT_RENDAH':followers!==null&&followers>=filter.min_followers?'AKUN_BESAR':'TIDAK_MEMENUHI';else if(missing.length)status='PERLU_VERIFIKASI';else if(microNiche)status='MICRO_NICHE_KOL';else if(followers!==null&&followers>=filter.min_followers)status='KANDIDAT_KOL';else status='TIDAK_MEMENUHI';
  return {status,passed:status==='KANDIDAT_KOL'||status==='MICRO_NICHE_KOL',reasons,missing_metrics:[...new Set(missing)],metrics:{followers,following,avg_likes:likes,avg_comments:comments,views,engagement_rate:er,post_count:posts},account_key:accountKey,username,display_name:displayName,profile_url:typeof url==='string'?url:null,avatar_url:typeof avatar==='string'?avatar:null,account_type:accountType,last_active_at:last};
 }

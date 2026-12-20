@@ -4,6 +4,7 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { AuthDialog } from '@/features/auth/auth-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { searchSocioAPI } from '@/features/monitoring/search.functions';
+import { analyzePublicResearchSources } from '@/features/monitoring/public-research-ai.functions';
 import { asRecord, getItems, display, metric, dateWIB } from '@/features/monitoring/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,6 +49,8 @@ function CustomToolsResearchPage() {
   const [customIssues, setCustomIssues] = useState<string[]>(issueOptions);
   const [newIssue, setNewIssue] = useState('');
   const [showSettings, setShowSettings] = useState(false);
+  const [aiRunning, setAiRunning] = useState(false);
+  const [analysisRows, setAnalysisRows] = useState<Record<string, unknown>[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -69,6 +72,26 @@ function CustomToolsResearchPage() {
       return [...new Set(raw.split(/[\r\n,;\t]+/).map(value => value.trim().replace(/^["']|["']$/g, '').replace(/^@/, '')).filter(value => value && !/^(username|user_name|akun|profile)$/i.test(value)))].slice(0, 100);
     }
     return [...new Set(query.split(/[\r\n,;]+/).map(value => value.trim()).filter(Boolean))].slice(0, 100);
+  }
+
+  async function runAiAnalysis() {
+    const sourceSearchIds = [...new Set(results.map(result => result.source_id).filter((id): id is string => Boolean(id)))];
+    if (!sourceSearchIds.length) { toast.error('Tidak ada sumber pencarian tersimpan yang dapat dianalisis.'); return; }
+    setAiRunning(true);
+    try {
+      const response = await analyzePublicResearchSources({ data: { sourceSearchIds } });
+      setAnalysisRows(response.analyses as unknown as Record<string, unknown>[]);
+      toast.success(`Analisis AI selesai untuk ${response.analyzed_count} unggahan.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Analisis AI gagal dijalankan.');
+    } finally { setAiRunning(false); }
+  }
+
+  async function updateManualClassification(id: string, field: 'manual_category' | 'manual_format', value: string) {
+    const { error } = await supabase.from('custom_tool_content_analyses').update({ [field]: value || null, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId);
+    if (error) { toast.error('Koreksi klasifikasi gagal disimpan. Pastikan migrasi analisis sudah diterapkan.'); return; }
+    setAnalysisRows(current => current.map(row => row.id === id ? { ...row, [field]: value || null } : row));
+    toast.success('Koreksi klasifikasi disimpan.');
   }
 
   async function runSearch() {
@@ -147,8 +170,9 @@ function CustomToolsResearchPage() {
         <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Hasil pencarian</h2><p className="text-xs text-muted-foreground">Data mentah berasal dari respons SocioAPI dan disimpan pada riwayat monitoring.</p></div><Button variant="outline" size="sm" onClick={()=>setResults([])}>Bersihkan tampilan</Button></div>
           <div className="mt-4 space-y-2">{results.map((result,index)=><div key={index} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"><div><p className="text-xs font-semibold">{platformOptions.find(item=>item.id===result.platform)?.label} · {methodOptions.find(item=>item.id===result.method)?.label}</p><p className="mt-1 text-[11px] text-muted-foreground">{result.message} · HTTP {result.http_status||'—'} · {result.items.length} hasil · {result.credits===null?'Kredit belum dilaporkan':result.credits+' kredit'}</p></div><span className={`rounded-full px-2 py-1 text-[10px] ${result.http_status>=200&&result.http_status<300?'bg-emerald-500/10 text-emerald-700':'bg-destructive/10 text-destructive'}`}>{result.http_status>=200&&result.http_status<300?'Berhasil':'Gagal'}</span></div>)}</div>
         </div>
-        <div className="rounded-xl border border-border bg-card p-5"><div className="flex items-center gap-2"><Sparkles size={17} className="text-primary"/><h2 className="text-lg font-bold">Data untuk analisis AI</h2></div><p className="mt-2 text-sm text-muted-foreground">Pencarian live sudah tersimpan sebagai sumber monitoring. Klasifikasi PROVOKE/INFLUENCER, format konten, kutipan bukti, dan keyakinan AI akan diaktifkan pada tahap analisis berikutnya; halaman ini belum mengarang label analisis.</p>
+        <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Sparkles size={17} className="text-primary"/><h2 className="text-lg font-bold">Analisis AI berbasis bukti</h2></div><Button onClick={() => void runAiAnalysis()} disabled={aiRunning || !results.some(result=>result.source_id)}>{aiRunning?<Loader2 className="animate-spin"/>:<Sparkles size={15}/>}Analisis unggahan terpilih</Button></div><p className="mt-2 text-xs text-muted-foreground">AI memakai teks dari hasil SocioAPI yang berhasil dan tersimpan. Kutipan pendukung diperiksa kembali agar cocok secara verbatim dengan sumber. Tingkat keyakinan hanya mengukur kecukupan bukti untuk klasifikasi bahasa.</p>
           <div className="mt-3 flex flex-wrap gap-2">{results.filter(result=>result.source_id).map((result,index)=><span key={result.source_id} className="rounded-full border border-border px-3 py-1 text-[10px]">{platformOptions.find(item=>item.id===result.platform)?.label} · sumber {index+1}</span>)}</div>
+          {analysisRows.length>0 && <div className="mt-5 space-y-3">{analysisRows.map((row,index)=>{const categories=['PROVOKE','INFLUENCER','CAMPURAN','TIDAK RELEVAN','PERLU VERIFIKASI'];const formats=['Political Satire','Political Commentary','Economic Commentary','Independent Media','Data & Research','Social Criticism','Public Policy Analysis','Investigative Journalism','Digital Activism','Lainnya'];const id=String(row.id??index);return <article key={id} className="rounded-lg border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{String(row.topic||'Topik belum teridentifikasi')}</strong><span className="rounded-full border border-border px-2 py-1 text-[10px]">{String(row.platform)} · Keyakinan {String(row.confidence)}</span></div><p className="mt-2 text-xs leading-relaxed">{String(row.summary)}</p><p className="mt-2 text-xs text-muted-foreground">Alasan: {String(row.reason)}</p><blockquote className="mt-3 border-l-2 border-primary pl-3 text-xs italic">{String(row.supporting_excerpt)}</blockquote><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Kategori AI / koreksi manual<select value={String(row.manual_category??row.category)} onChange={event=>void updateManualClassification(id,'manual_category',event.target.value===String(row.category)?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{categories.map(value=><option key={value} value={value}>{value}</option>)}</select></label><label className="text-xs font-medium">Format AI / koreksi manual<select value={String(row.manual_format??row.format)} onChange={event=>void updateManualClassification(id,'manual_format',event.target.value===String(row.format)?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{formats.map(value=><option key={value} value={value}>{value}</option>)}</select></label></div><div className="mt-3 flex flex-wrap gap-3 text-[10px] text-muted-foreground"><span>Status: {String(row.verification_status)}</span><span>Tanggal: {String(row.published_at??'Data belum tersedia')}</span><span>URL: {String(row.source_url??'Data belum tersedia')}</span></div><p className="mt-2 text-[10px] text-muted-foreground">Keterbatasan: {String(row.limitation_note)}</p></article>})}</div>}
         </div>
         <div className="rounded-xl border border-border bg-card p-5"><h2 className="text-lg font-bold">Daftar unggahan dan profil</h2><div className="mt-4 space-y-3">{allItems.map((item,index)=>{const url=safeUrl(item.url??item.permalink??item.post_url);const profile=String(item.username??item.author_username??'');const title=String(item.name??item.fullname??item.author_name??profile??'Akun tidak diketahui');const body=getText(item);const avatar=safeUrl(item.avatar??item.profile_picture??item.author_avatar);return <article key={String(item.original_id??item.id??index)} className="rounded-lg border border-border p-4"><div className="flex items-start gap-3">{avatar?<img src={avatar} alt="" className="h-11 w-11 rounded-full object-cover"/>:<div className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary"><UserRound size={18}/></div>}<div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{title}</strong><span className="rounded border border-border px-2 py-0.5 text-[10px]">{platformOptions.find(value=>value.id===item.__platform)?.label}</span></div><p className="text-xs text-muted-foreground">@{profile||'Data belum tersedia'}</p><p className="mt-1 text-xs text-muted-foreground">{String(item.bio??'')}</p></div>{url&&<a href={url} target="_blank" rel="noreferrer" className="text-primary"><ExternalLink size={15}/></a>}</div>{body&&<p className="mt-3 whitespace-pre-wrap text-sm">{body}</p>}<div className="mt-3 flex flex-wrap gap-4 text-[10px] text-muted-foreground"><span>{dateWIB(item.published_at??item.publish_date??item.created_at)}</span><span>Pengikut: {metric(item.follower_count??item.followers)}</span><span>Interaksi: {metric(item.engagement??item.likes??item.like_count)}</span>{url&&<a href={url} target="_blank" rel="noreferrer" className="text-primary underline">Buka sumber asli</a>}</div></article>})}</div></div>
       </section>}

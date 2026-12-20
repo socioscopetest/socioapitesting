@@ -19,6 +19,10 @@ describe('KOL account qualification',()=>{
   expect(evaluateKolAccount('tiktok',account,filter,new Date('2026-12-21T00:00:00Z')).missing_metrics).toContain('views');
   expect(evaluateKolAccount('instagram',account,filter,new Date('2026-12-21T00:00:00Z')).status).toBe('KANDIDAT_KOL');
  });
+ it('classifies smaller but highly engaged profiles as micro/niche KOLs',()=>{
+  const result=evaluateKolAccount('instagram',{username:'niche_creator',followers:5000,avg_likes:250,avg_comments:50,engagement_rate:6,posts_count:40,last_active_at:'2026-12-20T00:00:00Z'},filter,new Date('2026-12-21T00:00:00Z'));
+  expect(result.status).toBe('MICRO_NICHE_KOL');expect(result.passed).toBe(true);
+ });
  it('requires an explicit original-content indicator only when configured',()=>{
   const result=evaluateKolAccount('instagram',{username:'originality_unknown',followers:50000,avg_likes:500,avg_comments:50,engagement_rate:1.1,posts_count:60,last_active_at:'2026-12-20T00:00:00Z'}, {...filter,require_original_content:true},new Date('2026-12-21T00:00:00Z'));
   expect(result.status).toBe('PERLU_VERIFIKASI');expect(result.missing_metrics).toContain('originality');

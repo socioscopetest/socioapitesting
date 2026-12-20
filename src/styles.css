@@ -273,3 +273,33 @@
 .doc-prose table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0 0 16px; font-size: 13px; }
 .doc-prose th, .doc-prose td { border: 1px solid var(--border); padding: 6px 10px; vertical-align: top; text-align: left; }
 .doc-prose th, .doc-prose tr:first-child td strong { font-weight: 600; }
+
+
+@media print {
+  body * { visibility: hidden !important; }
+  .digest-final-print-content,
+  .digest-final-print-content * { visibility: visible !important; }
+  .digest-final-print-root { border: 0 !important; }
+  .digest-final-print-content {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    color: #111 !important;
+    background: #fff !important;
+    font-size: 11pt !important;
+    line-height: 1.55 !important;
+  }
+  .digest-final-sidebar,
+  .digest-final-toolbar,
+  .digest-final-title { display: none !important; }
+  .digest-final-print-content a { color: #111 !important; text-decoration: underline !important; }
+  .digest-final-print-content h1,
+  .digest-final-print-content h2,
+  .digest-final-print-content h3,
+  .digest-final-print-content h4 { break-after: avoid; page-break-after: avoid; }
+  .digest-final-print-content p,
+  .digest-final-print-content li { orphans: 3; widows: 3; }
+}

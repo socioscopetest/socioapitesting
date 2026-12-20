@@ -117,7 +117,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
         db.from('digest_article_intake').select('article_id').eq('edition_id', editionId).eq('user_id', auth.user.id).in('status', ['success','needs_review']).not('article_id','is',null),
         db.from('digest_google_news_articles').select('imported_article_id').eq('edition_id', editionId).not('imported_article_id','is',null),
         db.from('digest_toc_exclusions').select('entity_type,entity_key').eq('edition_id', editionId).eq('user_id', auth.user.id),
-        db.from('digest_toc_runs').select('id,status,suggestions,error_message,created_at').eq('edition_id', editionId).eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(1),
+        db.from('digest_toc_runs').select('id,status,suggestions,error_message,created_at').eq('edition_id', editionId).eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(10),
       ]);
       if (categoryError) throw categoryError;
       if (topicError) throw topicError;
@@ -153,7 +153,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       setCategories(mappedCategories);
       setArticles(articleList);
       setExcluded(new Set((exclusionRows ?? []).map((row: any) => row.entity_type + ':' + row.entity_key)));
-      const latest = runs?.[0];
+      const latest = (runs ?? []).find((run: any) => run.status === 'succeeded' && run.suggestions);
       if (latest?.status === 'succeeded' && latest.suggestions) {
         setSuggestions(latest.suggestions as Suggestions);
         setRunId(latest.id);
@@ -176,6 +176,23 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       status: 'draft', editorial_confirmed_at: null, updated_at: new Date().toISOString(),
     }).eq('id', editionId).eq('user_id', auth.user?.id);
     if (updateError) throw updateError;
+  }
+
+  async function renameCategory(category: Category, nextName: string) {
+    if (!MASTER_CATEGORIES.includes(nextName as any)) {
+      setError('Nama kategori harus dipilih dari tujuh kategori master.');
+      return;
+    }
+    if (categories.some(item => item.id !== category.id && slug(item.name) === slug(nextName))) {
+      setError('Kategori ' + nextName + ' sudah tersedia dalam TOC.');
+      return;
+    }
+    try {
+      await markEdited('digest_categories', category.id, { name: nextName, ai_key: slug(nextName) });
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Gagal mengubah kategori.');
+    }
   }
 
   async function markEdited(table: 'digest_categories' | 'digest_topics', id: string, values: Record<string, unknown>) {
@@ -407,6 +424,8 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
         source_role: 'supporting', sort_order: (target?.sources.length ?? 0) + 1,
       });
       if (insertError) throw insertError;
+      await db.from('digest_toc_exclusions').delete().eq('edition_id', editionId).eq('user_id', auth.user?.id).eq('entity_type', 'article').eq('entity_key', article.id);
+      setExcluded(current => { const next = new Set(current); next.delete('article:' + article.id); return next; });
       await onChanged(); await load();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal memindahkan sumber.'); }
     finally { setBusy(false); }
@@ -596,7 +615,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
           <div className="flex flex-wrap items-center gap-2">
             <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground"/>
             <span className="text-xs text-muted-foreground">{String(categoryIndex+1).padStart(2,'0')}</span>
-            <Input className="h-9 min-w-0 flex-1 font-semibold" defaultValue={category.name} key={category.id+category.name} onBlur={event=>{if(event.target.value.trim()&&event.target.value.trim()!==category.name)void markEdited('digest_categories',category.id,{name:event.target.value.trim()});}}/>
+            <Input className="h-9 min-w-0 flex-1 font-semibold" defaultValue={category.name} key={category.id+category.name} onBlur={event=>{const value=event.target.value.trim();if(value&&value!==category.name)void renameCategory(category,value);else if(!MASTER_CATEGORIES.includes(value as any))event.target.value=category.name;}}/>
             <Badge variant="outline">{category.topics.length} Topik · {category.topics.reduce((sum,topic)=>sum+topic.sources.length,0)} Sumber</Badge>
             <Button size="icon" variant="ghost" title="Hapus kategori" onClick={()=>void deleteCategory(category)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
           </div>

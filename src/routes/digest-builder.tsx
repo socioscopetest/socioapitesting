@@ -8,7 +8,7 @@ import { SocioApiTopicDiscovery } from '@/features/digest/SocioApiTopicDiscovery
 import { ManualArticleIntake } from '@/features/digest/ManualArticleIntake';
 import { GoogleNewsNativeCards } from '@/features/digest/GoogleNewsNativeCards';
 import { DigestTocEditor } from '@/features/digest/DigestTocEditor';
-import { CheckCircle2, Circle, Plus, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 export const Route = createFileRoute('/digest-builder')({
   head: () => ({ meta: [{ title: 'Digest Builder | SocioScope' }, { name: 'description', content: 'Kelola sumber berita manual dan hasil discovery untuk Daily Executive Digest.' }] }),
@@ -26,11 +26,6 @@ function DigestBuilderPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
-  const [selectedTopic, setSelectedTopic] = useState('');
-  const [selectedArticle, setSelectedArticle] = useState('');
-  const [newCategory, setNewCategory] = useState('');
-  const [newTopic, setNewTopic] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [generationFeedback, setGenerationFeedback] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -39,15 +34,7 @@ function DigestBuilderPage() {
   const [error, setError] = useState('');
 
   const topicsByCategory = useMemo(() => categories.map(category => ({ ...category, topics: topics.filter(topic => topic.category_id === category.id) })), [categories, topics]);
-  const topicSourceCounts = useMemo(() => {
-    const counts = new Map<string, { total: number; tier1: number }>();
-    for (const topic of topics) {
-      const links = (topic as any).sources ?? [];
-      counts.set(topic.id, { total: links.length, tier1: links.filter((a: Article) => a.credibility_tier === 'tier_1').length });
-    }
-    return counts;
-  }, [topics]);
-  const ready = categories.length >= 3 && topicsByCategory.every(category => category.topics.length >= 1) && topics.every(topic => (topicSourceCounts.get(topic.id)?.tier1 ?? 0) >= 1);
+
 
   async function loadEdition(id: string) {
     const [{ data: cats, error: catError }, { data: arts, error: artError }] = await Promise.all([
@@ -85,13 +72,6 @@ function DigestBuilderPage() {
     return () => { active = false; };
   }, []);
 
-  async function markStructureDirty() {
-    if (!edition || !['confirmed','ready','generating'].includes(edition.status)) return;
-    const { error: updateError } = await db.from('digest_editions').update({ status: 'draft', editorial_confirmed_at: null, updated_at: new Date().toISOString() }).eq('id', edition.id);
-    if (updateError) throw updateError;
-    setEdition({ ...edition, status: 'draft', editorial_confirmed_at: null });
-  }
-
   async function createEdition() {
     setBusy(true); setError(''); setNotice('');
     try {
@@ -108,74 +88,6 @@ function DigestBuilderPage() {
       setNotice('Draft Digest dibuat. Tiga kategori awal sudah disiapkan; kamu bisa menambah atau mengubah kategori.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal membuat edisi.'); }
     finally { setBusy(false); }
-  }
-
-  async function addCategory() {
-    await markStructureDirty();
-    if (!edition || !newCategory.trim()) return;
-    setBusy(true);
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      const { error: insertError } = await db.from('digest_categories').insert({ edition_id: edition.id, user_id: auth.user?.id, name: newCategory.trim(), sort_order: categories.length + 1 });
-      if (insertError) throw insertError;
-      setNewCategory(''); await loadEdition(edition.id);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menambah kategori.'); }
-    finally { setBusy(false); }
-  }
-
-  async function addTopic(categoryId: string) {
-    await markStructureDirty();
-    if (!edition || !newTopic.trim()) return;
-    setBusy(true);
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      const count = topics.filter(topic => topic.category_id === categoryId).length;
-      const { error: insertError } = await db.from('digest_topics').insert({ edition_id: edition.id, category_id: categoryId, user_id: auth.user?.id, title: newTopic.trim(), sort_order: count + 1 });
-      if (insertError) throw insertError;
-      setNewTopic(''); await loadEdition(edition.id);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menambah topik.'); }
-    finally { setBusy(false); }
-  }
-
-  async function enrichSelectedArticle() {
-    const article=articles.find(item=>item.id===selectedArticle);
-    if(!article?.article_url) { setError('Pilih artikel yang memiliki URL.'); return; }
-    if(!window.confirm('Ambil isi artikel melalui Firecrawl? Pengambilan ini dapat menggunakan kredit Firecrawl.')) return;
-    await markStructureDirty();
-    setBusy(true); setError('');
-    try {
-      const extracted=await fetchDigestArticle({data:{url:article.article_url}});
-      const parsed=new URL(extracted.url||article.article_url);
-      const domain=article.domain||parsed.hostname.replace(/^www\./,'').toLowerCase();
-      const {error:updateError}=await db.from('digest_articles').update({title:extracted.title||article.title,article_url:extracted.url||article.article_url,body_text:extracted.content,published_at:extracted.publishedAt||article.published_at,image_url:extracted.imageUrl||null,updated_at:new Date().toISOString()}).eq('id',article.id);
-      if(updateError) throw updateError;
-      await loadEdition(edition.id); setNotice('Isi artikel berhasil diambil dari '+domain+'. Kredit Firecrawl: '+(extracted.creditsUsed??'tidak dilaporkan')+'.');
-    } catch(cause) { setError(cause instanceof Error?cause.message:'Gagal mengambil isi artikel.'); }
-    finally { setBusy(false); }
-  }
-
-  async function linkArticle() {
-    await markStructureDirty();
-    if (!selectedTopic || !selectedArticle) { setError('Pilih Topik Ide Pokok dan artikel terlebih dahulu.'); return; }
-    setBusy(true); setError('');
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
-      const { error: linkError } = await db.from('digest_topic_sources').upsert({ topic_id: selectedTopic, article_id: selectedArticle, user_id: auth.user.id, source_role: 'supporting' }, { onConflict: 'topic_id,article_id' });
-      if (linkError) throw linkError;
-      await loadEdition(edition.id);
-      setNotice('Sumber berhasil ditautkan ke Topik Ide Pokok.');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menautkan sumber.'); }
-    finally { setBusy(false); }
-  }
-
-  async function confirmStructure() {
-    if (!ready) { setError('Struktur belum memenuhi syarat: minimal 3 kategori, minimal 1 topik per kategori, dan minimal 1 sumber Tier 1 pada setiap topik.'); return; }
-    const { error: updateError } = await db.from('digest_editions').update({ status: 'confirmed', editorial_confirmed_at: new Date().toISOString() }).eq('id', edition.id);
-    if (updateError) { setError(updateError.message); return; }
-    setEdition({ ...edition, status: 'confirmed', editorial_confirmed_at: new Date().toISOString() });
-    setStep(3);
-    setNotice('Pengelompokan dikonfirmasi. AI hanya boleh dijalankan setelah tahap ini.');
   }
 
   async function runAiGeneration() {
@@ -195,28 +107,6 @@ function DigestBuilderPage() {
       setError(cause instanceof Error ? cause.message : 'Generasi AI gagal.');
       setNotice('');
     } finally { setBusy(false); }
-  }
-
-  async function moveCategory(categoryId: string, direction: -1|1) {
-    await markStructureDirty();
-    const index=categories.findIndex(item=>item.id===categoryId); const next=index+direction;
-    if(index<0||next<0||next>=categories.length) return;
-    setBusy(true);
-    try { const first=categories[index], second=categories[next]; if(!first||!second) return; const {error:a}=await db.from('digest_categories').update({sort_order:second.sort_order}).eq('id',first.id); if(a) throw a; const {error:b}=await db.from('digest_categories').update({sort_order:first.sort_order}).eq('id',second.id); if(b) throw b; await loadEdition(edition.id); }
-    catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengubah urutan kategori.');}
-    finally{setBusy(false);}
-  }
-
-  async function moveTopic(topicId: string, direction: -1|1) {
-    await markStructureDirty();
-    const topic=topics.find(item=>item.id===topicId); if(!topic) return;
-    const siblings=topics.filter(item=>item.category_id===topic.category_id).sort((a,b)=>((a as any).sort_order??0)-((b as any).sort_order??0));
-    const index=siblings.findIndex(item=>item.id===topicId), next=index+direction;
-    if(next<0||next>=siblings.length) return;
-    setBusy(true);
-    try { const first=siblings[index] as any, second=siblings[next] as any; const {error:a}=await db.from('digest_topics').update({sort_order:second.sort_order}).eq('id',first.id); if(a) throw a; const {error:b}=await db.from('digest_topics').update({sort_order:first.sort_order}).eq('id',second.id); if(b) throw b; await loadEdition(edition.id); }
-    catch(cause){setError(cause instanceof Error?cause.message:'Gagal mengubah urutan topik.');}
-    finally{setBusy(false);}
   }
 
   async function copyDigest() {

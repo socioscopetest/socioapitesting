@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AppSidebar } from '@/components/app-sidebar';
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowLeft, Plus, Wrench, Trash2, Database, BarChart3, MessagesSquare, Loader2, Sparkles, Globe2, ExternalLink, Heart, MessageCircle, Repeat2, Eye } from 'lucide-react';
+import { Activity, ArrowLeft, Plus, Wrench, Trash2, Database, BarChart3, MessagesSquare, Loader2, Sparkles, Globe2, Search, ExternalLink, Heart, MessageCircle, Repeat2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';

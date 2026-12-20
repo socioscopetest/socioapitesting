@@ -71,10 +71,11 @@ function publisherKey(value: string) {
   return value.toLowerCase().replace(/\.(co\.id|com|id)$/g, '').replace(/com$/g, '').replace(/[^a-z0-9]/g, '');
 }
 
-export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
+export function DigestTocEditor({ editionId, onChanged, onConfirmed, onPrevious }: {
   editionId: string;
   onChanged: () => Promise<void>;
   onConfirmed: () => void;
+  onPrevious?: () => void;
 }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [articles, setArticles] = useState<Article[]>([]);
@@ -600,85 +601,129 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
     finally { setBusy(false); }
   }
 
-  if (loading) return <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memuat TOC dan bahan artikel…</div>;
+  if (loading) return <div className="mx-auto max-w-[1200px] rounded-xl border bg-white p-8 text-center text-sm text-slate-500 shadow-sm">Memuat TOC dan bahan artikel…</div>;
 
-  return <div className="space-y-5">
-    <section className="rounded-xl border bg-card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="flex items-center gap-2 text-lg font-semibold"><Sparkles className="h-5 w-5 text-primary"/>Penyusunan TOC dengan AI</h2><p className="mt-1 max-w-3xl text-sm text-muted-foreground">AI membaca bahan Step 1 dan artikel pilihan Step 2. AI hanya memberi saran; kategori, topik, urutan, dan sumber yang sudah kamu edit tidak akan ditimpa saat analisis ulang.</p></div>
-        <Button onClick={()=>void runAi()} disabled={busy||!articles.length}><RefreshCw className={'mr-2 h-4 w-4 '+(busy?'animate-spin':'')}/>{suggestions?'Analisis Ulang AI':'Susun TOC dengan AI'}</Button>
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-lg bg-muted/40 p-3"><strong className="block text-2xl">{articles.length}</strong><span className="text-xs text-muted-foreground">Bahan tersedia</span></div>
-        <div className="rounded-lg bg-muted/40 p-3"><strong className="block text-2xl">{nonEmptyCategories.length}</strong><span className="text-xs text-muted-foreground">Kategori terisi</span></div>
-        <div className="rounded-lg bg-muted/40 p-3"><strong className="block text-2xl">{topicCount}</strong><span className="text-xs text-muted-foreground">Topik Ide Pokok</span></div>
-        <div className="rounded-lg bg-muted/40 p-3"><strong className="block text-2xl">{sourceCount}</strong><span className="text-xs text-muted-foreground">Sumber tertaut</span></div>
-      </div>
-      {suggestions&&<div className="mt-4 rounded-lg border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-medium">Saran AI terakhir</p><p className="text-xs text-muted-foreground">{suggestions.articleCount} bahan dianalisis · {suggestions.assignedArticleCount} terkelompok · {suggestions.unassignedArticleIds.length} belum terkelompok</p></div><Button size="sm" onClick={()=>void applySuggestions()} disabled={busy}><CheckCircle2 className="mr-2 h-4 w-4"/>Terapkan saran AI</Button></div>
-        <div className="mt-3 max-h-80 space-y-2 overflow-auto">{suggestions.categories.map(category=><div key={category.categoryKey} className="rounded-md bg-muted/40 p-3"><p className="text-sm font-semibold">{category.categoryName}</p>{category.topics.map(topic=><div key={topic.topicKey} className="mt-2 border-t pt-2"><p className="text-xs font-semibold">{topic.title} · {topic.articleIds.length} sumber</p>{topic.articleIds.map(id=>articles.find(article=>article.id===id)).filter(Boolean).map(article=><p key={article!.id} className="mt-1 text-xs text-muted-foreground">• {article!.publisher||article!.domain||'Media'} — {article!.title}</p>)}</div>)}</div>)}</div>
-        {suggestions.unassignedArticleIds.length>0&&<div className="mt-3 rounded-md border p-3"><p className="text-xs font-semibold">Bahan belum terkelompok ({suggestions.unassignedArticleIds.length})</p><p className="mt-1 text-xs text-muted-foreground">Bahan ini tidak dihapus. Kamu dapat menambahkannya secara manual ke topik setelah menerapkan saran AI.</p>{suggestions.unassignedArticleIds.map(id=>articles.find(article=>article.id===id)).filter(Boolean).map(article=><p key={article!.id} className="mt-1 text-xs text-muted-foreground">• {article!.publisher||article!.domain||'Media'} — {article!.title}</p>)}</div>}
-      </div>}
-    </section>
+  const progress = 60;
+  return <div className="min-h-full bg-[#f4f7fb] text-slate-800">
+    <div className="mx-auto max-w-[1200px] space-y-5 px-4 pb-10 pt-5 sm:px-6 lg:px-8">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-3 text-sm text-slate-500">
+        <span className="h-4 w-px bg-slate-300"/>
+        <span>Daily Digest</span><span className="text-slate-300">›</span><span className="font-medium text-slate-800">Buat Digest</span>
+      </nav>
+      <header>
+        <h1 className="mb-5 text-2xl font-bold tracking-tight text-[#0f56a3] sm:text-[28px]">Daily Executive Digest Builder</h1>
+        <section className="rounded-xl border border-slate-200/80 bg-white px-5 py-5 shadow-sm sm:px-6">
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold text-slate-900 sm:text-[15px]">Step 3/5: TOC Builder &amp; Mapping</h2><span className="text-xs text-slate-500">{progress}%</span></div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[#0f56a3] transition-all duration-500" style={{width: progress+'%'}} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}/></div>
+        </section>
+      </header>
 
-    <section className="rounded-xl border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">TOC Editor</h2><p className="mt-1 text-sm text-muted-foreground">Kategori → Topik Ide Pokok → Sumber Berita. Semua sumber langsung ditampilkan. Seret kategori atau topik untuk mengubah urutan.</p></div><div className="flex flex-wrap gap-2"><select className="h-9 rounded-md border bg-background px-2 text-sm" value={newCategory} onChange={event=>setNewCategory(event.target.value)}><option value="">Tambah kategori…</option>{MASTER_CATEGORIES.filter(name=>!categories.some(category=>slug(category.name)===slug(name))).map(name=><option key={name} value={name}>{name}</option>)}</select><Button size="sm" variant="outline" onClick={()=>void addCategory()} disabled={busy||!newCategory}><Plus className="mr-1 h-4 w-4"/>Tambah</Button></div></div>
-
-      {categories.length===0?<div className="mt-5 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada kategori. Jalankan AI atau tambahkan kategori dari master.</div>:<div className="mt-4 space-y-4">
-        {categories.map((category,categoryIndex)=><article key={category.id} draggable onDragStart={()=>setDragCategoryId(category.id)} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(dragCategoryId)void reorderCategories(dragCategoryId,category.id);setDragCategoryId('')}} className="rounded-xl border p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground"/>
-            <span className="text-xs text-muted-foreground">{String(categoryIndex+1).padStart(2,'0')}</span>
-            <Input className="h-9 min-w-0 flex-1 font-semibold" defaultValue={category.name} key={category.id+category.name} onBlur={event=>{const value=event.target.value.trim();if(value!==category.name){event.target.value=category.name;if(value)void renameCategory(category,value);}}}/>
-            <Badge variant="outline">{category.topics.length} Topik · {category.topics.reduce((sum,topic)=>sum+topic.sources.length,0)} Sumber</Badge>
-            <Button size="icon" variant="ghost" title="Hapus kategori" onClick={()=>void deleteCategory(category)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
+      <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
+        <div className="mb-5 rounded-xl border border-slate-200 p-4 sm:p-6">
+          <h2 className="mb-1.5 text-[15px] font-bold text-slate-900 sm:text-base">TOC Builder &amp; Reorder — Daily Digest {new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2>
+          <p className="mb-4 text-xs leading-relaxed text-slate-500 sm:text-[13.5px]">Drag &amp; drop kategori dan Topik Ide Pokok untuk mengatur urutan Digest. Sumber berita ditampilkan langsung di bawah setiap topik dan dapat dipindahkan antar topik.</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 sm:text-[13px]">
+              <span className={busy?"inline-block h-2 w-2 animate-pulse rounded-full bg-[#0f56a3]":"inline-block h-2 w-2 rounded-full bg-emerald-500"}/>
+              <span>{busy?'AI / penyimpanan sedang diproses':'Tidak ada proses crawling berjalan'}</span>
+              <span className="text-slate-300">·</span><span>{articles.length} bahan tersedia</span>
+            </div>
+            <Button type="button" variant="outline" onClick={()=>void runAi()} disabled={busy||!articles.length} className="self-start border-slate-300 text-xs font-medium text-slate-800 hover:bg-slate-50 sm:self-auto sm:text-[13px]">
+              <RefreshCw className={'mr-2 h-3.5 w-3.5 '+(busy?'animate-spin':'')}/>{suggestions?'Analisis Ulang AI':'Refetch TOC'}
+            </Button>
           </div>
-          {category.topics.map((topic,topicIndex)=><div key={topic.id} draggable onDragStart={event=>{event.stopPropagation();setDragTopicId(topic.id)}} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();event.stopPropagation();if(dragTopicId)void reorderTopics(category,dragTopicId,topic.id);setDragTopicId('')}} className="mt-4 rounded-lg bg-muted/30 p-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground"/>
-              <Checkbox checked={selectedTopicIds.includes(topic.id)} onCheckedChange={value=>setSelectedTopicIds(current=>value===true?[...current,topic.id]:current.filter(id=>id!==topic.id))}/>
-              <span className="text-xs text-muted-foreground">{categoryIndex+1}.{topicIndex+1}</span>
-              <Input className="h-9 min-w-0 flex-1 font-medium" defaultValue={topic.title} key={topic.id+topic.title} onBlur={event=>{if(event.target.value.trim()&&event.target.value.trim()!==topic.title)void markEdited('digest_topics',topic.id,{title:event.target.value.trim()});}}/>
-              <Badge variant="outline">{topic.sources.length} sumber</Badge>
-              <Badge variant={topic.sources.some(source=>source.credibility_tier==='tier_1')?'default':'destructive'}>{topic.sources.filter(source=>source.credibility_tier==='tier_1').length} Tier 1</Badge>
-              <select className="h-8 rounded-md border bg-background px-2 text-xs" value={topic.category_id} onChange={event=>void markEdited('digest_topics',topic.id,{category_id:event.target.value})}>{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
-              <Button size="icon" variant="ghost" title="Hapus topik" onClick={()=>void deleteTopic(topic)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
-            </div>
-            {topic.sources.map(source=><div key={source.id} className="mt-3 flex flex-wrap items-start gap-3 border-t pt-3">
-              <Checkbox checked={selectedSourceIds.includes(source.id)} onCheckedChange={value=>setSelectedSourceIds(current=>value===true?[...current,source.id]:current.filter(id=>id!==source.id))}/>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2"><Badge variant={source.credibility_tier==='tier_1'?'default':'secondary'}>{source.credibility_tier==='tier_1'?'Tier 1':source.credibility_tier}</Badge><span className="text-xs font-medium">{source.publisher||source.domain||'Media tidak diketahui'}</span><Badge variant={source.body_text?.trim().length>=250?'outline':'destructive'}>{source.body_text?.trim().length>=250?'Konten terbaca':'Konten belum lengkap'}</Badge></div>
-                <p className="mt-1 text-sm font-medium">{source.title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{source.published_at?new Date(source.published_at).toLocaleDateString('id-ID'):'Tanggal tidak tersedia'} · Asal: {source.source_type}</p>
-                {source.article_url&&<a className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline" href={source.article_url} target="_blank" rel="noreferrer">Buka artikel <ExternalLink className="h-3 w-3"/></a>}
-                {source.body_text?.trim().length<250&&source.article_url&&<Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={()=>void extractSource(source)} disabled={busy}><RefreshCw className="mr-1 h-3 w-3"/>Ambil isi artikel</Button>}
-              </div>
-              <select className="h-8 max-w-40 rounded-md border bg-background px-2 text-xs" defaultValue="" onChange={event=>{if(event.target.value)void moveSource(source,event.target.value);}}><option value="">Pindahkan ke…</option>{allTopics.filter(item=>item.id!==topic.id).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select>
-              <Button size="icon" variant="ghost" title="Keluarkan sumber" onClick={()=>void removeSource(topic,source)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
-            </div>)}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <select className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" value={sourceChoices[topic.id]??''} onChange={event=>setSourceChoices(current=>({...current,[topic.id]:event.target.value}))}><option value="">Tambah sumber dari Article Pool…</option>{unlinkedArticles.map(article=><option key={article.id} value={article.id}>{article.publisher||article.domain||'Media'} — {article.title}</option>)}</select>
-              <Button size="sm" variant="outline" onClick={()=>void addSource(topic)} disabled={busy||!sourceChoices[topic.id]}><Plus className="mr-1 h-4 w-4"/>Tambah sumber</Button>
-              {selectedSourceIds.some(id=>topic.sources.some(source=>source.id===id))&&<Button size="sm" variant="outline" onClick={()=>void splitSelectedSources(topic)} disabled={busy}><Split className="mr-1 h-4 w-4"/>Pisahkan sumber terpilih</Button>}
-            </div>
-          </div>)}
-          <div className="mt-3 flex gap-2"><Input className="h-9" value={newTopics[category.id]??''} onChange={event=>setNewTopics(current=>({...current,[category.id]:event.target.value}))} placeholder="Tambah Topik Ide Pokok manual…"/><Button size="sm" variant="outline" onClick={()=>void addTopic(category)} disabled={busy||!(newTopics[category.id]??'').trim()}><Plus className="mr-1 h-4 w-4"/>Tambah topik</Button></div>
-        </article>)}
-      </div>}
-      {selectedTopicIds.length>=2&&<div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border p-3"><span className="text-sm">{selectedTopicIds.length} topik dipilih</span><Button size="sm" variant="outline" onClick={()=>void mergeSelectedTopics()} disabled={busy}><Merge className="mr-2 h-4 w-4"/>Gabungkan topik terpilih</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedTopicIds([])}>Batalkan pilihan</Button></div>}
-    </section>
+        </div>
 
-    <section className="rounded-xl border bg-card p-5">
-      <h2 className="font-semibold">Validasi TOC sebelum Step 4</h2>
-      <div className="mt-3 space-y-2 text-sm">
-        <p className="flex items-center gap-2">{nonEmptyCategories.length>=3?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:<Circle className="h-4 w-4 text-muted-foreground"/>}Minimal 3 kategori terisi (saat ini {nonEmptyCategories.length}).</p>
-        <p className="flex items-center gap-2">{allTopics.every(topic=>topic.sources.length>0)?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:<Circle className="h-4 w-4 text-muted-foreground"/>}Setiap Topik Ide Pokok memiliki sumber.</p>
-        <p className="flex items-center gap-2">{tier1Count===allTopics.length&&allTopics.length>0?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:<Circle className="h-4 w-4 text-muted-foreground"/>}Setiap topik minimal memiliki satu sumber Tier 1 ({tier1Count}/{allTopics.length}).</p>
-      </div>
-      {allTopics.some(topic=>!topic.sources.some(source=>source.body_text?.trim().length>=250))&&<div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-600"/>Ada topik yang belum memiliki isi artikel minimal 250 karakter. TOC dapat diperiksa, tetapi Step 4 akan meminta konten artikel yang memadai sebelum AI menulis.</div>}
-      <Button className="mt-4" onClick={()=>void confirmToc()} disabled={!ready||busy}>Konfirmasi TOC & Lanjut ke Step 4</Button>
-    </section>
-    {notice&&<div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}
-    {error&&<div role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">{error}</div>}
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-lg bg-slate-50 p-3"><strong className="block text-2xl tabular-nums">{nonEmptyCategories.length}</strong><span className="text-xs text-slate-500">Kategori</span></div>
+          <div className="rounded-lg bg-slate-50 p-3"><strong className="block text-2xl tabular-nums">{topicCount}</strong><span className="text-xs text-slate-500">Topik Ide Pokok</span></div>
+          <div className="rounded-lg bg-slate-50 p-3"><strong className="block text-2xl tabular-nums">{sourceCount}</strong><span className="text-xs text-slate-500">Sumber tertaut</span></div>
+          <div className="rounded-lg bg-slate-50 p-3"><strong className="block text-2xl tabular-nums">{tier1Count}/{allTopics.length}</strong><span className="text-xs text-slate-500">Topik memenuhi Tier 1</span></div>
+        </div>
+
+        {suggestions&&<div className="mb-5 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">Saran AI terakhir</p><p className="text-xs text-slate-600">{suggestions.articleCount} bahan dianalisis · {suggestions.assignedArticleCount} terkelompok · {suggestions.unassignedArticleIds.length} belum terkelompok</p></div><Button size="sm" onClick={()=>void applySuggestions()} disabled={busy} className="bg-[#0f56a3] hover:bg-[#0c4687]"><CheckCircle2 className="mr-2 h-4 w-4"/>Terapkan saran AI</Button></div>
+          <div className="mt-3 max-h-72 space-y-2 overflow-auto">{suggestions.categories.map(category=><div key={category.categoryKey} className="rounded-md border border-blue-100 bg-white p-3"><p className="text-sm font-semibold">{category.categoryName}</p>{category.topics.map(topic=><div key={topic.topicKey} className="mt-2 border-t pt-2"><p className="text-xs font-semibold">{topic.title} · {topic.articleIds.length} sumber</p>{topic.articleIds.map(id=>articles.find(article=>article.id===id)).filter(Boolean).map(article=><p key={article!.id} className="mt-1 text-xs text-slate-500">• {article!.publisher||article!.domain||'Media'} — {article!.title}</p>)}</div>)}</div>)}</div>
+          {suggestions.unassignedArticleIds.length>0&&<div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold">Bahan belum terkelompok ({suggestions.unassignedArticleIds.length})</p><p className="mt-1 text-xs text-slate-600">Bahan tidak dihapus. Kamu dapat menambahkannya secara manual ke topik.</p></div>}
+        </div>}
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-base font-bold text-slate-900">TOC Builder &amp; Reorder</h3><p className="mt-1 text-xs text-slate-500">Kategori → Topik Ide Pokok → Sumber Berita</p></div>
+          <div className="flex flex-wrap gap-2">
+            <select className="h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs" value={newCategory} onChange={event=>setNewCategory(event.target.value)}><option value="">Tambah kategori…</option>{MASTER_CATEGORIES.filter(name=>!categories.some(category=>slug(category.name)===slug(name))).map(name=><option key={name} value={name}>{name}</option>)}</select>
+            <Button size="sm" variant="outline" onClick={()=>void addCategory()} disabled={busy||!newCategory}><Plus className="mr-1 h-4 w-4"/>Tambah</Button>
+          </div>
+        </div>
+
+        {categories.length===0?<div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">Belum ada kategori. Jalankan AI atau tambahkan kategori dari master.</div>:<div className="flex flex-col gap-4 sm:gap-5">
+          {categories.map((category,categoryIndex)=><article key={category.id} draggable onDragStart={()=>setDragCategoryId(category.id)} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();if(dragCategoryId)void reorderCategories(dragCategoryId,category.id);setDragCategoryId('')}} className="rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300 sm:p-5">
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-slate-400"/>
+                <span className="text-xs text-slate-400">{String(categoryIndex+1).padStart(2,'0')}</span>
+                <Input aria-label="Nama kategori" className="h-9 min-w-0 max-w-md border-transparent bg-transparent px-2 text-sm font-bold text-slate-900 shadow-none focus-visible:border-[#0f56a3]" defaultValue={category.name} key={category.id+category.name} onBlur={event=>{const value=event.target.value.trim();if(value!==category.name){event.target.value=category.name;if(value)void renameCategory(category,value);}}}/>
+                <button type="button" title="Hapus kategori" onClick={()=>void deleteCategory(category)} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4"/></button>
+              </div>
+              <span className="shrink-0 text-xs font-medium text-slate-500">{category.topics.length} topik · {category.topics.reduce((sum,topic)=>sum+topic.sources.length,0)} sumber</span>
+            </div>
+            {category.topics.map((topic,topicIndex)=><div key={topic.id} draggable onDragStart={event=>{event.stopPropagation();setDragTopicId(topic.id)}} onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();event.stopPropagation();if(dragTopicId)void reorderTopics(category,dragTopicId,topic.id);setDragTopicId('')}} className="mb-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 transition-all hover:border-slate-300 sm:p-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-slate-400"/>
+                <Checkbox checked={selectedTopicIds.includes(topic.id)} onCheckedChange={value=>setSelectedTopicIds(current=>value===true?[...current,topic.id]:current.filter(id=>id!==topic.id))}/>
+                <span className="text-xs text-slate-400">{categoryIndex+1}.{topicIndex+1}</span>
+                <Input aria-label="Judul Topik Ide Pokok" className="h-9 min-w-0 flex-1 border-transparent bg-transparent px-2 text-[13px] font-semibold text-slate-800 shadow-none focus-visible:border-[#0f56a3]" defaultValue={topic.title} key={topic.id+topic.title} onBlur={event=>{if(event.target.value.trim()&&event.target.value.trim()!==topic.title)void markEdited('digest_topics',topic.id,{title:event.target.value.trim()});}}/>
+                <Badge variant="outline" className="border-slate-300 bg-white text-slate-600">{topic.sources.length} sumber</Badge>
+                <Badge variant={topic.sources.some(source=>source.credibility_tier==='tier_1')?'default':'destructive'}>{topic.sources.filter(source=>source.credibility_tier==='tier_1').length} Tier 1</Badge>
+                <select aria-label="Pindahkan topik ke kategori" className="h-8 max-w-40 rounded-md border border-slate-300 bg-white px-2 text-xs" value={topic.category_id} onChange={event=>void markEdited('digest_topics',topic.id,{category_id:event.target.value})}>{categories.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                <Button size="icon" variant="ghost" title="Hapus topik" onClick={()=>void deleteTopic(topic)}><Trash2 className="h-4 w-4 text-red-500"/></Button>
+              </div>
+              <div className="mt-3 space-y-2.5">
+                {topic.sources.map(source=><div key={source.id} className="group flex flex-col gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-3 transition-all hover:border-slate-300 hover:shadow-sm sm:flex-row sm:items-start">
+                  <Checkbox checked={selectedSourceIds.includes(source.id)} onCheckedChange={value=>setSelectedSourceIds(current=>value===true?[...current,source.id]:current.filter(id=>id!==source.id))}/>
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1.5 flex flex-wrap items-center gap-2"><Badge variant={source.credibility_tier==='tier_1'?'default':'secondary'}>{source.credibility_tier==='tier_1'?'Tier 1':source.credibility_tier}</Badge><span className="text-xs font-semibold text-slate-700">{source.publisher||source.domain||'Media tidak diketahui'}</span><Badge variant={source.body_text?.trim().length>=250?'outline':'destructive'}>{source.body_text?.trim().length>=250?'Konten terbaca':'Konten belum lengkap'}</Badge></div>
+                    <p className="text-[13px] font-medium leading-snug text-slate-800">{source.title}</p>
+                    <p className="mt-1 text-xs text-slate-500">{source.published_at?new Date(source.published_at).toLocaleDateString('id-ID'):'Tanggal tidak tersedia'} · Asal: {source.source_type}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      {source.article_url&&<a className="inline-flex items-center gap-1 text-xs font-medium text-[#0f56a3] underline underline-offset-2" href={source.article_url} target="_blank" rel="noreferrer">Buka artikel <ExternalLink className="h-3 w-3"/></a>}
+                      {source.body_text?.trim().length<250&&source.article_url&&<Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>void extractSource(source)} disabled={busy}><RefreshCw className="mr-1 h-3 w-3"/>Ambil isi artikel</Button>}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                    <select aria-label="Pindahkan sumber ke topik lain" className="h-8 max-w-44 rounded-md border border-slate-300 bg-white px-2 text-xs" defaultValue="" onChange={event=>{if(event.target.value)void moveSource(source,event.target.value);}}><option value="">Pindahkan ke…</option>{allTopics.filter(item=>item.id!==topic.id).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select>
+                    <Button size="icon" variant="ghost" title="Keluarkan sumber dari TOC" onClick={()=>void removeSource(topic,source)}><Trash2 className="h-4 w-4 text-red-500"/></Button>
+                  </div>
+                </div>)}
+              </div>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <select className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-xs" value={sourceChoices[topic.id]??''} onChange={event=>setSourceChoices(current=>({...current,[topic.id]:event.target.value}))}><option value="">Tambah sumber dari Article Pool…</option>{unlinkedArticles.map(article=><option key={article.id} value={article.id}>{article.publisher||article.domain||'Media'} — {article.title}</option>)}</select>
+                <Button size="sm" variant="outline" onClick={()=>void addSource(topic)} disabled={busy||!sourceChoices[topic.id]}><Plus className="mr-1 h-4 w-4"/>Tambah sumber</Button>
+                {selectedSourceIds.some(id=>topic.sources.some(source=>source.id===id))&&<Button size="sm" variant="outline" onClick={()=>void splitSelectedSources(topic)} disabled={busy}><Split className="mr-1 h-4 w-4"/>Pisahkan sumber</Button>}
+              </div>
+            </div>)}
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row"><Input className="h-9" value={newTopics[category.id]??''} onChange={event=>setNewTopics(current=>({...current,[category.id]:event.target.value}))} placeholder="Tambah Topik Ide Pokok manual…"/><Button size="sm" variant="outline" onClick={()=>void addTopic(category)} disabled={busy||!(newTopics[category.id]??'').trim()}><Plus className="mr-1 h-4 w-4"/>Tambah topik</Button></div>
+          </article>)}
+        </div>}
+
+        {selectedTopicIds.length>=2&&<div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3"><span className="text-sm">{selectedTopicIds.length} topik dipilih</span><Button size="sm" variant="outline" onClick={()=>void mergeSelectedTopics()} disabled={busy}><Merge className="mr-2 h-4 w-4"/>Gabungkan topik terpilih</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedTopicIds([])}>Batalkan pilihan</Button></div>}
+      </section>
+
+      <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
+        <h3 className="font-semibold text-slate-900">Validasi TOC sebelum Step 4</h3>
+        <div className="mt-3 space-y-2 text-sm text-slate-600">
+          <p className="flex items-center gap-2">{nonEmptyCategories.length>=3?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:<Circle className="h-4 w-4 text-slate-400"/>}Minimal 3 kategori terisi (saat ini {nonEmptyCategories.length}).</p>
+          <p className="flex items-center gap-2">{allTopics.every(topic=>topic.sources.length>0)?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:<Circle className="h-4 w-4 text-slate-400"/>}Setiap Topik Ide Pokok memiliki sumber.</p>
+          <p className="flex items-center gap-2">{tier1Count===allTopics.length&&allTopics.length>0?<CheckCircle2 className="h-4 w-4 text-emerald-600"/>:<Circle className="h-4 w-4 text-slate-400"/>}Setiap topik minimal memiliki satu sumber Tier 1 ({tier1Count}/{allTopics.length}).</p>
+        </div>
+        {allTopics.some(topic=>!topic.sources.some(source=>source.body_text?.trim().length>=250))&&<div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800"><AlertTriangle className="h-4 w-4 shrink-0"/>Ada topik yang belum memiliki isi artikel minimal 250 karakter. TOC dapat diperiksa, tetapi Step 4 akan meminta konten artikel yang memadai sebelum AI menulis.</div>}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-5">
+          <Button type="button" variant="outline" onClick={onPrevious} disabled={busy} className="border-slate-300 text-xs sm:text-sm">Sebelumnya</Button>
+          <span className="text-xs font-medium text-slate-500 sm:text-sm">Step 3 / 5</span>
+          <Button type="button" onClick={()=>void confirmToc()} disabled={!ready||busy} className="bg-[#0f56a3] px-5 text-xs text-white hover:bg-[#0c4687] sm:px-6 sm:text-sm">Konfirmasi TOC &amp; Berikutnya</Button>
+        </div>
+      </section>
+      {notice&&<div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
+      {error&&<div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+    </div>
   </div>;
 }

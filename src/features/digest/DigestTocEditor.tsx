@@ -603,21 +603,8 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed, onPrevious 
 
   if (loading) return <div className="mx-auto max-w-[1200px] rounded-xl border bg-white p-8 text-center text-sm text-slate-500 shadow-sm">Memuat TOC dan bahan artikel…</div>;
 
-  const progress = 60;
   return <div className="min-h-full bg-[#f4f7fb] text-slate-800">
     <div className="mx-auto max-w-[1200px] space-y-5 px-4 pb-10 pt-5 sm:px-6 lg:px-8">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-3 text-sm text-slate-500">
-        <span className="h-4 w-px bg-slate-300"/>
-        <span>Daily Digest</span><span className="text-slate-300">›</span><span className="font-medium text-slate-800">Buat Digest</span>
-      </nav>
-      <header>
-        <h1 className="mb-5 text-2xl font-bold tracking-tight text-[#0f56a3] sm:text-[28px]">Daily Executive Digest Builder</h1>
-        <section className="rounded-xl border border-slate-200/80 bg-white px-5 py-5 shadow-sm sm:px-6">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold text-slate-900 sm:text-[15px]">Step 3/5: TOC Builder &amp; Mapping</h2><span className="text-xs text-slate-500">{progress}%</span></div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[#0f56a3] transition-all duration-500" style={{width: progress+'%'}} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}/></div>
-        </section>
-      </header>
-
       <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
         <div className="mb-5 rounded-xl border border-slate-200 p-4 sm:p-6">
           <h2 className="mb-1.5 text-[15px] font-bold text-slate-900 sm:text-base">TOC Builder &amp; Reorder — Daily Digest {new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2>

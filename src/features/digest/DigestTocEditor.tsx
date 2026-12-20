@@ -366,7 +366,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       const extracted = await fetchDigestArticle({ data: { url: article.article_url } });
       const finalUrl = extracted.url || article.article_url;
       let domain: string | null = null;
-      try { domain = new URL(finalUrl).hostname.replace(/^www\\./, '').toLowerCase(); } catch { /* retain existing domain */ }
+      try { domain = new URL(finalUrl).hostname.replace(/^www\./, '').toLowerCase(); } catch { /* retain existing domain */ }
       const { data: registry } = await db.from('digest_source_domains').select('id,domain,publisher_name,credibility_tier,scope').eq('is_active', true);
       const matched = (registry ?? []).find((row: any) => row.scope === 'national' && domain && (domain === row.domain || domain.endsWith('.' + row.domain)))
         ?? (registry ?? []).find((row: any) => row.scope === 'national' && extracted.publisher && publisherKey(String(row.publisher_name)) === publisherKey(extracted.publisher));

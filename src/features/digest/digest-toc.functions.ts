@@ -75,9 +75,9 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
 
     const [{ data: articles, error: articlesError }, { data: registry, error: registryError }] = await Promise.all([
       db.from('digest_articles')
-        .select('id,title,article_url,publisher,domain,published_at,body_text,credibility_tier,source_type')
+        .select('id,title,article_url,publisher,domain,published_at,body_text,credibility_tier,domain_registry_id,source_type')
         .eq('user_id', userId).in('id', articleIds),
-      db.from('digest_source_domains').select('id,domain,publisher_name,credibility_tier')
+      db.from('digest_source_domains').select('id,domain,publisher_name,credibility_tier,scope')
         .eq('is_active', true),
     ]);
     if (articlesError) throw new Error('Article Pool tidak dapat dibaca: ' + articlesError.message);
@@ -87,9 +87,10 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
     const normalizedArticles = (articles ?? []).map((article: any) => {
       const domain = String(article.domain ?? '').toLowerCase().replace(/^www\./, '');
       const publisher = publisherKey(String(article.publisher ?? '').trim());
-      const match = registryRows.find((row: any) => domain && (domain === row.domain || domain.endsWith('.' + row.domain)))
-        ?? registryRows.find((row: any) => publisher && publisherKey(String(row.publisher_name ?? '')) === publisher);
-      const tier = match?.credibility_tier ?? article.credibility_tier ?? 'unverified';
+      const match = registryRows.find((row: any) => row.scope === 'national' && domain && (domain === row.domain || domain.endsWith('.' + row.domain)))
+        ?? registryRows.find((row: any) => row.scope === 'national' && publisher && publisherKey(String(row.publisher_name ?? '')) === publisher)
+        ?? registryRows.find((row: any) => row.scope === 'national' && article.domain_registry_id && row.id === article.domain_registry_id);
+      const tier = match?.credibility_tier ?? 'unverified';
       return { ...article, credibility_tier: tier, domain_registry_id: match?.id ?? null };
     });
 

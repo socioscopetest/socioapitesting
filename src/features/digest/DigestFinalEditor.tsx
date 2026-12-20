@@ -54,6 +54,10 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    if (documentRow && !loading && editorRef.current) editorRef.current.innerHTML = contentHtml;
+  }, [documentRow?.id, loading]);
+
   const save = useCallback(async () => {
     if (!documentRow || !dirty || sourceChanged) return;
     setSaving(true);
@@ -127,7 +131,7 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
   if (loading) return <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Memuat dokumen final…</div>;
   if (error && !documentRow) return <div role="alert" className="rounded-xl border border-destructive/40 p-5 text-sm text-destructive">{error}<Button className="ml-3" size="sm" variant="outline" onClick={() => void load()}>Coba lagi</Button></div>;
 
-  return <section className="space-y-4">
+  return <section className="digest-final-print-root space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">FINAL DIGEST EDITOR</p>
@@ -153,7 +157,7 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
     {notice && <div role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</div>}
 
     <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
-      <aside className="h-fit rounded-xl border bg-card p-4 xl:sticky xl:top-4">
+      <aside className="digest-final-sidebar h-fit rounded-xl border bg-card p-4 xl:sticky xl:top-4">
         <h3 className="mb-3 text-sm font-semibold">Navigasi & Daftar Isi</h3>
         <div className="space-y-3">
           {categories.map(category => <div key={category.id}>
@@ -176,7 +180,7 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
       </aside>
 
       <div className="min-w-0 rounded-xl border bg-card">
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b bg-card/95 p-2 backdrop-blur">
+        <div className="digest-final-toolbar sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b bg-card/95 p-2 backdrop-blur">
           <Button size="icon" variant="ghost" aria-label="Bold" onClick={() => format('bold')}><Bold className="h-4 w-4"/></Button>
           <Button size="icon" variant="ghost" aria-label="Italic" onClick={() => format('italic')}><Italic className="h-4 w-4"/></Button>
           <Button size="icon" variant="ghost" aria-label="Underline" onClick={() => format('underline')}><Underline className="h-4 w-4"/></Button>
@@ -186,13 +190,13 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
           <Button size="icon" variant="ghost" aria-label="Insert link" onClick={() => { const url = window.prompt('Masukkan URL HTTPS'); if (url && /^https:\/\//i.test(url)) format('createLink', url); }}><Link2 className="h-4 w-4"/></Button>
           <Button size="icon" variant="ghost" aria-label="Bullet list" onClick={() => format('insertUnorderedList')}><FileDown className="h-4 w-4"/></Button>
         </div>
-        <input value={title} onChange={event => { setTitle(event.target.value); setDirty(true); }} aria-label="Judul dokumen" className="mx-8 mt-6 w-[calc(100%-4rem)] border-b bg-transparent pb-3 text-2xl font-bold tracking-tight focus:outline-none"/>
+        <input value={title} onChange={event => { const nextTitle = event.target.value; setTitle(nextTitle); const heading = editorRef.current?.querySelector<HTMLElement>('#digest-title'); if (heading) heading.textContent = nextTitle; if (editorRef.current) setContentHtml(editorRef.current.innerHTML); setDirty(true); }} aria-label="Judul dokumen" className="digest-final-title mx-8 mt-6 w-[calc(100%-4rem)] border-b bg-transparent pb-3 text-2xl font-bold tracking-tight focus:outline-none"/>
         <div
           ref={editorRef}
           contentEditable
           suppressContentEditableWarning
           onInput={event => { setContentHtml(event.currentTarget.innerHTML); setDirty(true); }}
-          className="digest-final-content min-h-[70vh] px-8 py-6 text-sm leading-7 outline-none"
+          className="digest-final-print-content digest-final-content min-h-[70vh] px-8 py-6 text-sm leading-7 outline-none"
           aria-label="Isi dokumen Digest yang dapat diedit"
         />
       </div>

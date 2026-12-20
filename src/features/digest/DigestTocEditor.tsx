@@ -629,7 +629,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
           <div className="flex flex-wrap items-center gap-2">
             <GripVertical className="h-5 w-5 cursor-grab text-muted-foreground"/>
             <span className="text-xs text-muted-foreground">{String(categoryIndex+1).padStart(2,'0')}</span>
-            <Input className="h-9 min-w-0 flex-1 font-semibold" defaultValue={category.name} key={category.id+category.name} onBlur={event=>{const value=event.target.value.trim();if(value&&value!==category.name)void renameCategory(category,value);else if(!MASTER_CATEGORIES.includes(value as any))event.target.value=category.name;}}/>
+            <Input className="h-9 min-w-0 flex-1 font-semibold" defaultValue={category.name} key={category.id+category.name} onBlur={event=>{const value=event.target.value.trim();if(value!==category.name){event.target.value=category.name;if(value)void renameCategory(category,value);}}}/>
             <Badge variant="outline">{category.topics.length} Topik · {category.topics.reduce((sum,topic)=>sum+topic.sources.length,0)} Sumber</Badge>
             <Button size="icon" variant="ghost" title="Hapus kategori" onClick={()=>void deleteCategory(category)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
           </div>

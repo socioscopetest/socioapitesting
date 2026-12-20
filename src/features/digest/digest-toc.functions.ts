@@ -146,6 +146,8 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
       const parsed = suggestionSchema.parse(JSON.parse(result.text));
       const knownIds = new Set(articlePayload.map((item: any) => item.id));
       const assigned = new Set<string>();
+      const tierById = new Map(articlePayload.map((item: any) => [item.id, item.credibilityTier]));
+      const topicKeys = new Set<string>();
       for (const category of parsed.categories) {
         if (slug(category.categoryName) !== slug(category.categoryKey)) {
           throw new Error('AI mengembalikan kunci kategori yang tidak konsisten.');
@@ -153,6 +155,11 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
         for (const topic of category.topics) {
           if (!topic.topicKey.startsWith(slug(category.categoryName) + '-')) {
             throw new Error('AI mengembalikan kunci topik yang tidak sesuai kategori.');
+          }
+          if (topicKeys.has(topic.topicKey)) throw new Error('AI mengembalikan kunci Topik Ide Pokok duplikat.');
+          topicKeys.add(topic.topicKey);
+          if (!topic.articleIds.some(id => tierById.get(id) === 'tier_1')) {
+            throw new Error('Setiap topik yang disarankan wajib memiliki minimal satu sumber Tier 1. Periksa master sumber atau pilih bahan tambahan.');
           }
           for (const articleId of topic.articleIds) {
             if (!knownIds.has(articleId)) throw new Error('AI merujuk artikel yang tidak termasuk dalam bahan edisi ini.');

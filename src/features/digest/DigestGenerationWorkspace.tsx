@@ -127,12 +127,24 @@ export function DigestGenerationWorkspace({ editionId, onContinue }: {
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Sesi login tidak ditemukan.');
+      const now = new Date().toISOString();
       const { error: saveError } = await db.from('digest_topics').update({
-        summary, insight, editorial_status: 'edited', updated_at: new Date().toISOString(),
+        summary, insight, editorial_status: 'edited', updated_at: now,
       }).eq('id', selectedTopic.id).eq('edition_id', editionId).eq('user_id', auth.user.id);
       if (saveError) throw saveError;
-      setNotice('Perubahan manual tersimpan. Versi AI sebelumnya tetap tersedia di riwayat.');
-      await load(selectedTopic.id, selectedVersionId || undefined);
+      if (selectedVersion) {
+        const { error: versionError } = await db.from('digest_generation_versions').update({
+          summary, insight, status: 'draft', approved_at: null,
+        }).eq('id', selectedVersion.id).eq('topic_id', selectedTopic.id).eq('user_id', auth.user.id);
+        if (versionError) throw versionError;
+        setVersions(current => current.map(version => version.id === selectedVersion.id
+          ? { ...version, summary, insight, status: 'draft' }
+          : version));
+      }
+      setTopics(current => current.map(topic => topic.id === selectedTopic.id
+        ? { ...topic, summary, insight, editorial_status: 'edited' }
+        : topic));
+      setNotice('Perubahan manual tersimpan. Versi sebelumnya tetap tersedia dan perlu disetujui kembali jika sudah diubah.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Perubahan gagal disimpan.');
     } finally { setBusy(false); }

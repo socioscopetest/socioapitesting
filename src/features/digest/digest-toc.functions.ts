@@ -48,7 +48,7 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
       db.from('digest_article_intake').select('article_id,status')
         .eq('edition_id', edition.id).eq('user_id', userId).in('status', ['success','needs_review']).not('article_id','is',null),
       db.from('digest_google_news_articles').select('imported_article_id')
-        .eq('edition_id', edition.id).not('imported_article_id','is',null),
+        .eq('edition_id', edition.id).eq('user_id', userId).not('imported_article_id','is',null),
       db.from('digest_topics').select('id').eq('edition_id', edition.id).eq('user_id', userId),
     ]);
     if (intakeError) throw new Error('Bahan Step 1 tidak dapat dibaca: ' + intakeError.message);

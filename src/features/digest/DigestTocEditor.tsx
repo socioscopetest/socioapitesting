@@ -116,7 +116,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed, onPrevious 
         db.from('digest_categories').select('*').eq('edition_id', editionId).eq('user_id', auth.user.id).order('sort_order'),
         db.from('digest_topics').select('*').eq('edition_id', editionId).eq('user_id', auth.user.id).order('sort_order'),
         db.from('digest_article_intake').select('article_id').eq('edition_id', editionId).eq('user_id', auth.user.id).in('status', ['success','needs_review']).not('article_id','is',null),
-        db.from('digest_google_news_articles').select('imported_article_id').eq('edition_id', editionId).not('imported_article_id','is',null),
+        db.from('digest_google_news_articles').select('imported_article_id').eq('edition_id', editionId).eq('user_id', auth.user.id).not('imported_article_id','is',null),
         db.from('digest_toc_exclusions').select('entity_type,entity_key').eq('edition_id', editionId).eq('user_id', auth.user.id),
         db.from('digest_toc_runs').select('id,status,suggestions,error_message,created_at').eq('edition_id', editionId).eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(10),
       ]);
@@ -129,7 +129,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed, onPrevious 
 
       const topicIds = (topicRows ?? []).map((row: any) => row.id);
       const { data: links, error: linkError } = topicIds.length
-        ? await db.from('digest_topic_sources').select('topic_id,article_id').in('topic_id', topicIds)
+        ? await db.from('digest_topic_sources').select('topic_id,article_id').eq('user_id', auth.user.id).in('topic_id', topicIds)
         : { data: [], error: null };
       if (linkError) throw linkError;
       const ids = [...new Set([

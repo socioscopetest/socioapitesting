@@ -245,8 +245,9 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       const userId = auth.user?.id;
       if (!userId) throw new Error('Sesi login tidak ditemukan.');
       const excludedNow = new Set(excluded);
+      const workingCategories = categories.map(category => ({ ...category, topics: [...category.topics] }));
       const proposedCategoryKeys = new Set(suggestions.categories.map(category => category.categoryKey));
-      const emptyCategories = categories.filter(category => category.topics.length === 0 && !proposedCategoryKeys.has(category.ai_key || slug(category.name)));
+      const emptyCategories = workingCategories.filter(category => category.topics.length === 0 && !proposedCategoryKeys.has(category.ai_key || slug(category.name)));
       for (const category of emptyCategories) {
         await recordExclusion('category', category.ai_key || slug(category.name));
         const { error: deleteError } = await db.from('digest_categories').delete().eq('id', category.id).eq('user_id', userId);
@@ -258,19 +259,19 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       for (const suggestion of suggestions.categories) {
         const categoryKey = suggestion.categoryKey;
         if (excludedNow.has('category:' + categoryKey)) continue;
-        let category = categories.find(item => item.ai_key === categoryKey || slug(item.name) === slug(suggestion.categoryName));
+        let category = workingCategories.find(item => item.ai_key === categoryKey || slug(item.name) === slug(suggestion.categoryName));
         if (!category) {
           const { data, error: insertError } = await db.from('digest_categories').insert({
             edition_id: editionId, user_id: userId, name: suggestion.categoryName,
-            ai_key: categoryKey, origin: 'ai', sort_order: categories.length + 1,
+            ai_key: categoryKey, origin: 'ai', sort_order: workingCategories.length + 1,
           }).select('*').single();
           if (insertError) throw insertError;
           category = { ...data, topics: [] } as Category;
-          categories.push(category);
+          workingCategories.push(category);
         }
         for (const topicSuggestion of suggestion.topics) {
           if (excludedNow.has('topic:' + topicSuggestion.topicKey)) continue;
-          let topic = categories.flatMap(item => item.topics).find(item => item.ai_key === topicSuggestion.topicKey || (slug(item.title) === slug(topicSuggestion.title) && item.category_id === category?.id));
+          let topic = workingCategories.flatMap(item => item.topics).find(item => item.ai_key === topicSuggestion.topicKey || (slug(item.title) === slug(topicSuggestion.title) && item.category_id === category?.id));
           if (!topic) {
             const { data, error: insertError } = await db.from('digest_topics').insert({
               edition_id: editionId, category_id: category.id, user_id: userId,
@@ -284,7 +285,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
           }
           for (const articleId of topicSuggestion.articleIds) {
             if (excludedNow.has('article:' + articleId)) continue;
-            const alreadyLinked = categories.some(item => item.topics.some(existing => existing.sources.some(source => source.id === articleId)));
+            const alreadyLinked = workingCategories.some(item => item.topics.some(existing => existing.sources.some(source => source.id === articleId)));
             if (alreadyLinked) continue;
             const { error: linkError } = await db.from('digest_topic_sources').insert({
               topic_id: topic.id, article_id: articleId, user_id: userId,

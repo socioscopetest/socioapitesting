@@ -170,6 +170,11 @@ export function DigestGenerationWorkspace({ editionId, onContinue, onStatusChang
         summary, insight, editorial_status: 'confirmed', updated_at: now,
       }).eq('id', selectedTopic.id).eq('edition_id', editionId).eq('user_id', auth.user.id);
       if (topicError) throw topicError;
+      const { error: supersedeError } = await db.from('digest_generation_versions').update({
+        status: 'superseded',
+      }).eq('topic_id', selectedTopic.id).eq('user_id', auth.user.id)
+        .in('status', ['approved','applied']).neq('id', selectedVersion.id);
+      if (supersedeError) throw supersedeError;
       const { error: versionError } = await db.from('digest_generation_versions').update({
         summary, insight, status: 'approved', approved_at: now,
       }).eq('id', selectedVersion.id).eq('topic_id', selectedTopic.id).eq('user_id', auth.user.id);

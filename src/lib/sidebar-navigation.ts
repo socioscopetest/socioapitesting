@@ -1,3 +1,15 @@
+import { Activity, Bookmark, Wrench, FlaskConical, FileText, Database } from 'lucide-react';
+
+export const PRIMARY_SIDEBAR_ITEMS = [
+  { to: '/', label: 'Dashboard', icon: Activity },
+  { to: '/saved-searches', label: 'Saved searches', icon: Bookmark },
+  { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
+  { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
+  { to: '/daily-digest', label: 'SocioAPI News Discovery', icon: FileText },
+  { to: '/digest-builder', label: 'Digest Builder', icon: FileText },
+  { to: '/digest-data', label: 'Digest Data', icon: Database },
+] as const;
+
 export type DashboardSidebarSelection = {
   platform: string;
   action: string;
@@ -19,10 +31,7 @@ export function getDashboardSidebarKey(selection: DashboardSidebarSelection): st
 
 export function getRouteSidebarKey(pathname: string): string {
   const normalized = pathname.replace(/\/+$/, '') || '/';
-  const routes = [
-    '/', '/saved-searches', '/custom-tools', '/api-testing', '/daily-digest',
-    '/digest-builder', '/digest-data', '/docs', '/radio-station-list', '/tv-station-list',
-  ];
+  const routes = [...PRIMARY_SIDEBAR_ITEMS.map(item => item.to), '/docs', '/radio-station-list', '/tv-station-list'];
   const route = routes
     .filter(candidate => candidate === '/' ? normalized === '/' : normalized === candidate || normalized.startsWith(candidate + '/'))
     .sort((a, b) => b.length - a.length)[0] ?? normalized;

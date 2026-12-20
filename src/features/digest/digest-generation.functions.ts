@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { assertGeminiConfigured, generateGeminiText, getGeminiModel } from '@/integrations/gemini';
+import { assertOpenAIConfigured, generateOpenAIJson, getOpenAIModel } from '@/integrations/openai';
 
 const inputSchema = z.object({
   editionId: z.string().uuid(),
@@ -20,8 +20,8 @@ export const generateDigestTopic = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    assertGeminiConfigured();
-    const model = getGeminiModel();
+    assertOpenAIConfigured();
+    const model = getOpenAIModel();
     const db = context.supabase as any;
     const userId = context.userId;
 
@@ -77,7 +77,7 @@ export const generateDigestTopic = createServerFn({ method: 'POST' })
       topic_id: topic.id,
       user_id: userId,
       status: 'running',
-      provider: 'google_gemini',
+      provider: 'openai',
       model,
       feedback: data.feedback || null,
       input_snapshot: { category: category.name, topic: { id: topic.id, title: topic.title }, sources: sourcePayload },
@@ -104,8 +104,25 @@ export const generateDigestTopic = createServerFn({ method: 'POST' })
         JSON.stringify(sourcePayload),
       ].filter(Boolean).join('\n\n');
 
-      const result = await generateGeminiText({ prompt, timeoutMs: 90000, maxOutputTokens: 4096 });
-      const parsed = generatedSchema.parse(JSON.parse(result.text));
+      const result = await generateOpenAIJson<z.infer<typeof generatedSchema>>({
+        prompt,
+        systemInstruction: 'Anda adalah editor senior Daily Executive Digest untuk pembaca eksekutif di Indonesia. Ikuti instruksi editorial dan hasilkan hanya objek JSON sesuai skema.',
+        schemaName: 'digest_topic_generation',
+        schema: {
+          type: 'object',
+          properties: {
+            topicId: { type: 'string', description: 'UUID topik yang sedang diproses.' },
+            summary: { type: 'string', description: 'Ringkasan eksekutif dalam bahasa Indonesia.' },
+            insight: { type: 'string', description: 'Insight eksekutif dalam bahasa Indonesia.' },
+            sourceIds: { type: 'array', items: { type: 'string' }, description: 'UUID artikel sumber yang mendukung tulisan.' },
+          },
+          required: ['topicId', 'summary', 'insight', 'sourceIds'],
+          additionalProperties: false,
+        },
+        timeoutMs: 90000,
+        maxOutputTokens: 4096,
+      });
+      const parsed = generatedSchema.parse(result.data);
       if (parsed.topicId !== topic.id) throw new Error('AI mengembalikan ID topik yang tidak sesuai.');
       const allowedSourceIds = new Set(sources.map((source: any) => source.id));
       if (parsed.sourceIds.some(id => !allowedSourceIds.has(id))) throw new Error('AI merujuk sumber yang tidak terhubung ke topik ini.');

@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 const getInput = z.object({ editionId: z.string().uuid() });
@@ -71,7 +72,7 @@ async function readApprovedSource(db: any, editionId: string, userId: string) {
     const version = latestByTopic.get(topic.id)!;
     return { topicId: topic.id, versionId: version.id, versionNumber: version.version_number, sourceIds: version.source_ids ?? [] };
   });
-  const fingerprint = JSON.stringify(snapshotTopics);
+  const fingerprint = createHash('sha256').update(JSON.stringify(snapshotTopics)).digest('hex');
   const sourceIds = [...new Set(snapshotTopics.flatMap(item => item.sourceIds))];
   const { data: articles, error: articleError } = sourceIds.length
     ? await db.from('digest_articles').select('id,title,article_url,publisher,domain,credibility_tier,published_at').eq('user_id', userId).in('id', sourceIds)

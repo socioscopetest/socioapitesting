@@ -315,13 +315,19 @@ function CustomToolsResearchPage() {
                   const hashtagsRaw=item['hashtags']??item['hashtag']??item['tags'];
                   const hashtags=Array.isArray(hashtagsRaw)?hashtagsRaw.map(tag=>typeof tag==='string'?tag:(tag&&typeof tag==='object'?String((tag as Record<string,unknown>)['name']??(tag as Record<string,unknown>)['tag']??''):'')).filter(Boolean).join(' '):typeof hashtagsRaw==='string'?hashtagsRaw:'';
                   const caption=getText(item)??'';
-                  const followers=item['follower_count']??item['followers']??item['followers_count']??item['subscriber_count'];
-                  const directEr=item['engagement_rate']??item['engagementRate']??item['er'];
-                  const likes=Number(item['like_count']??item['likes']??0);
-                  const comments=Number(item['comment_count']??item['comments']??0);
-                  const shares=Number(item['share_count']??item['shares']??0);
+                  const metrics=(item['metrics']&&typeof item['metrics']==='object'?item['metrics']:{}) as Record<string,unknown>;
+                  const statistics=(item['statistics']&&typeof item['statistics']==='object'?item['statistics']:{}) as Record<string,unknown>;
+                  const user=(item['user']&&typeof item['user']==='object'?item['user']:{}) as Record<string,unknown>;
+                  const profile=(item['profile']&&typeof item['profile']==='object'?item['profile']:{}) as Record<string,unknown>;
+                  const author=(item['author']&&typeof item['author']==='object'?item['author']:{}) as Record<string,unknown>;
+                  const raw=(item['raw']&&typeof item['raw']==='object'?item['raw']:{}) as Record<string,unknown>;
+                  const publicMetrics=(raw['public_metrics']&&typeof raw['public_metrics']==='object'?raw['public_metrics']:{}) as Record<string,unknown>;
+                  const followers=item['follower_count']??item['followers']??item['followers_count']??item['subscriber_count']??item['subscribers']??metrics['follower_count']??metrics['followers']??statistics['follower_count']??statistics['followers']??user['follower_count']??user['followers']??profile['follower_count']??profile['followers']??author['follower_count']??publicMetrics['followers_count'];
+                  const directEr=item['engagement_rate']??item['engagementRate']??item['er']??metrics['engagement_rate']??statistics['engagement_rate'];
                   const followerNumber=Number(followers);
-                  const calculatedEr=Number.isFinite(followerNumber)&&followerNumber>0&&(item['like_count']!==undefined||item['likes']!==undefined)&&(item['comment_count']!==undefined||item['comments']!==undefined)?((likes+comments+(Number.isFinite(shares)?shares:0))/followerNumber)*100:null;
+                  const recentPosts=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
+                  const postRates=recentPosts.map(post=>{const p=post&&typeof post==='object'?post as Record<string,unknown>:{};const likes=Number(p['like_count']??p['likes']??p['favorite_count']);const comments=Number(p['comment_count']??p['comments']);const shares=Number(p['share_count']??p['shares']??0);return Number.isFinite(followerNumber)&&followerNumber>0&&(p['like_count']!==undefined||p['likes']!==undefined)&&(p['comment_count']!==undefined||p['comments']!==undefined)&&Number.isFinite(likes)&&Number.isFinite(comments)?((likes+comments+(Number.isFinite(shares)?shares:0))/followerNumber)*100:null;}).filter((value):value is number=>value!==null);
+                  const calculatedEr=postRates.length?postRates.reduce((sum,value)=>sum+value,0)/postRates.length:null;
                   const er=directEr!==undefined&&directEr!==null?Number(directEr):calculatedEr;
                   const displayName=String((item['name']??item['full_name']??item['fullname']??item['author_name']??username)||'Akun tidak diketahui');
                   return <tr key={String(item['original_id']??item['id']??(platform+'-'+index))} className="align-top hover:bg-muted/30">

@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { Activity, FileText, CircleHelp, UserRound, Coins } from 'lucide-react';
+import { Activity, FileText, CircleHelp, UserRound, Coins, Newspaper } from 'lucide-react';
 import { getRouteSidebarKey, isSidebarItemActive, PRIMARY_SIDEBAR_ITEMS, DAILY_DIGEST_ITEMS } from '@/lib/sidebar-navigation';
 import { Button } from '@/components/ui/button';
 import { SidebarPlatformMenu } from '@/components/sidebar-platform-menu';
@@ -71,7 +71,7 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
         </Link>;
       })}
       <div className={`sidebar-nav-item sidebar-nav-group-heading ${DAILY_DIGEST_ITEMS.some(item => isSidebarItemActive(selectedKey, `route:${item.to}`)) ? 'sidebar-nav-active' : ''}`} aria-label="Daily Digest">
-        <Activity size={16}/><span>Daily Digest</span>
+        <Newspaper size={16}/><span>Daily Digest</span>
       </div>
       <div className="sidebar-nav-submenu">
         {DAILY_DIGEST_ITEMS.map(item => {

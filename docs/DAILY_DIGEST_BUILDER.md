@@ -25,7 +25,8 @@
 
 ## Source responsibilities
 - Digest Step 2 Google News: the Indonesia feed is captured on explicit user action through the authenticated server-side Decodo Web Data API. Dunia and Bisnis remain disabled until Indonesia validation succeeds. Native card boundaries, card order, lead article, related-source order, publisher, publication time, image, and more-coverage URL are preserved. No Gemini clustering and no four-source cap; snapshots are immutable and feed-specific.
-- Google News snapshots use `digest_google_news_snapshots`, `digest_google_news_cards`, and `digest_google_news_articles`; selections import idempotently into the edition's `digest_articles` Article Pool while retaining source provenance. Category/topic editorial controls now live in Step 3 TOC Editor; Step 2 is limited to native Google News source selection and import.\n- Apify Article Store: import from the existing `apify_digest_articles` table. The current stored rows are QA-only, so the UI labels them QA and does not represent them as production-approved.
+- Google News snapshots use `digest_google_news_snapshots`, `digest_google_news_cards`, and `digest_google_news_articles`; selections import idempotently into the edition's `digest_articles` Article Pool while retaining source provenance. Category/topic editorial controls now live in Step 3 TOC Editor; Step 2 is limited to native Google News source selection and import.
+- Apify Article Store: import from the existing `apify_digest_articles` table. The current stored rows are QA-only, so the UI labels them QA and does not represent them as production-approved.
 - SocioAPI News: import from the user's saved `monitoring_searches` rows where platform=news and action=search_post. This import does not issue a new SocioAPI request or spend SocioAPI credits.
 - Manual URL: Firecrawl server extraction for title and article text. The API key is server-only.
 - Manual URL intake: bulk URL paste, server-side Firecrawl extraction, metadata capture, canonical URL duplicate warnings, and user choice to reuse the existing article or save a separate copy.
@@ -45,7 +46,8 @@
 The Supabase migrations create:
 - `digest_editions`, `digest_categories`, `digest_topics`
 - `digest_articles`, `digest_topic_sources`
-- `digest_source_domains`, `digest_generation_runs`, `digest_article_intake`\n- `digest_toc_runs`, `digest_toc_exclusions` and AI/manual provenance fields on categories/topics
+- `digest_source_domains`, `digest_generation_runs`, `digest_article_intake`
+- `digest_toc_runs`, `digest_toc_exclusions` and AI/manual provenance fields on categories/topics
 - Private `digest-source-files` Storage bucket
 
 RLS isolates records by `auth.uid()`. Composite ownership foreign keys prevent a user's topic-source link from pointing at another user's article/topic.

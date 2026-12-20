@@ -18,7 +18,7 @@ export function getDashboardSidebarKey(selection: DashboardSidebarSelection): st
 }
 
 export function getRouteSidebarKey(pathname: string): string {
-  const normalized = pathname.replace(/\\/+$/, '') || '/';
+  const normalized = pathname.replace(/\/+$/, '') || '/';
   const routes = [
     '/', '/saved-searches', '/custom-tools', '/api-testing', '/daily-digest',
     '/digest-builder', '/digest-data', '/docs', '/radio-station-list', '/tv-station-list',

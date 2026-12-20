@@ -98,10 +98,11 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
     for (const article of normalizedArticles) {
       const match = registryRows.find((row: any) => row.id === article.domain_registry_id);
       if (match && article.credibility_tier === 'tier_1' && article.domain_registry_id) {
-        await db.from('digest_articles').update({
+        const { error: tierUpdateError } = await db.from('digest_articles').update({
           credibility_tier: 'tier_1',
           domain_registry_id: article.domain_registry_id,
         }).eq('id', article.id).eq('user_id', userId);
+        if (tierUpdateError) throw new Error('Gagal memperbarui klasifikasi Tier 1: ' + tierUpdateError.message);
       }
     }
 
@@ -155,7 +156,7 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
       const parsed = suggestionSchema.parse(JSON.parse(result.text));
       const knownIds = new Set(articlePayload.map((item: any) => item.id));
       const assigned = new Set<string>();
-      const tierById = new Map(articlePayload.map((item: any) => [item.id, item.credibilityTier]));
+      const tierById = new Map<string, string>(articlePayload.map((item: any) => [item.id, item.credibilityTier] as [string, string]));
       const topicKeys = new Set<string>();
       for (const category of parsed.categories) {
         if (slug(category.categoryName) !== slug(category.categoryKey)) {

@@ -134,7 +134,7 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
       provider: 'google_gemini',
       model,
       input_article_count: articlePayload.length,
-      input_snapshot: { categoryRules: categoryNames, articles: articlePayload.map(({ content, ...item }) => item) },
+      input_snapshot: { categoryRules: categoryNames, articles: articlePayload.map(({ content, ...item }: { content: string; [key: string]: unknown }) => item) },
     }).select('id').single();
     if (runError || !run) throw new Error(runError?.message ?? 'Tidak dapat mencatat proses penyusunan TOC.');
 
@@ -159,7 +159,7 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
         maxOutputTokens: 8192,
       });
       const parsed = suggestionSchema.parse(JSON.parse(result.text));
-      const knownIds = new Set(articlePayload.map((item: any) => item.id));
+      const knownIds = new Set<string>(articlePayload.map((item: any) => String(item.id)));
       const assigned = new Set<string>();
       const tierById = new Map<string, string>(articlePayload.map((item: any) => [item.id, item.credibilityTier] as [string, string]));
       const topicKeys = new Set<string>();

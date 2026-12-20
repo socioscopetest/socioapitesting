@@ -25,6 +25,8 @@
 - Google News Business browser extraction is a separate workflow from Apify flat-article ingestion and SocioAPI. Keep its QA capture isolated from production until end-to-end validation and approval.
 - Firecrawl credentials are server-only. Use Preview for QA workflows unless Production use is explicitly approved.
 
+- Render platform navigation through the shared Dashboard sidebar menu and retain its UI selection in the root provider, so route changes cannot substitute a different sidebar.
+
 ## Generated and sensitive files
 - Do not edit generated files unless the task specifically requires replacing the generator or removing that generated integration.
 - Never commit real environment values, access tokens, cookies, or private keys. Update `.env.example` with placeholders only.

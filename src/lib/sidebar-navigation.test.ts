@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PRIMARY_SIDEBAR_ITEMS,
   getDashboardSidebarKey,
   getRouteSidebarKey,
   isSidebarItemActive,
@@ -46,4 +47,25 @@ describe('central sidebar navigation state', () => {
     expect(isSidebarItemActive(key, 'route:/:platform:core:action:broadcast')).toBe(true);
     expect(isSidebarItemActive(key, 'route:/:platform:core:action:search_post')).toBe(false);
   });
+  it('selects exactly the current primary page after navigation', () => {
+    for (const selected of PRIMARY_SIDEBAR_ITEMS) {
+      const key = getRouteSidebarKey(selected.to);
+      const active = PRIMARY_SIDEBAR_ITEMS.filter(item => isSidebarItemActive(key, `route:${item.to}`));
+      expect(active.map(item => item.to)).toEqual([selected.to]);
+    }
+  });
+
+  it('keeps station lists and documentation separate from Dashboard', () => {
+    for (const path of ['/tv-station-list', '/radio-station-list', '/docs']) {
+      const key = getRouteSidebarKey(path);
+      expect(isSidebarItemActive(key, `route:${path}`)).toBe(true);
+      expect(isSidebarItemActive(key, 'route:/')).toBe(false);
+    }
+  });
+
+  it('selects the Custom Tools parent for its research workspace', () => {
+    expect(getRouteSidebarKey('/custom-tools-research')).toBe('route:/custom-tools');
+    expect(isSidebarItemActive(getRouteSidebarKey('/custom-tools-research'), 'route:/')).toBe(false);
+  });
+
 });

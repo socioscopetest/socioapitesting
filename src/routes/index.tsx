@@ -12,6 +12,7 @@ import { checkSocioAPIHost, checkSocioAPIRequestStatus, checkSocioAPIJobStream, 
 import { listMonitoringSearches } from '@/features/monitoring/history.functions';
 import { PostDetailDialog, ResultCard } from '@/features/monitoring/results';
 import { AuthDialog } from '@/features/auth/auth-dialog';
+import { useSidebarSelection } from '@/components/sidebar-selection';
 import { AppSidebar } from '@/components/app-sidebar';
 import { getDashboardSidebarKey, isSidebarItemActive } from '@/lib/sidebar-navigation';
 import { asRecord, display, getItems, numberValue, creditsUsed, dateWIB, emptyResult, responseError, latencyDisplay, emptyResultsMessage, type Platform, type DetailPlatform, type Action, type ApiResult, type Item, type SavedInstagramSearch } from '@/features/monitoring/data';
@@ -35,8 +36,9 @@ function savedQuery(saved: SavedInstagramSearch): string {
   catch { return 'N/A'; }
 }
 function Index() {
-  const [platform, setPlatform] = useState<Platform>('tiktok');
-  const [action, setAction] = useState<Action>('search_post');
+  const { selection: rememberedSelection, panel, setPanel } = useSidebarSelection();
+  const [platform, setPlatform] = useState<Platform>(rememberedSelection.platform);
+  const [action, setAction] = useState<Action>(rememberedSelection.action);
   const [result, setResult] = useState<ApiResult>(() => emptyResult());
   const [preview, setPreview] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -47,7 +49,7 @@ function Index() {
   const [sourceName, setSourceName] = useState(''); const [broadcastStatus, setBroadcastStatus] = useState('transcribed');
   const [requestUrl, setRequestUrl] = useState(''); const [requestCount, setRequestCount] = useState(20); const [targetId, setTargetId] = useState('');
   const [corePlatform, setCorePlatform] = useState(''); const [coreEventType, setCoreEventType] = useState('post'); const [socialEventType, setSocialEventType] = useState('post');
-  const [coreBroadcastMode, setCoreBroadcastMode] = useState(false); const [coreBroadcastType, setCoreBroadcastType] = useState<'tv' | 'radio'>('tv');
+  const [coreBroadcastMode, setCoreBroadcastMode] = useState(rememberedSelection.coreBroadcastMode); const [coreBroadcastType, setCoreBroadcastType] = useState<'tv' | 'radio'>('tv');
   const [history, setHistory] = useState<Record<Platform, string[]>>({ tiktok: [], instagram: [], facebook: [], youtube: [], threads: [], twitter: [], news: [], tv: [], radio: [], core: [] });
   const [filter, setFilter] = useState(''); const [raw, setRaw] = useState(false);
   const [loading, setLoading] = useState(false); const [error, setError] = useState('');
@@ -77,7 +79,7 @@ function Index() {
   const fetchBilling = useServerFn(getSocioAPIBilling);
   const fetchRequestStatus = useServerFn(checkSocioAPIRequestStatus);
   const fetchJobStream = useServerFn(checkSocioAPIJobStream);
-  const [statusCheckMode, setStatusCheckMode] = useState(false);
+  const [statusCheckMode, setStatusCheckMode] = useState(rememberedSelection.statusCheckMode);
   const [lastEventId, setLastEventId] = useState('');
   const [statusEvents, setStatusEvents] = useState<Array<{event:string;data:unknown;id:string|null}>>([]);
   const [statusMessage, setStatusMessage] = useState('');
@@ -91,6 +93,11 @@ function Index() {
   const checkAPIHost = useServerFn(checkSocioAPIHost);
   const [connectionCheck, setConnectionCheck] = useState<{reachable:boolean;key_configured:boolean;host_status:number|null;outbound_ip:string|null;message:string}|null>(null);
   const [checkingConnection, setCheckingConnection] = useState(false);
+  useEffect(() => {
+    if (panel === 'help') setHelp(true);
+    if (panel === 'account') setAuthOpen(true);
+    if (panel) setPanel(null);
+  }, [panel, setPanel]);
   async function runConnectionCheck() {
     if (!user) { setAuthOpen(true); return; }
     setCheckingConnection(true);
@@ -341,99 +348,17 @@ function Index() {
   return <div className="min-h-screen">
     <AppSidebar
       activeKey={activeSidebarKey}
+      selection={{ platform, action, coreBroadcastMode, statusCheckMode }}
+      onChangeMode={changeMode}
+      onBroadcast={() => { changeMode('core', 'search_post'); setCoreBroadcastMode(true); }}
+      onStatus={() => { setStatusCheckMode(true); setResult(emptyResult()); setError(''); }}
+      onHelp={() => setHelp(true)}
+      onAccount={() => setAuthOpen(true)}
+      loading={loading}
+      statusLoading={statusLoading}
       credits={credits}
       creditTitle={billingError || [billingDetails?.package_name, billingDetails ? "Used " + billingDetails.current_usage.toLocaleString("en-US") + " / " + billingDetails.monthly_limit.toLocaleString("en-US") : "", billingSyncedAt ? "Updated " + new Date(billingSyncedAt).toLocaleString() : "Not synchronized"].filter(Boolean).join(" · ")}
-      footerContent={<>
-        <a href="https://socioapi.com/docs" target="_blank" rel="noreferrer" className="sidebar-nav-item"><FileText size={16}/><span>Dokumentasi SocioAPI</span></a>
-        <Button variant="ghost" className="sidebar-nav-item" onClick={() => setHelp(true)}><CircleHelp size={16}/><span>Bantuan</span></Button>
-        <Button variant="ghost" className="sidebar-nav-item" onClick={() => setAuthOpen(true)}><UserRound size={16}/><span>{user ? 'Akun workspace' : 'Masuk'}</span></Button>
-      </>}
-    >
-      <div className="sidebar-platforms">
-        <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
-        <div className="sidebar-source-count">9 supported sources</div>
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:tiktok') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('tiktok', 'search_post')} disabled={loading}><Music2 size={16}/><span>TikTok</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'tiktok' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu TikTok">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_reply') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'request_reply')} disabled={loading}><Zap size={14}/><span>Request Search Reply</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tiktok', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
-        </div>}
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:instagram') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('instagram', 'search_post')} disabled={loading}><Instagram size={16}/><span>Instagram</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'instagram' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Instagram">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_reply') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_reply')} disabled={loading}><Zap size={14}/><span>Request Search Reply</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('instagram', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
-        </div>}
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:facebook') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('facebook', 'search_post')} disabled={loading}><Facebook size={16}/><span>Facebook</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'facebook' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Facebook">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_reply') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_reply')} disabled={loading}><Zap size={14}/><span>Request Search Reply</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_search_groups') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_search_groups')} disabled={loading}><Zap size={14}/><span>Request Search Groups</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_timeline_group') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_timeline_group')} disabled={loading}><Zap size={14}/><span>Request Timeline Group</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_members_group') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('facebook', 'request_members_group')} disabled={loading}><Zap size={14}/><span>Request Members Group</span></Button>
-        </div>}
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:youtube') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('youtube', 'search_post')} disabled={loading}><Youtube size={16}/><span>YouTube</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'youtube' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu YouTube">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Channel / Profile</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_reply') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'request_reply')} disabled={loading}><Zap size={14}/><span>Request Search Reply</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('youtube', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
-        </div>}
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:threads') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('threads', 'search_post')} disabled={loading}><AtSign size={16}/><span>Threads</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'threads' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Threads">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_reply') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'request_reply')} disabled={loading}><Zap size={14}/><span>Request Search Reply</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('threads', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
-        </div>}
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:twitter') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('twitter', 'search_post')} disabled={loading}><AtSign size={16}/><span>X / Twitter</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'twitter' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu X Twitter">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Search Profile</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'request_post')} disabled={loading}><Zap size={14}/><span>Request Search Post</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_reply') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'request_reply')} disabled={loading}><Zap size={14}/><span>Request Search Reply</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:request_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('twitter', 'request_profile')} disabled={loading}><Zap size={14}/><span>Request Search Profile</span></Button>
-        </div>}
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:news') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('news', 'search_post')} disabled={loading}><Newspaper size={16}/><span>News</span><span className="sidebar-supported">●</span></Button>
-        {platform === 'news' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu News">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('news', 'search_post')} disabled={loading}><FileText size={14}/><span>Search Articles</span></Button>
-        </div>}
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:tv') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('tv', 'search_post')} disabled={loading}><Radio size={16}/><span>TV Broadcast</span></Button>
-        {platform === 'tv' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu TV Broadcast">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('tv', 'search_post')} disabled={loading}><Radio size={14}/><span>Search Broadcast</span></Button>
-        </div>}
-        <div className="sidebar-platform-submenu" aria-label="TV Station List">
-          <Link to="/tv-station-list" className="sidebar-submenu-item">
-            <Tv size={14}/><span>TV Station List</span><ArrowUpRight size={12} className="ml-auto opacity-60"/>
-          </Link>
-        </div>
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:radio') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('radio', 'search_post')} disabled={loading}><Radio size={16}/><span>Radio Broadcast</span></Button>
-        {platform === 'radio' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu Radio Broadcast">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:' + platform + ':action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('radio', 'search_post')} disabled={loading}><Radio size={14}/><span>Search Broadcast</span></Button>
-        </div>}
-        <div className="sidebar-platform-submenu" aria-label="Radio Station List">
-          <Link to="/radio-station-list" className="sidebar-submenu-item">
-            <Radio size={14}/><span>Radio Station List</span><ArrowUpRight size={12} className="ml-auto opacity-60"/>
-          </Link>
-        </div>
-        <Button variant="ghost" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('core', 'search_post')} disabled={loading}><Layers size={16}/><span>SOCIOAPI Core</span></Button>
-        {platform === 'core' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu SOCIOAPI Core">
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core:action:search_post') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('core', 'search_post')} disabled={loading}><FileText size={14}/><span>Post Omnichannel</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core:action:search_profile') ? 'sidebar-submenu-active' : ''}`} onClick={() => changeMode('core', 'search_profile')} disabled={loading}><UserRound size={14}/><span>Profile Omnichannel</span></Button>
-          <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core:action:broadcast') ? 'sidebar-submenu-active' : ''}`} onClick={() => { changeMode('core', 'search_post'); setCoreBroadcastMode(true); }} disabled={loading}><Radio size={14}/><span>TV/Radio Broadcast</span></Button>
-        </div>}
-        <Button type="button" variant="ghost" className={`sidebar-platform-item sidebar-status-item ${isSidebarItemActive(activeSidebarKey, 'route:/:status-check') ? 'sidebar-platform-active' : ''}`} onClick={() => { setStatusCheckMode(true); setResult(emptyResult()); setError(''); }} disabled={loading || statusLoading} aria-current={statusCheckMode ? 'page' : undefined}><Activity size={16}/><span>Check Status Request Data</span></Button>
-      </div>
-    </AppSidebar>
+    />
     <div className="app-main">
       <header className="topbar"><div className="flex min-w-0 items-center gap-3"><div className="hidden items-center gap-2.5 text-[11px] xl:flex"><span className="text-muted-foreground">Workspace</span><ChevronRight size={12} className="text-muted-foreground" /><span className="font-semibold">Social Monitoring</span></div></div><div className="flex items-center gap-4"><span className="hidden items-center gap-1.5 text-[10px] text-muted-foreground sm:flex"><ShieldCheck size={13} className="text-primary" /> Secure connection</span><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} title={theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'} onClick={() => void updateTheme(theme === 'light' ? 'dark' : 'light')}><span className="sr-only">{theme === 'light' ? 'Aktifkan dark mode' : 'Aktifkan light mode'}</span>{theme === 'light' ? <Moon /> : <Sun />}</Button><Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Notifikasi" title="Notifikasi" onClick={() => setNotifications(true)}><Bell /></Button><div className="h-5 border-l border-border" /><Button variant="ghost" size="icon" className="rounded-full bg-secondary text-[10px]" aria-label="Akun workspace" onClick={() => setAuthOpen(true)}>{user ? user.slice(0, 2).toUpperCase() : 'SC'}</Button></div></header>
       <main className="dashboard" id="dashboard">

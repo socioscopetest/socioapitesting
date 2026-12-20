@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { researchClient } from './research-database';
 import { asRecord, getItems } from './data';
 import { assertGeminiConfigured, generateGeminiText, getGeminiModel, GeminiApiError } from '@/integrations/gemini';
 
@@ -22,7 +23,7 @@ const itemSchema = z.object({
 const responseSchema = z.object({ analyses: z.array(itemSchema).max(60) });
 
 function contentText(item: Record<string, unknown>) {
-  return [item.text,item.post,item.caption,item.title,item.description,item.content,item.message]
+  return [item['text'],item['post'],item['caption'],item['title'],item['description'],item['content'],item['message']]
     .filter((value): value is string => typeof value === 'string').map(value => value.trim()).filter(Boolean).join('\n').slice(0,3000);
 }
 function safeError(cause: unknown) {
@@ -49,18 +50,18 @@ export const analyzePublicResearchSources = createServerFn({ method: 'POST' })
     const records: Array<{ record_index:number; source_id:string; platform:string; query:string; original_id:string|null; url:string|null; published_at:string|null; text:string }> = [];
     for (const source of sources) {
       const params = asRecord(source.params_json);
-      const query = [params.keyword,params.username,params.name].filter((value):value is string=>typeof value==='string').join(' ').slice(0,200);
+      const query = [params['keyword'],params['username'],params['name']].filter((value):value is string=>typeof value==='string').join(' ').slice(0,200);
       for (const item of getItems(asRecord(source.response_json))) {
         if (records.length >= 60) break;
         const text = contentText(item);
         if (!text) continue;
-        const rawDate = item.published_at ?? item.publish_date ?? item.created_at ?? item.date;
+        const rawDate = item['published_at'] ?? item['publish_date'] ?? item['created_at'] ?? item['date'];
         const parsedDate = typeof rawDate === 'string' ? new Date(rawDate) : typeof rawDate === 'number' ? new Date(rawDate > 1e12 ? rawDate : rawDate*1000) : null;
         const publishedAt = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null;
         records.push({
           record_index: records.length, source_id: source.id, platform: source.platform, query,
-          original_id: typeof (item.original_id ?? item.id) === 'string' || typeof (item.original_id ?? item.id) === 'number' ? String(item.original_id ?? item.id) : null,
-          url: typeof (item.url ?? item.permalink ?? item.post_url) === 'string' ? String(item.url ?? item.permalink ?? item.post_url) : null,
+          original_id: typeof (item['original_id'] ?? item['id']) === 'string' || typeof (item['original_id'] ?? item['id']) === 'number' ? String(item['original_id'] ?? item['id']) : null,
+          url: typeof (item['url'] ?? item['permalink'] ?? item['post_url']) === 'string' ? String(item['url'] ?? item['permalink'] ?? item['post_url']) : null,
           published_at: publishedAt, text,
         });
       }
@@ -112,7 +113,7 @@ export const analyzePublicResearchSources = createServerFn({ method: 'POST' })
       confidence:item.confidence, verification_status:item.verification_status,
       limitation_note:item.limitation_note, ai_model:model,
     }));
-    const { data: saved, error: saveError } = await context.supabase.from('custom_tool_content_analyses').insert(rows).select('id,source_search_id,platform,original_id,source_url,published_at,category,format,topic,summary,reason,supporting_excerpt,confidence,verification_status,limitation_note,created_at');
+    const { data: saved, error: saveError } = await researchClient(context.supabase).from('custom_tool_content_analyses').insert(rows).select('id,source_search_id,platform,original_id,source_url,published_at,category,format,topic,summary,reason,supporting_excerpt,confidence,verification_status,limitation_note,created_at');
     if (saveError) {
       console.error('Public research analysis persistence failed:',saveError.message);
       throw new Error('Hasil AI tidak dapat disimpan. Periksa migrasi database Custom Tools.');

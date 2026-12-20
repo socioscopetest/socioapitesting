@@ -40,26 +40,26 @@ function parseHtmlTree(html: string): HtmlNode {
     if (token.startsWith('</')) {
       const tag = token.slice(2, -1).trim().toLowerCase();
       for (let i = stack.length - 1; i > 0; i--) {
-        if (stack[i].tag === tag) { stack.length = i; break; }
+        if (stack[i]?.tag === tag) { stack.length = i; break; }
       }
       continue;
     }
     if (token.startsWith('<')) {
       const match = token.match(/^<\s*([\w:-]+)([\s\S]*?)\/?\s*>$/);
       if (!match) continue;
-      const tag = match[1].toLowerCase();
+      const tag = (match[1] ?? '').toLowerCase();
       const attrs: Record<string, string> = {};
-      const attrText = match[2];
+      const attrText = match[2] ?? '';
       const attrPattern = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/g;
       let attr: RegExpExecArray | null;
-      while ((attr = attrPattern.exec(attrText))) attrs[attr[1].toLowerCase()] = decodeHtml(attr[2] ?? attr[3] ?? attr[4] ?? '');
-      const parent = stack[stack.length - 1];
+      while ((attr = attrPattern.exec(attrText))) attrs[(attr[1] ?? '').toLowerCase()] = decodeHtml(attr[2] ?? attr[3] ?? attr[4] ?? '');
+      const parent = stack[stack.length - 1] ?? root;
       const node: HtmlNode = { tag, attrs, parent, children: [], text: '' };
       parent.children.push(node);
       if (!voidTags.has(tag) && !token.endsWith('/>')) stack.push(node);
       continue;
     }
-    stack[stack.length - 1].text += decodeHtml(token);
+    (stack[stack.length - 1] ?? root).text += decodeHtml(token);
   }
   return root;
 }
@@ -90,8 +90,8 @@ function isNewsUrl(value: string): boolean {
 function extractNativeCards(html: string, sourceUrl: string) {
   const root = parseHtmlTree(html);
   const pageTitle = descendants(root, node => node.tag === 'title')[0];
-  const storyAnchors = descendants(root, node => node.tag === 'a' && !!node.attrs.href)
-    .map(node => ({ node, url: absoluteUrl(node.attrs.href, sourceUrl), title: nodeText(node) }))
+  const storyAnchors = descendants(root, node => node.tag === 'a' && !!node.attrs['href'])
+    .map(node => ({ node, url: absoluteUrl(node.attrs['href'] ?? '', sourceUrl), title: nodeText(node) }))
     .filter(item => item.url && isNewsUrl(item.url) && item.title.length > 0);
 
   if (!storyAnchors.length) throw new Error('Decodo berhasil mengambil HTML, tetapi tautan berita Google News tidak ditemukan.');
@@ -105,13 +105,13 @@ function extractNativeCards(html: string, sourceUrl: string) {
     let selectedContainer: HtmlNode | null = null;
     let depth = 0;
     while (container && container !== root && depth < 9) {
-      const links = descendants(container, node => node.tag === 'a' && !!node.attrs.href)
-        .map(node => ({ node, url: absoluteUrl(node.attrs.href, sourceUrl), title: nodeText(node) }))
+      const links = descendants(container, node => node.tag === 'a' && !!node.attrs['href'])
+        .map(node => ({ node, url: absoluteUrl(node.attrs['href'] ?? '', sourceUrl), title: nodeText(node) }))
         .filter(link => link.url && isNewsUrl(link.url) && link.title.length > 0);
-      const moreLink = descendants(container, node => node.tag === 'a' && !!node.attrs.href)
-        .map(node => ({ url: absoluteUrl(node.attrs.href, sourceUrl), text: nodeText(node) }))
+      const moreLink = descendants(container, node => node.tag === 'a' && !!node.attrs['href'])
+        .map(node => ({ url: absoluteUrl(node.attrs['href'] ?? '', sourceUrl), text: nodeText(node) }))
         .find(link => link.url && /more coverage|full coverage|liputan lainnya|lihat .*lainnya|judul & perspektif/i.test(link.text));
-      if (links.length >= 2 && links.length <= 40 && (moreLink || container.tag === 'article' || /story|cluster|card/i.test(container.attrs.class ?? ''))) {
+      if (links.length >= 2 && links.length <= 40 && (moreLink || container.tag === 'article' || /story|cluster|card/i.test(container.attrs['class'] ?? ''))) {
         selectedContainer = container;
         break;
       }
@@ -128,14 +128,14 @@ function extractNativeCards(html: string, sourceUrl: string) {
     }
     if (!selectedContainer) continue;
 
-    const links = descendants(selectedContainer, node => node.tag === 'a' && !!node.attrs.href)
-      .map(node => ({ node, url: absoluteUrl(node.attrs.href, sourceUrl), title: nodeText(node) }))
+    const links = descendants(selectedContainer, node => node.tag === 'a' && !!node.attrs['href'])
+      .map(node => ({ node, url: absoluteUrl(node.attrs['href'] ?? '', sourceUrl), title: nodeText(node) }))
       .filter(link => link.url && isNewsUrl(link.url) && link.title.length > 0);
     if (!links.length) continue;
     const unique = links.filter((link, index) => links.findIndex(other => other.url === link.url) === index);
     unique.forEach(link => assigned.add(link.node));
-    const more = descendants(selectedContainer, node => node.tag === 'a' && !!node.attrs.href)
-      .map(node => ({ url: absoluteUrl(node.attrs.href, sourceUrl), text: nodeText(node) }))
+    const more = descendants(selectedContainer, node => node.tag === 'a' && !!node.attrs['href'])
+      .map(node => ({ url: absoluteUrl(node.attrs['href'] ?? '', sourceUrl), text: nodeText(node) }))
       .find(link => link.url && /more coverage|full coverage|liputan lainnya|lihat .*lainnya|judul & perspektif/i.test(link.text));
     const label = selectedContainer.attrs['aria-label'] ?? selectedContainer.attrs['data-title'] ?? null;
     const articles = unique.slice(0, 40).map(link => {
@@ -143,8 +143,8 @@ function extractNativeCards(html: string, sourceUrl: string) {
       const time = descendants(link.node, node => node.tag === 'time')[0];
       const publisher = descendants(link.node, node => node.tag === 'div' || node.tag === 'span')
         .map(nodeText).find(text => text.length > 1 && text.length < 100 && !text.includes(link.title)) ?? null;
-      return { title: link.title, url: link.url!, publisher, publishedAt: time?.attrs.datetime ?? null,
-        imageUrl: image ? absoluteUrl(image.attrs.src ?? image.attrs['data-src'] ?? '', sourceUrl) : null };
+      return { title: link.title, url: link.url!, publisher, publishedAt: time?.attrs['datetime'] ?? null,
+        imageUrl: image ? absoluteUrl(image.attrs['src'] ?? image.attrs['data-src'] ?? '', sourceUrl) : null };
     });
     cards.push({ order: cards.length + 1, label, moreCoverageUrl: more?.url ?? null, articles });
   }
@@ -184,6 +184,7 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
 
     for (let index = 0; index < attempts.length; index++) {
       const attempt = attempts[index];
+      if (!attempt) continue;
       let httpStatus: number | null = null;
       let payload: Record<string, any> = {};
       let target: Record<string, any> | null = null;
@@ -201,18 +202,18 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
         const responseText = await response.text();
         try { payload = JSON.parse(responseText) as Record<string, any>; }
         catch { payload = { message: responseText.slice(0, 240) }; }
-        target = Array.isArray(payload.results) ? (payload.results[0] ?? null) : null;
-        const taskId = String(payload.task_id ?? target?.task_id ?? '') || null;
+        target = Array.isArray(payload['results']) ? (payload['results'][0] ?? null) : null;
+        const taskId = String(payload['task_id'] ?? target?.['task_id'] ?? '') || null;
         if (taskId) lastTaskId = taskId;
-        const apiStatusCode = Number(payload.status_code ?? 0) || null;
-        const targetStatusCode = Number(target?.status_code ?? 0) || null;
-        const responseType = String(target?.type ?? payload.type ?? '') || null;
-        const html = typeof target?.content === 'string' ? target.content : typeof target?.html === 'string' ? target.html : '';
+        const apiStatusCode = Number(payload['status_code'] ?? 0) || null;
+        const targetStatusCode = Number(target?.['status_code'] ?? 0) || null;
+        const responseType = String(target?.['type'] ?? payload['type'] ?? '') || null;
+        const html = typeof target?.['content'] === 'string' ? target['content'] : typeof target?.['html'] === 'string' ? target['html'] : '';
 
         if (!response.ok) {
-          errorMessage = String(payload.message || payload.error || `Decodo HTTP ${response.status}`).slice(0, 300);
+          errorMessage = String(payload['message'] || payload['error'] || `Decodo HTTP ${response.status}`).slice(0, 300);
         } else if (!html || (targetStatusCode !== null && targetStatusCode >= 400) || (apiStatusCode !== null && [612, 613].includes(apiStatusCode))) {
-          errorMessage = String(payload.message ?? target?.message ?? 'Decodo tidak mengembalikan konten halaman yang dapat digunakan.').slice(0, 300);
+          errorMessage = String(payload['message'] ?? target?.['message'] ?? 'Decodo tidak mengembalikan konten halaman yang dapat digunakan.').slice(0, 300);
         } else {
           try {
             parsed = extractNativeCards(html, sourceUrl);
@@ -227,7 +228,7 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
         const logRow = {
           user_id: context.userId, edition_id: data.editionId, feed_key: data.feed,
           attempt_no: index + 1, rendering_mode: attempt.renderingMode, geo: 'id',
-          task_id: taskId, http_status: httpStatus, api_status: String(payload.status ?? '') || null,
+          task_id: taskId, http_status: httpStatus, api_status: String(payload['status'] ?? '') || null,
           api_status_code: apiStatusCode, target_status_code: targetStatusCode,
           response_type: responseType, outcome, error_message: errorMessage || null,
         };
@@ -251,19 +252,19 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
         const { error: logError } = await db.from('digest_google_news_fetch_attempts').insert({
           user_id: context.userId, edition_id: data.editionId, feed_key: data.feed,
           attempt_no: index + 1, rendering_mode: attempt.renderingMode, geo: 'id',
-          task_id: String(payload.task_id ?? target?.task_id ?? '') || null,
-          http_status: httpStatus, api_status: String(payload.status ?? '') || null,
-          api_status_code: Number(payload.status_code ?? 0) || null,
-          target_status_code: Number(target?.status_code ?? 0) || null,
-          response_type: String(target?.type ?? payload.type ?? '') || null,
+          task_id: String(payload['task_id'] ?? target?.['task_id'] ?? '') || null,
+          http_status: httpStatus, api_status: String(payload['status'] ?? '') || null,
+          api_status_code: Number(payload['status_code'] ?? 0) || null,
+          target_status_code: Number(target?.['status_code'] ?? 0) || null,
+          response_type: String(target?.['type'] ?? payload['type'] ?? '') || null,
           outcome: 'failed', error_message: errorMessage,
         });
         if (logError) throw new Error('Gagal mencatat audit percobaan Decodo: ' + logError.message);
         attemptHistory.push({
-          attemptNo: index + 1, taskId: String(payload.task_id ?? target?.task_id ?? '') || null,
-          httpStatus, apiStatusCode: Number(payload.status_code ?? 0) || null,
-          targetStatusCode: Number(target?.status_code ?? 0) || null,
-          responseType: String(target?.type ?? payload.type ?? '') || null,
+          attemptNo: index + 1, taskId: String(payload['task_id'] ?? target?.['task_id'] ?? '') || null,
+          httpStatus, apiStatusCode: Number(payload['status_code'] ?? 0) || null,
+          targetStatusCode: Number(target?.['status_code'] ?? 0) || null,
+          responseType: String(target?.['type'] ?? payload['type'] ?? '') || null,
           outcome: 'failed', renderingMode: attempt.renderingMode, geo: 'id',
         });
         lastError = errorMessage;
@@ -289,7 +290,7 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
       fetched_at: fetchedAt, status: 'success', total_cards: cards.length,
       total_articles: cards.reduce((sum, card) => sum + card.articles.length, 0),
       extraction_metadata: { provider: 'decodo_web_data_api', page_title: parsed.pageTitle ?? null,
-        status_code: result?.status_code ?? null, attempt_history: attemptHistory, article_limit_per_card: 40,
+        status_code: result?.['status_code'] ?? null, attempt_history: attemptHistory, article_limit_per_card: 40,
         extraction_limit_note: 'DOM-derived native-card extraction; no AI clustering and no four-source cap.' },
     }).select('id').single();
     if (snapshotError || !snapshot) throw new Error('Gagal menyimpan snapshot Google News: ' + (snapshotError?.message ?? 'unknown'));
@@ -311,5 +312,5 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
     }
     return { snapshotId: snapshot.id, feed: data.feed, cardCount: cards.length,
       articleCount: cards.reduce((sum, card) => sum + card.articles.length, 0), fetchedAt,
-      provider: 'decodo_web_data_api', statusCode: result?.status_code ?? null, attempts: attemptHistory };
+      provider: 'decodo_web_data_api', statusCode: result?.['status_code'] ?? null, attempts: attemptHistory };
   });

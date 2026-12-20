@@ -11,3 +11,4 @@
 - [x] Implement secure SocioAPI proxy and store private credential.
 - [x] Verify null metrics, error handling, empty billing, filter, JSON inspection, and desktop/mobile layout.
 - [x] Verify successful live results, billing refresh, and live pagination after whitelist configuration. TikTok post search returned HTTP 200 with 7,292 results across 730 pages; page 2 showed 10 different posts. Actual profile search returned one profile. Empty search handled successfully. Fractional credit_used and latency units matched real responses. Tested as a temporary user.
+- [ ] Unify all pages with the Dashboard sidebar and verify current-menu highlighting and cross-page platform navigation.

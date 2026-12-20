@@ -160,6 +160,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api-testing'
     | '/custom-tools'
+    | '/custom-tools-research'
     | '/daily-digest'
     | '/digest-apify'
     | '/digest-builder'

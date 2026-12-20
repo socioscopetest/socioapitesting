@@ -61,7 +61,7 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
 
     const topicIds = (existingTopics ?? []).map((row: any) => row.id);
     const { data: linkedRows, error: linkedError } = topicIds.length
-      ? await db.from('digest_topic_sources').select('article_id').in('topic_id', topicIds)
+      ? await db.from('digest_topic_sources').select('article_id').eq('user_id', userId).in('topic_id', topicIds)
       : { data: [], error: null };
     if (linkedError) throw new Error('Sumber yang sudah ditautkan tidak dapat dibaca.');
 

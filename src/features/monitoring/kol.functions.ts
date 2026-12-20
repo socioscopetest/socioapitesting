@@ -71,3 +71,11 @@ export const evaluateAndSaveKolCandidates = createServerFn({method:'POST'})
   }
   return {ok:true,evaluated_count:evaluations.length,saved_count:rows.length,passed_count:evaluations.filter(x=>x.passed).length,results:evaluations};
  });
+
+export const loadKolCandidates = createServerFn({method:'GET'})
+ .middleware([requireSupabaseAuth])
+ .handler(async({context})=>{
+  const {data,error}=await dbOf(context.supabase).from('custom_tool_kol_candidates').select('*').eq('user_id',context.userId).order('updated_at',{ascending:false}).limit(500);
+  if(error)throw new Error('Database kandidat KOL gagal dimuat: '+error.message);
+  return {candidates:data??[]};
+ });

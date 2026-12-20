@@ -9,8 +9,11 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  const stats=record(item['metrics']);const user=record(item['user']);const owner=record(item['owner']);const author=record(item['author']);const profile=record(item['profile']);
  const followers=num(pick(item,['followers','follower_count','subscriber_count','subscribers'])??pick(stats,['followers','follower_count','subscriber_count'])??pick(user,['followers','follower_count'])??pick(profile,['followers','follower_count']));
  const following=num(pick(item,['following','following_count'])??pick(stats,['following','following_count'])??pick(user,['following','following_count']));
- const likes=num(pick(item,['avg_likes','average_likes','likes_avg'])??pick(stats,['avg_likes','average_likes'])??pick(item,['likes','like_count','favorite_count','favorites']));
- const comments=num(pick(item,['avg_comments','average_comments','comments_avg'])??pick(stats,['avg_comments','average_comments'])??pick(item,['comments','comment_count']));
+ const postItems=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
+ const postLikes=postItems.map(v=>num(pick(record(v),['likes','like_count','favorite_count']))).filter((v):v is number=>v!==null);
+ const likes=num(pick(item,['avg_likes','average_likes','likes_avg'])??pick(stats,['avg_likes','average_likes']))??(postLikes.length?postLikes.reduce((a,b)=>a+b,0)/postLikes.length:null);
+ const postComments=postItems.map(v=>num(pick(record(v),['comments','comment_count']))).filter((v):v is number=>v!==null);
+ const comments=num(pick(item,['avg_comments','average_comments','comments_avg'])??pick(stats,['avg_comments','average_comments']))??(postComments.length?postComments.reduce((a,b)=>a+b,0)/postComments.length:null);
  const views=num(pick(item,['views','view_count','video_views'])??pick(stats,['views','view_count']));
  const posts=num(pick(item,['posts_count','post_count','event_count','video_count','videos'])??pick(stats,['posts_count','post_count','video_count']));
  const explicitEr=num(pick(item,['engagement_rate','engagementRate'])??pick(stats,['engagement_rate','engagementRate']));
@@ -22,16 +25,19 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  const url=pick(item,['profile_url','url','external_url','channel_url'])??pick(profile,['url']);
  const avatar=pick(item,['avatar','avatar_url','profile_picture','thumbnail'])??pick(user,['avatar','profile_picture']);
  const accountType=String(pick(item,['account_type','category','type'])??'')||null;
- const missing:string[]=[];if(followers===null)missing.push('followers');if(likes===null)missing.push('likes');if(comments===null)missing.push('comments');if(posts===null)missing.push('post_count');if(last===null)missing.push('last_active_at');
+ const originality=pick(item,['is_original','original_content','is_original_content']);
+ const isOriginal=typeof originality==='boolean'?originality:typeof originality==='string'?['true','original','yes'].includes(originality.toLowerCase()):null;
+ const missing:string[]=[];if(filter.require_original_content&&isOriginal===null)missing.push('originality');if(followers===null)missing.push('followers');if(likes===null)missing.push('likes');if(comments===null)missing.push('comments');if(posts===null)missing.push('post_count');if(last===null)missing.push('last_active_at');
  const reasons:string[]=[];let failed=false;let weak=false;
- const check=(label:string,value:number|null,min:number,field:string)=>{if(value===null){reasons.push(label+': data tidak tersedia dari SocioAPI.');return;}if(value<min){failed=true;reasons.push(label+': '+value+' di bawah minimum '+min+'.');}else reasons.push(label+': memenuhi ('+value+' ≥ '+min+').');};
- check('Followers',followers,filter.min_followers,'followers');
- check('Rata-rata likes',likes,filter.min_avg_likes,'likes');
- check('Rata-rata komentar',comments,filter.min_avg_comments,'comments');
- if(platform==='tiktok'||platform==='youtube')check('Views',views,filter.min_views,'views');
+ const check=(label:string,value:number|null,min:number)=>{if(value===null){reasons.push(label+': data tidak tersedia dari SocioAPI.');return;}if(value<min){failed=true;reasons.push(label+': '+value+' di bawah minimum '+min+'.');}else reasons.push(label+': memenuhi ('+value+' ≥ '+min+').');};
+ check('Followers',followers,filter.min_followers);
+ check('Rata-rata likes',likes,filter.min_avg_likes);
+ check('Rata-rata komentar',comments,filter.min_avg_comments);
+ if(platform==='tiktok'||platform==='youtube')check('Views',views,filter.min_views);
  if(er===null){reasons.push('Engagement rate: tidak dapat dihitung karena metrik interaksi/followers tidak lengkap.');}else if(er<filter.min_engagement_rate){failed=true;reasons.push('Engagement rate: '+er.toFixed(2)+'% di bawah minimum '+filter.min_engagement_rate+'%.');}else reasons.push('Engagement rate: memenuhi ('+er.toFixed(2)+'%).');
- check('Jumlah konten',posts,filter.min_posts,'post_count');
+ check('Jumlah konten',posts,filter.min_posts);
  if(last){const age=(now.getTime()-new Date(last).getTime())/86400000;if(filter.active_within_days>0&&age>filter.active_within_days){failed=true;reasons.push('Aktivitas terakhir '+Math.floor(age)+' hari lalu, melewati batas '+filter.active_within_days+' hari.');}else reasons.push('Aktivitas akun masih dalam rentang yang ditentukan.');}
+ if(filter.require_original_content){if(isOriginal===false){failed=true;reasons.push('Konten orisinal: profil tidak memenuhi persyaratan konten orisinal.');}else if(isOriginal===true)reasons.push('Konten orisinal: indikator SocioAPI menyatakan orisinal.');else reasons.push('Konten orisinal: indikator tidak tersedia dari SocioAPI.');}
  if(accountType&&filter.excluded_account_types.some(x=>accountType.toLowerCase().includes(x.toLowerCase()))){failed=true;reasons.push('Jenis akun "'+accountType+'" termasuk pengecualian.');}
  if(followers!==null&&followers>=filter.min_followers&&er!==null&&er<filter.min_engagement_rate)weak=true;
  if(!accountKey){missing.push('account_identifier');reasons.push('Identitas akun tidak tersedia; profil tidak dapat disimpan sebagai kandidat.');}

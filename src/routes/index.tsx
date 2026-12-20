@@ -335,7 +335,7 @@ function Index() {
   if (authLoading || (userId !== null && themeLoading)) return <div className="flex min-h-screen items-center justify-center bg-background"><div className="flex flex-col items-center gap-3 text-muted-foreground"><Loader2 className="animate-spin text-primary" size={28} /><p className="text-sm">Memeriksa sesi akun…</p></div></div>;
   if (!user) return <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
     <AuthDialog open={true} onOpenChange={() => setAuthOpen(true)} user={user} />
-  </div>
+  </div>;
   const activeSidebarKey = getDashboardSidebarKey({ platform, action, coreBroadcastMode, statusCheckMode });
 
   return <div className="min-h-screen">

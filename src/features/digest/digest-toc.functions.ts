@@ -31,6 +31,10 @@ function slug(value: string): string {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 140);
 }
 
+function publisherKey(value: string): string {
+  return value.toLowerCase().replace(/\\.(co\\.id|com|id)$/g, '').replace(/com$/g, '').replace(/[^a-z0-9]/g, '');
+}
+
 export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ editionId: z.string().uuid() }).parse(input))
@@ -82,9 +86,9 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
     const registryRows = registry ?? [];
     const normalizedArticles = (articles ?? []).map((article: any) => {
       const domain = String(article.domain ?? '').toLowerCase().replace(/^www\./, '');
-      const publisher = String(article.publisher ?? '').trim().toLowerCase();
+      const publisher = publisherKey(String(article.publisher ?? '').trim());
       const match = registryRows.find((row: any) => domain && (domain === row.domain || domain.endsWith('.' + row.domain)))
-        ?? registryRows.find((row: any) => publisher && String(row.publisher_name ?? '').trim().toLowerCase() === publisher);
+        ?? registryRows.find((row: any) => publisher && publisherKey(String(row.publisher_name ?? '')) === publisher);
       const tier = match?.credibility_tier ?? article.credibility_tier ?? 'unverified';
       return { ...article, credibility_tier: tier, domain_registry_id: match?.id ?? null };
     });

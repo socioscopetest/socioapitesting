@@ -104,6 +104,10 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
       }
     }
 
+    if (!normalizedArticles.some((article: any) => article.credibility_tier === 'tier_1')) {
+      throw new Error('Belum ada sumber Tier 1 yang cocok dengan Master Sumber. Periksa domain atau nama media pada bahan Step 1/Step 2 sebelum menyusun TOC.');
+    }
+
     const articlePayload = normalizedArticles.map((article: any) => ({
       id: article.id,
       title: String(article.title ?? '').slice(0, 1000),

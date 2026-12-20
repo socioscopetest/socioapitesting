@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bold, Check, ChevronDown, ChevronRight, FileDown, Heading1, Heading2, Italic, Link2, Loader2, Printer, RefreshCw, Underline } from 'lucide-react';
+import { AlertTriangle, Bold, Check, ChevronDown, ChevronRight, Heading1, Heading2, Italic, Link2, List, Loader2, Printer, RefreshCw, Underline } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getDigestFinalDocument, saveDigestFinalDocument } from '@/features/digest/digest-final-document.functions';
 
@@ -56,7 +56,7 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
 
   useEffect(() => {
     if (documentRow && !loading && editorRef.current) editorRef.current.innerHTML = contentHtml;
-  }, [documentRow?.id, loading]);
+  }, [documentRow?.id, documentRow?.content_html, loading]);
 
   const save = useCallback(async () => {
     if (!documentRow || !dirty || sourceChanged) return;
@@ -165,12 +165,12 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
               <button className="rounded p-1 text-muted-foreground hover:bg-muted" onClick={() => setExpanded(current => current.includes(category.id) ? current.filter(id => id !== category.id) : [...current, category.id])} aria-label="Buka/tutup kategori">
                 {expanded.includes(category.id) ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}
               </button>
-              <input aria-label="Nama kategori pada daftar isi" className="min-w-0 flex-1 rounded px-1 py-1 text-sm font-semibold hover:bg-muted focus:bg-muted focus:outline-none" value={category.label} onChange={event => updateTocLabel(category.id, null, event.target.value)}/>
+              <input aria-label="Nama kategori pada daftar isi" className="min-w-0 flex-1 rounded px-1 py-1 text-sm font-semibold hover:bg-muted focus:bg-muted focus:outline-none" value={category.label} disabled={sourceChanged} onChange={event => updateTocLabel(category.id, null, event.target.value)}/>
               <button className="rounded p-1 text-muted-foreground hover:bg-muted" onClick={() => jumpTo(`category-${category.id}`)} aria-label="Menuju kategori"><ChevronRight className="h-4 w-4"/></button>
             </div>
             {expanded.includes(category.id) && <div className="ml-7 mt-1 space-y-1 border-l pl-2">
               {category.topics.map(topic => <div key={topic.id} className="flex items-center gap-1">
-                <input aria-label="Nama topik pada daftar isi" className="min-w-0 flex-1 rounded px-1 py-1 text-xs hover:bg-muted focus:bg-muted focus:outline-none" value={topic.label} onChange={event => updateTocLabel(category.id, topic.id, event.target.value)}/>
+                <input aria-label="Nama topik pada daftar isi" className="min-w-0 flex-1 rounded px-1 py-1 text-xs hover:bg-muted focus:bg-muted focus:outline-none" value={topic.label} disabled={sourceChanged} onChange={event => updateTocLabel(category.id, topic.id, event.target.value)}/>
                 <button className="rounded p-1 text-muted-foreground hover:bg-muted" onClick={() => jumpTo(`topic-${topic.id}`)} aria-label="Menuju topik"><ChevronRight className="h-3 w-3"/></button>
               </div>)}
             </div>}
@@ -188,13 +188,14 @@ export function DigestFinalEditor({ editionId }: { editionId: string }) {
           <Button size="icon" variant="ghost" aria-label="Heading 1" onClick={() => format('formatBlock', 'H1')}><Heading1 className="h-4 w-4"/></Button>
           <Button size="icon" variant="ghost" aria-label="Heading 2" onClick={() => format('formatBlock', 'H2')}><Heading2 className="h-4 w-4"/></Button>
           <Button size="icon" variant="ghost" aria-label="Insert link" onClick={() => { const url = window.prompt('Masukkan URL HTTPS'); if (url && /^https:\/\//i.test(url)) format('createLink', url); }}><Link2 className="h-4 w-4"/></Button>
-          <Button size="icon" variant="ghost" aria-label="Bullet list" onClick={() => format('insertUnorderedList')}><FileDown className="h-4 w-4"/></Button>
+          <Button size="icon" variant="ghost" aria-label="Bullet list" onClick={() => format('insertUnorderedList')}><List className="h-4 w-4"/></Button>
         </div>
-        <input value={title} onChange={event => { const nextTitle = event.target.value; setTitle(nextTitle); const heading = editorRef.current?.querySelector<HTMLElement>('#digest-title'); if (heading) heading.textContent = nextTitle; if (editorRef.current) setContentHtml(editorRef.current.innerHTML); setDirty(true); }} aria-label="Judul dokumen" className="digest-final-title mx-8 mt-6 w-[calc(100%-4rem)] border-b bg-transparent pb-3 text-2xl font-bold tracking-tight focus:outline-none"/>
+        <input value={title} disabled={sourceChanged} onChange={event => { const nextTitle = event.target.value; setTitle(nextTitle); const heading = editorRef.current?.querySelector<HTMLElement>('#digest-title'); if (heading) heading.textContent = nextTitle; if (editorRef.current) setContentHtml(editorRef.current.innerHTML); setDirty(true); }} aria-label="Judul dokumen" className="digest-final-title mx-8 mt-6 w-[calc(100%-4rem)] border-b bg-transparent pb-3 text-2xl font-bold tracking-tight focus:outline-none"/>
         <div
           ref={editorRef}
-          contentEditable
+          contentEditable={!sourceChanged}
           suppressContentEditableWarning
+          onPaste={event => { event.preventDefault(); const text = event.clipboardData.getData('text/plain'); document.execCommand('insertText', false, text); }}
           onInput={event => { setContentHtml(event.currentTarget.innerHTML); setDirty(true); }}
           className="digest-final-print-content digest-final-content min-h-[70vh] px-8 py-6 text-sm leading-7 outline-none"
           aria-label="Isi dokumen Digest yang dapat diedit"

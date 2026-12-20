@@ -378,7 +378,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
         published_at: extracted.publishedAt || article.published_at,
         image_url: extracted.imageUrl || null,
         body_text: extracted.content,
-        credibility_tier: matched?.credibility_tier ?? article.credibility_tier,
+        credibility_tier: matched?.credibility_tier ?? 'unverified',
         domain_registry_id: matched?.id ?? null,
         updated_at: new Date().toISOString(),
       }).eq('id', article.id);

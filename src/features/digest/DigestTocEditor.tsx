@@ -251,6 +251,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
       edition_id: editionId, user_id: auth.user?.id, entity_type: type, entity_key: key,
     }, { onConflict: 'edition_id,user_id,entity_type,entity_key' });
     if (insertError) throw insertError;
+    setExcluded(current => new Set([...current, type + ':' + key]));
   }
 
   async function applySuggestions() {
@@ -385,6 +386,7 @@ export function DigestTocEditor({ editionId, onChanged, onConfirmed }: {
         source_role: 'supporting', sort_order: topic.sources.length + 1,
       }, { onConflict: 'topic_id,article_id' });
       if (insertError) throw insertError;
+      setExcluded(current => { const next = new Set(current); next.delete('article:' + articleId); return next; });
       setSourceChoices(current => ({ ...current, [topic.id]: '' }));
       await load(); await onChanged();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Gagal menambahkan sumber.'); }

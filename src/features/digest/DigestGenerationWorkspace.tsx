@@ -22,9 +22,10 @@ type Version = {
 };
 const words = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
 
-export function DigestGenerationWorkspace({ editionId, onContinue }: {
+export function DigestGenerationWorkspace({ editionId, onContinue, onStatusChange }: {
   editionId: string;
   onContinue: () => void;
+  onStatusChange?: (status: 'confirmed' | 'ready') => void;
 }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -45,8 +46,9 @@ export function DigestGenerationWorkspace({ editionId, onContinue }: {
   const selectedVersion = versions.find(version => version.id === selectedVersionId) ?? null;
   const selectedCategory = categories.find(category => category.id === selectedTopic?.category_id);
   const completedCount = topics.filter(topic => {
-    const topicVersions = versions.filter(version => version.topic_id === topic.id);
-    return topicVersions.some(version => version.status === 'approved');
+    const latest = versions.filter(version => version.topic_id === topic.id)
+      .sort((a,b) => b.version_number-a.version_number)[0];
+    return latest?.status === 'approved';
   }).length;
   const readyToContinue = topics.length > 0 && completedCount === topics.length;
 
@@ -112,6 +114,7 @@ export function DigestGenerationWorkspace({ editionId, onContinue }: {
       const result = await generateDigestTopic({ data: {
         editionId, topicId: topic.id, feedback: feedback.trim() || undefined,
       } });
+      onStatusChange?.('confirmed');
       await load(topic.id, result.version.id);
       setNotice('Versi AI #' + result.version.version_number + ' berhasil dibuat. Naskah lama tidak ditimpa; periksa hasilnya sebelum diterapkan atau disetujui.');
     } catch (cause) {
@@ -144,6 +147,11 @@ export function DigestGenerationWorkspace({ editionId, onContinue }: {
       setTopics(current => current.map(topic => topic.id === selectedTopic.id
         ? { ...topic, summary, insight, editorial_status: 'edited' }
         : topic));
+      if (selectedVersion?.status === 'approved') {
+        await db.from('digest_editions').update({ status: 'confirmed', generated_at: null, updated_at: now })
+          .eq('id', editionId).eq('user_id', auth.user.id);
+        onStatusChange?.('confirmed');
+      }
       setNotice('Perubahan manual tersimpan. Versi sebelumnya tetap tersedia dan perlu disetujui kembali jika sudah diubah.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Perubahan gagal disimpan.');
@@ -166,7 +174,27 @@ export function DigestGenerationWorkspace({ editionId, onContinue }: {
         summary, insight, status: 'approved', approved_at: now,
       }).eq('id', selectedVersion.id).eq('topic_id', selectedTopic.id).eq('user_id', auth.user.id);
       if (versionError) throw versionError;
-      setNotice('Topik disetujui. Hasil ini akan diteruskan ke Step 5.');
+      const { data: currentVersions, error: currentVersionsError } = await db.from('digest_generation_versions')
+        .select('topic_id,version_number,status').eq('edition_id', editionId).eq('user_id', auth.user.id)
+        .order('version_number', { ascending: false });
+      if (currentVersionsError) throw currentVersionsError;
+      const latestByTopic = new Map<string, any>();
+      for (const version of currentVersions ?? []) if (!latestByTopic.has(version.topic_id)) latestByTopic.set(version.topic_id, version);
+      const allApproved = topics.length > 0 && topics.every(topic => latestByTopic.get(topic.id)?.status === 'approved');
+      if (allApproved) {
+        const { error: editionError } = await db.from('digest_editions').update({
+          status: 'ready', generated_at: now, updated_at: now,
+        }).eq('id', editionId).eq('user_id', auth.user.id);
+        if (editionError) throw editionError;
+        onStatusChange?.('ready');
+      } else {
+        const { error: editionError } = await db.from('digest_editions').update({
+          status: 'confirmed', generated_at: null, updated_at: now,
+        }).eq('id', editionId).eq('user_id', auth.user.id);
+        if (editionError) throw editionError;
+        onStatusChange?.('confirmed');
+      }
+      setNotice(allApproved ? 'Semua topik sudah disetujui. Step 5 sekarang dapat dibuka.' : 'Topik disetujui. Lanjutkan meninjau topik lainnya.');
       await load(selectedTopic.id, selectedVersion.id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Persetujuan gagal disimpan.');

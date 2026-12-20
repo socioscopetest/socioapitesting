@@ -2,7 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { getRouteSidebarKey, isSidebarItemActive, PRIMARY_SIDEBAR_ITEMS } from '@/lib/sidebar-navigation';
 import {
-  Activity, Bookmark, Wrench, FlaskConical, FileText, Database, Globe2, Music2,
+  Activity, FileText, Globe2, Music2,
   Instagram, Facebook, Youtube, AtSign, Newspaper, Radio, CircleHelp, UserRound, Coins,
 } from 'lucide-react';
 

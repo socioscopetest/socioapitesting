@@ -88,7 +88,6 @@ export interface FileRoutesByFullPath {
   '/api-testing': typeof ApiTestingRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
-  '/custom-tools-research': typeof CustomToolsResearchRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -117,6 +116,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/api-testing': typeof ApiTestingRoute
   '/custom-tools': typeof CustomToolsRoute
+  '/custom-tools-research': typeof CustomToolsResearchRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -146,6 +146,7 @@ export interface FileRouteTypes {
     | '/'
     | '/api-testing'
     | '/custom-tools'
+    | '/custom-tools-research'
     | '/daily-digest'
     | '/digest-apify'
     | '/digest-builder'

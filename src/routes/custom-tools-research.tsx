@@ -69,7 +69,10 @@ function CustomToolsResearchPage() {
       if (!accountFile) throw new Error('Pilih file CSV atau TXT berisi daftar akun terlebih dahulu.');
       if (/\.xlsx?$/i.test(accountFile.name)) throw new Error('File Excel belum dapat diproses pada versi ini. Simpan sebagai CSV UTF-8, lalu unggah kembali.');
       const raw = await accountFile.text();
-      return [...new Set(raw.split(/[\r\n,;\t]+/).map(value => value.trim().replace(/^["']|["']$/g, '').replace(/^@/, '')).filter(value => value && !/^(username|user_name|akun|profile)$/i.test(value)))].slice(0, 100);
+      return [...new Set(raw.split(/\r?\n/).map(line => {
+        const firstCell = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)[0] ?? '';
+        return firstCell.trim().replace(/^"|"$/g, '').replace(/^@/, '');
+      }).filter(value => value && !/^(username|user_name|akun|profile)$/i.test(value)))].slice(0, 100);
     }
     return [...new Set(query.split(/[\r\n,;]+/).map(value => value.trim()).filter(Boolean))].slice(0, 100);
   }
@@ -120,7 +123,10 @@ function CustomToolsResearchPage() {
             if (isUrl) {
               try { const parsed = new URL(value); username = parsed.pathname.split('/').filter(Boolean).find(part => part.startsWith('@'))?.slice(1) ?? parsed.pathname.split('/').filter(Boolean).at(-1) ?? value; } catch { username = value; }
             }
-            params = { platform, username: username.replace(/^@/, ''), page: '1', size: '20' };
+            const isHandle = /^@/.test(value) || isUrl || !/\s/.test(value);
+            params = isHandle
+              ? { platform, username: username.replace(/^@/, ''), page: '1', size: '20' }
+              : { platform, name: username, page: '1', size: '20' };
           } else {
             const keyword = method === 'hashtag' ? (value.startsWith('#') ? value : '#'+value) : value;
             params = { keyword, event_type: 'post', page: '1' };
@@ -154,7 +160,7 @@ function CustomToolsResearchPage() {
   return <div className="min-h-screen"><AppSidebar /><div className="app-main">
     <header className="topbar"><div className="flex items-center gap-2 text-xs"><Link to="/custom-tools" className="text-muted-foreground hover:text-foreground">Custom Tools</Link><span>/</span><span className="font-semibold">Riset Media Sosial</span></div><Button variant="outline" size="sm" onClick={() => setShowSettings(value => !value)}>Pengaturan isu & pengecualian</Button></header>
     <main className="dashboard mx-auto w-full max-w-7xl px-5 py-8 md:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">SocioAPI · Public Social Research</p><h1 className="mt-2 text-3xl font-extrabold">Riset & Pemantauan Media Sosial</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Temukan profil dan unggahan publik terkait pemerintahan, kebijakan negara, ekonomi nasional, dan politik Indonesia.</p></div><Link to="/custom-tools" className="inline-flex items-center gap-2 text-sm text-primary"><ArrowLeft size={15}/>Kembali ke Custom Tools</Link></div>
+      <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">SocioAPI · Riset Media Sosial</p><h1 className="mt-2 text-3xl font-extrabold">Riset & Pemantauan Media Sosial</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Temukan profil dan unggahan publik terkait pemerintahan, kebijakan negara, ekonomi nasional, dan politik Indonesia.</p></div><Link to="/custom-tools" className="inline-flex items-center gap-2 text-sm text-primary"><ArrowLeft size={15}/>Kembali ke Custom Tools</Link></div>
       <section className="mt-7 rounded-xl border border-border bg-card p-5">
         <h2 className="text-base font-bold">1. Pilih metode pencarian</h2><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{methodOptions.map(option => { const Icon=methodIcon(option.id); return <button key={option.id} type="button" onClick={() => setMethod(option.id)} className={`rounded-lg border p-3 text-left transition-colors ${method===option.id?'border-primary bg-primary/5':'border-border hover:border-primary/50'}`}><Icon size={18} className="text-primary"/><span className="mt-2 block text-xs font-semibold">{option.label}</span><span className="mt-1 block text-[10px] leading-relaxed text-muted-foreground">{option.description}</span></button>; })}</div>
         <div className="mt-6"><h3 className="text-sm font-semibold">2. Pilih platform</h3><p className="mt-1 text-xs text-muted-foreground">Pilih satu atau beberapa platform untuk pencarian yang sama.</p><div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{platformOptions.map(platform => <label key={platform.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-3 text-sm"><input type="checkbox" checked={platforms.includes(platform.id)} onChange={() => togglePlatform(platform.id)} className="h-4 w-4 accent-primary"/>{platform.label}</label>)}</div></div>

@@ -51,12 +51,13 @@ export const generateDigestTopic = createServerFn({ method: 'POST' })
 
     const sources = (links ?? []).map((link: any) => link.digest_articles).filter(Boolean);
     if (!sources.length) throw new Error('Topik ini belum memiliki sumber berita.');
-    if (!sources.some((source: any) => source.credibility_tier === 'tier_1')) {
-      throw new Error('Topik ini wajib memiliki minimal satu sumber Tier 1 sebelum AI dijalankan.');
-    }
-    const usableSources = sources.filter((source: any) => typeof source.body_text === 'string' && source.body_text.trim().length >= 250);
-    if (!usableSources.length) {
-      throw new Error('Isi artikel belum memadai. Ambil isi berita dari minimal satu sumber (minimal 250 karakter) terlebih dahulu.');
+    const hasUsableTier1 = sources.some((source: any) =>
+      source.credibility_tier === 'tier_1'
+      && typeof source.body_text === 'string'
+      && source.body_text.trim().length >= 250
+    );
+    if (!hasUsableTier1) {
+      throw new Error('Minimal satu sumber Tier 1 harus memiliki isi artikel sekurang-kurangnya 250 karakter sebelum AI dijalankan.');
     }
 
     const sourcePayload = sources.map((source: any) => ({

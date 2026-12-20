@@ -91,18 +91,23 @@ export const generateDigestTocSuggestions = createServerFn({ method: 'POST' })
         ?? registryRows.find((row: any) => row.scope === 'national' && publisher && publisherKey(String(row.publisher_name ?? '')) === publisher)
         ?? registryRows.find((row: any) => row.scope === 'national' && article.domain_registry_id && row.id === article.domain_registry_id);
       const tier = match?.credibility_tier ?? 'unverified';
-      return { ...article, credibility_tier: tier, domain_registry_id: match?.id ?? null };
+      return {
+        ...article,
+        storedCredibilityTier: article.credibility_tier,
+        storedDomainRegistryId: article.domain_registry_id,
+        credibility_tier: tier,
+        domain_registry_id: match?.id ?? null,
+      };
     });
 
-    // Resolve Tier 1 from the maintained publisher/domain registry, including Google News publisher labels.
+    // Resolve credibility only from active national registry rows, including Google News publisher labels.
     for (const article of normalizedArticles) {
-      const match = registryRows.find((row: any) => row.id === article.domain_registry_id);
-      if (match && article.credibility_tier === 'tier_1' && article.domain_registry_id) {
+      if (article.storedCredibilityTier !== article.credibility_tier || article.storedDomainRegistryId !== article.domain_registry_id) {
         const { error: tierUpdateError } = await db.from('digest_articles').update({
-          credibility_tier: 'tier_1',
+          credibility_tier: article.credibility_tier,
           domain_registry_id: article.domain_registry_id,
         }).eq('id', article.id).eq('user_id', userId);
-        if (tierUpdateError) throw new Error('Gagal memperbarui klasifikasi Tier 1: ' + tierUpdateError.message);
+        if (tierUpdateError) throw new Error('Gagal memperbarui klasifikasi kredibilitas sumber: ' + tierUpdateError.message);
       }
     }
 

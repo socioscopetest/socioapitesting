@@ -1,11 +1,12 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { useEffect } from 'react';
-import { Activity, FileText, CircleHelp, UserRound, Coins, Newspaper } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Activity, FileText, CircleHelp, UserRound, Coins, Newspaper, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { getRouteSidebarKey, isSidebarItemActive, PRIMARY_SIDEBAR_ITEMS, DAILY_DIGEST_ITEMS } from '@/lib/sidebar-navigation';
 import { Button } from '@/components/ui/button';
 import { SidebarPlatformMenu } from '@/components/sidebar-platform-menu';
 import { useSidebarSelection, type SidebarSelection } from '@/components/sidebar-selection';
 import type { Platform, Action } from '@/features/monitoring/data';
+import { supabase } from '@/integrations/supabase/client';
 
 type AppSidebarProps = {
   credits?: number | null; creditTitle?: string; activeKey?: string;
@@ -16,6 +17,7 @@ type AppSidebarProps = {
 
 export function AppSidebar({ credits, creditTitle, activeKey, selection, loading = false, statusLoading = false, onChangeMode, onBroadcast, onStatus, onHelp, onAccount }: AppSidebarProps) {
   const pathname = useRouterState({ select: state => state.location.pathname });
+  const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
   const remembered = useSidebarSelection();
   const { setSelection, setCredits, setCreditTitle } = remembered;
@@ -29,6 +31,42 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
   useEffect(() => {
     if (hasSelection) setSelection({ platform: selectedPlatform, action: selectedAction, coreBroadcastMode: selectedBroadcast, statusCheckMode: selectedStatus });
   }, [hasSelection, selectedPlatform, selectedAction, selectedBroadcast, selectedStatus, setSelection]);
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(async ({ data }) => {
+      const userId = data.user?.id;
+      if (!userId) return;
+      const { data: profile, error } = await supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle();
+      if (!active) return;
+      if (error) { console.warn('Sidebar preference could not be loaded:', error.message); return; }
+      const preferences = profile?.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences)
+        ? profile.preferences as Record<string, unknown> : {};
+      setCollapsed(preferences['sidebar_collapsed'] === true);
+    }).catch(error => console.warn('Sidebar preference could not be loaded:', error));
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+    return () => document.documentElement.classList.remove('sidebar-collapsed');
+  }, [collapsed]);
+
+  async function toggleSidebar() {
+    const next = !collapsed;
+    setCollapsed(next);
+    const { data: auth } = await supabase.auth.getUser();
+    const userId = auth.user?.id;
+    if (!userId) return;
+    const { data: profile, error: readError } = await supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle();
+    if (readError) { console.warn('Sidebar preference could not be read:', readError.message); return; }
+    const preferences = profile?.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences)
+      ? profile.preferences as Record<string, unknown> : {};
+    const { error } = await supabase.from('profiles').update({
+      preferences: { ...preferences, sidebar_collapsed: next },
+      updated_at: new Date().toISOString(),
+    }).eq('id', userId);
+    if (error) console.warn('Sidebar preference could not be saved:', error.message);
+  }
+
   useEffect(() => {
     if (credits !== undefined) setCredits(credits);
     if (creditTitle !== undefined) setCreditTitle(creditTitle);

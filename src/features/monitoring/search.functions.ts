@@ -84,6 +84,10 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
 
     if (data.platform === 'news' && data.action !== 'search_post') throw new Error('News hanya mendukung Search Articles.');
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');
+    const { assertIntegrationEnabled, startRequestActivity, finishRequestActivity } = await import('./integration-registry.server');
+    const db = context.supabase as any;
+    await assertIntegrationEnabled(db, context.userId, 'socioapi');
+    const requestActivity = await startRequestActivity(db, context.userId, 'socioapi', `${data.platform}.${data.action}`, { platform: data.platform, action: data.action });
     const { detectOutboundIP } = await import('./outbound.server');
     const outbound_ip = await detectOutboundIP();
     const persist = async (status: number, rawPayload: Record<string, unknown>) => {
@@ -110,6 +114,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     if (!key) {
       const payload = { status: 'error', status_code: 503, message: 'SocioAPI belum dikonfigurasi di server.' };
       const saved = await persist(503, payload);
+      await finishRequestActivity(db, context.userId, requestActivity, { status: 'failed', httpStatus: 503, errorCode: 'SOCIOAPI_NOT_CONFIGURED', errorMessage: String(payload.message) });
       return { http_status: 503, outbound_ip, payloadJSON: JSON.stringify(payload), synced_search_id: saved.id, sync_error: saved.error };
     }
     const url = buildSearchUrl(process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com', data.platform, data.action, data.params);
@@ -120,6 +125,17 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
       const payload = asRecord(redactSensitive(raw));
       const payloadJSON = JSON.stringify(payload);
       const saved = await persist(response.status, raw);
+      const charged = creditsUsed({ http_status: response.status, payload });
+      const resultCount = getItems(payload).length;
+      const failed = !response.ok || payload['status'] === 'error';
+      await finishRequestActivity(db, context.userId, requestActivity, {
+        status: failed ? 'failed' : 'completed',
+        httpStatus: response.status,
+        creditsUsed: charged,
+        resultCount: failed ? 0 : resultCount,
+        errorCode: failed ? String(payload['code'] ?? 'SOCIOAPI_HTTP_ERROR') : null,
+        errorMessage: failed ? safeErrorMessage(payload, response.status) : null,
+      });
       return { http_status: response.status, outbound_ip, payloadJSON, synced_search_id: saved.id, sync_error: saved.error };
     } catch (cause) {
       const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
@@ -132,6 +148,12 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
         code: timedOut ? 'SOCIOAPI_TIMEOUT' : 'SOCIOAPI_NETWORK_ERROR',
       };
       const saved = await persist(status, payload);
+      await finishRequestActivity(db, context.userId, requestActivity, {
+        status: timedOut ? 'timeout' : 'failed',
+        httpStatus: status,
+        errorCode: timedOut ? 'SOCIOAPI_TIMEOUT' : 'SOCIOAPI_NETWORK_ERROR',
+        errorMessage: String(payload.message),
+      });
       return { http_status: status, outbound_ip, payloadJSON: JSON.stringify(payload), synced_search_id: saved.id, sync_error: saved.error };
     }
   });

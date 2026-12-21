@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Activity, RefreshCw, Coins, Database, Globe2, CheckCircle2, Loader2, ExternalLink, Zap, Wifi, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, RefreshCw, Coins, Database, Globe2, CircleAlert, Loader2, ExternalLink, Zap, Wifi, ShieldCheck, UserRound } from 'lucide-react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';
@@ -190,7 +190,7 @@ function DashboardPage() {
     <div className="app-main">
       <header className="topbar">
         <div className="flex items-center gap-2 text-xs"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><strong>Dashboard</strong></div>
-        <div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={() => { void refreshHistory(); void refreshBilling(); }} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''}/>Refresh</Button><Button asChild variant="ghost" size="icon" aria-label="Akun SocioScope" title="Akun SocioScope"><Link to="/account"><UserRound size={18}/></Link></Button></div>
+        <div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={() => { void refreshHistory(); void refreshBilling(); void refreshOperations(); }} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''}/>Refresh</Button><Button asChild variant="ghost" size="icon" aria-label="Akun SocioScope" title="Akun SocioScope"><Link to="/account"><UserRound size={18}/></Link></Button></div>
       </header>
       <main className="dashboard mx-auto w-full max-w-7xl space-y-7 px-5 py-8 md:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">

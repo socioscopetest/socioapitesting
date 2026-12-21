@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AuthDialog } from '@/features/auth/auth-dialog';
 import { supabase } from '@/integrations/supabase/client';
-import { loadKolCandidates, loadKolFilters, saveKolFilter } from '@/features/monitoring/kol.functions';
-import type { KolFilter, KolPlatform } from '@/features/monitoring/kol-evaluation';
+import { loadKolCandidates } from '@/features/monitoring/kol.functions';
+import type { KolPlatform } from '@/features/monitoring/kol-evaluation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { ArrowLeft, Download, Loader2, RefreshCw, Search, SlidersHorizontal, ExternalLink, Users } from 'lucide-react';
+import { ArrowLeft, Download, Loader2, RefreshCw, Search, ExternalLink, Users } from 'lucide-react';
 
 const platforms: Array<{id:KolPlatform;label:string}> = [
   {id:'instagram',label:'Instagram'},{id:'tiktok',label:'TikTok'},{id:'twitter',label:'X / Twitter'},{id:'threads',label:'Threads'},{id:'youtube',label:'YouTube'},
@@ -21,9 +21,6 @@ const statuses = [
   {id:'PERLU_VERIFIKASI',label:'Perlu Verifikasi'},
   {id:'TIDAK_MEMENUHI',label:'Tidak Memenuhi'},
 ] as const;
-const excludedTypes = ['Artis','Komika','Musisi','Aktor dan aktris','Akun hiburan','Akun jual beli','Akun spam','Akun pengunggah ulang tanpa komentar orisinal'];
-const defaultFilter = ():KolFilter => ({min_followers:10000,min_avg_likes:100,min_avg_comments:10,min_views:1000,min_engagement_rate:2,min_posts:20,active_within_days:30,require_original_content:false,excluded_account_types:excludedTypes});
-const defaultFilters = ():Record<KolPlatform,KolFilter> => ({instagram:defaultFilter(),tiktok:defaultFilter(),twitter:defaultFilter(),threads:defaultFilter(),youtube:defaultFilter()});
 const numberLabel = (value:unknown) => typeof value==='number'&&Number.isFinite(value) ? new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(value) : 'Data belum tersedia';
 const textValue = (value:unknown) => typeof value==='string'&&value.trim() ? value : '—';
 const safeUrl = (value:unknown) => typeof value==='string'&&/^https?:\/\//i.test(value) ? value : null;
@@ -39,14 +36,10 @@ function KolDatabasePage(){
   const [authLoading,setAuthLoading]=useState(true);
   const [authOpen,setAuthOpen]=useState(false);
   const [loading,setLoading]=useState(false);
-  const [saving,setSaving]=useState(false);
   const [candidates,setCandidates]=useState<Record<string,unknown>[]>([]);
-  const [filters,setFilters]=useState<Record<KolPlatform,KolFilter>>(defaultFilters);
-  const [platform,setPlatform]=useState<KolPlatform>('instagram');
   const [platformFilter,setPlatformFilter]=useState('all');
   const [statusFilter,setStatusFilter]=useState('all');
   const [search,setSearch]=useState('');
-  const [showFilters,setShowFilters]=useState(false);
 
   useEffect(()=>{
     let active=true;
@@ -58,20 +51,7 @@ function KolDatabasePage(){
   const refresh = useCallback(async()=>{
     setLoading(true);
     try{
-      const [filterResult,candidateResult]=await Promise.all([loadKolFilters(),loadKolCandidates()]);
-      setFilters(current=>{
-        const next={...current};
-        for(const row of filterResult.filters){
-          const key=row.platform as KolPlatform;
-          if(platforms.some(item=>item.id===key)) next[key]={
-            min_followers:row.min_followers,min_avg_likes:row.min_avg_likes,min_avg_comments:row.min_avg_comments,
-            min_views:row.min_views,min_engagement_rate:Number(row.min_engagement_rate),min_posts:row.min_posts,
-            active_within_days:row.active_within_days,require_original_content:row.require_original_content,
-            excluded_account_types:Array.isArray(row.excluded_account_types)?row.excluded_account_types.filter((v):v is string=>typeof v==='string'):[],
-          };
-        }
-        return next;
-      });
+      const candidateResult=await loadKolCandidates();
       setCandidates(candidateResult.candidates as unknown as Record<string,unknown>[]);
     }catch(error){toast.error(error instanceof Error?error.message:'Database Kandidat KOL gagal disinkronkan.');}
     finally{setLoading(false);}
@@ -94,19 +74,6 @@ function KolDatabasePage(){
     return result;
   },{}),[candidates]);
 
-  function updateFilter(field:keyof KolFilter,value:number|boolean|string[]){
-    setFilters(current=>({...current,[platform]:{...current[platform],[field]:value}}));
-  }
-
-  async function persistFilter(){
-    setSaving(true);
-    try{
-      await saveKolFilter({data:{platform,filter:filters[platform]}});
-      toast.success('Kriteria '+platforms.find(item=>item.id===platform)?.label+' berhasil disimpan.');
-    }catch(error){toast.error(error instanceof Error?error.message:'Kriteria KOL gagal disimpan.');}
-    finally{setSaving(false);}
-  }
-
   function exportCsv(){
     const columns=['platform','username','display_name','profile_url','followers','avg_likes','avg_comments','views','engagement_rate','post_count','last_active_at','qualification_status','passed','missing_metrics','reasons'];
     const quote=(value:unknown)=>'"'+String(Array.isArray(value)?value.join('; '):value??'').replaceAll('"','""')+'"';
@@ -128,19 +95,6 @@ function KolDatabasePage(){
         <div className="kpi-card"><span className="text-xs text-muted-foreground">Total kandidat tersimpan</span><div className="kpi-number">{candidates.length.toLocaleString('id-ID')}</div></div>
         <div className="kpi-card"><span className="text-xs text-muted-foreground">Kandidat lolos kualifikasi</span><div className="kpi-number">{candidates.filter(item=>item['passed']===true).length.toLocaleString('id-ID')}</div></div>
         <div className="kpi-card"><span className="text-xs text-muted-foreground">Perlu verifikasi</span><div className="kpi-number">{(counts['PERLU_VERIFIKASI']??0).toLocaleString('id-ID')}</div></div>
-      </section>
-
-      <section className="mt-5 rounded-xl border border-border bg-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-bold">Kriteria kualifikasi KOL</h2><p className="mt-1 text-xs text-muted-foreground">Kriteria disimpan per pengguna dan platform. Perubahan di sini digunakan pada pencarian profil berikutnya.</p></div><Button variant="outline" size="sm" onClick={()=>setShowFilters(value=>!value)}><SlidersHorizontal size={14}/>{showFilters?'Tutup kriteria':'Atur kriteria'}</Button></div>
-        {showFilters&&<div className="mt-4 space-y-4">
-          <div className="max-w-xs"><label className="text-xs font-medium">Platform kriteria</label><select value={platform} onChange={event=>setPlatform(event.target.value as KolPlatform)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm">{platforms.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {([{key:'min_followers',label:'Minimum followers'},{key:'min_avg_likes',label:'Rata-rata likes minimum'},{key:'min_avg_comments',label:'Rata-rata komentar minimum'},{key:'min_views',label:'Minimum views'},{key:'min_engagement_rate',label:'Engagement rate minimum (%)'},{key:'min_posts',label:'Jumlah konten minimum'},{key:'active_within_days',label:'Aktif dalam (hari)'}] as const).map(field=><label key={field.key} className="text-xs font-medium">{field.label}<Input type="number" min="0" step={field.key==='min_engagement_rate'?'0.1':'1'} value={filters[platform][field.key]} onChange={event=>updateFilter(field.key,Math.max(0,Number(event.target.value)||0))} className="mt-1 h-9"/></label>)}
-          </div>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={filters[platform].require_original_content} onChange={event=>updateFilter('require_original_content',event.target.checked)}/>Wajibkan indikator konten orisinal bila tersedia</label>
-          <div><p className="text-xs font-semibold">Jenis akun yang dikecualikan</p><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{excludedTypes.map(item=><label key={item} className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={filters[platform].excluded_account_types.includes(item)} onChange={event=>updateFilter('excluded_account_types',event.target.checked?[...filters[platform].excluded_account_types,item]:filters[platform].excluded_account_types.filter(value=>value!==item))}/>{item}</label>)}</div></div>
-          <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-2xl text-[11px] text-muted-foreground">Metrik yang tidak dikirim SocioAPI tetap ditandai belum tersedia dan tidak dianggap nol. Views menjadi kriteria untuk TikTok dan YouTube.</p><Button size="sm" onClick={()=>void persistFilter()} disabled={saving}>{saving?<Loader2 className="animate-spin"/>:null}Simpan kriteria</Button></div>
-        </div>}
       </section>
 
       <section className="mt-5 rounded-xl border border-border bg-card p-5">

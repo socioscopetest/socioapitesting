@@ -36,7 +36,7 @@ export function getRouteSidebarKey(pathname: string): string {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   // The research workspace is a child workspace of Custom Tools, so keep its
   // parent navigation item selected just like other nested Custom Tools routes.
-  if (normalized === '/custom-tools-research' || normalized.startsWith('/custom-tools-research/')) {
+  if (normalized === '/custom-tools-research' || normalized.startsWith('/custom-tools-research/') || normalized === '/kol-database' || normalized.startsWith('/kol-database/')) {
     return 'route:/custom-tools';
   }
   const routes = [...PRIMARY_SIDEBAR_ITEMS.map(item => item.to), ...DAILY_DIGEST_ITEMS.map(item => item.to), '/docs', '/radio-station-list', '/tv-station-list'];

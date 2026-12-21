@@ -8,7 +8,7 @@ export async function apifyRequest(path: string, init: { method?: 'GET' | 'POST'
   const registry = init.userId && init.registryDb
     ? await import('@/features/monitoring/integration-registry.server')
     : null;
-  if (registry && init.userId && init.registryDb) await registry.assertIntegrationEnabled(init.registryDb, init.userId, 'apify');
+  if (registry && init.userId && init.registryDb) await registry.assertIntegrationEnabled(init.registryDb, init.userId, 'apify', path.split('?')[0] ?? path);
   const activity = registry && init.userId && init.registryDb
     ? await registry.startRequestActivity(init.registryDb, init.userId, 'apify', path.split('?')[0] ?? path, { method: init.method ?? 'GET' })
     : null;

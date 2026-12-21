@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, RefreshCw, Search, Clock3, Coins, Database, HardDrive, Globe2, CheckCircle2, CircleAlert, Loader2, ExternalLink, Zap, Wifi, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Activity, RefreshCw, Coins, Database, Globe2, CheckCircle2, Loader2, ExternalLink, Zap, Wifi, ShieldCheck } from 'lucide-react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';
@@ -226,7 +226,7 @@ function DashboardPage() {
   </div>;
 }
 
-function Metric({icon,label,value,detail}:{icon:React.ReactNode;label:string;value:string;detail:string}) {
+function Metric({icon,label,value,detail}:{icon:ReactNode;label:string;value:string;detail:string}) {
   return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between text-muted-foreground"><span className="text-xs">{label}</span>{icon}</div><p className="mt-3 text-2xl font-bold tabular-nums">{value}</p><p className="mt-1 truncate text-xs text-muted-foreground" title={detail}>{detail}</p></div>;
 }
 function StatusRow({label,value,good}:{label:string;value:string;good?:boolean}) {

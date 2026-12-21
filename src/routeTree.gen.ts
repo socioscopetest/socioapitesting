@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiTestingRouteImport } from './routes/api-testing'
 import { Route as CustomToolsRouteImport } from './routes/custom-tools'
 import { Route as CustomToolsResearchRouteImport } from './routes/custom-tools-research'
+import { Route as KolDatabaseRouteImport } from './routes/kol-database'
 import { Route as DailyDigestRouteImport } from './routes/daily-digest'
 import { Route as DigestApifyRouteImport } from './routes/digest-apify'
 import { Route as DigestBuilderRouteImport } from './routes/digest-builder'
@@ -40,6 +41,11 @@ const CustomToolsRoute = CustomToolsRouteImport.update({
 const CustomToolsResearchRoute = CustomToolsResearchRouteImport.update({
   id: '/custom-tools-research',
   path: '/custom-tools-research',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KolDatabaseRoute = KolDatabaseRouteImport.update({
+  id: '/kol-database',
+  path: '/kol-database',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DailyDigestRoute = DailyDigestRouteImport.update({
@@ -88,6 +94,9 @@ export interface FileRoutesByFullPath {
   '/api-testing': typeof ApiTestingRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/kol-database': typeof KolDatabaseRoute
+  '/kol-database': typeof KolDatabaseRoute
+  '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/api-testing'
     | '/custom-tools'
     | '/custom-tools-research'
+    | '/kol-database'
     | '/daily-digest'
     | '/digest-apify'
     | '/digest-builder'
@@ -176,6 +186,7 @@ export interface RootRouteChildren {
   ApiTestingRoute: typeof ApiTestingRoute
   CustomToolsRoute: typeof CustomToolsRoute
   CustomToolsResearchRoute: typeof CustomToolsResearchRoute
+  KolDatabaseRoute: typeof KolDatabaseRoute
   DailyDigestRoute: typeof DailyDigestRoute
   DigestApifyRoute: typeof DigestApifyRoute
   DigestBuilderRoute: typeof DigestBuilderRoute
@@ -214,6 +225,13 @@ declare module '@tanstack/react-router' {
       path: '/custom-tools-research'
       fullPath: '/custom-tools-research'
       preLoaderRoute: typeof CustomToolsResearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kol-database': {
+      id: '/kol-database'
+      path: '/kol-database'
+      fullPath: '/kol-database'
+      preLoaderRoute: typeof KolDatabaseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/daily-digest': {
@@ -280,6 +298,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTestingRoute: ApiTestingRoute,
   CustomToolsRoute: CustomToolsRoute,
   CustomToolsResearchRoute: CustomToolsResearchRoute,
+  KolDatabaseRoute: KolDatabaseRoute,
   DailyDigestRoute: DailyDigestRoute,
   DigestApifyRoute: DigestApifyRoute,
   DigestBuilderRoute: DigestBuilderRoute,

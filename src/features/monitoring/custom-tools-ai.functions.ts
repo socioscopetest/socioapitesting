@@ -119,6 +119,8 @@ export const analyzeCustomToolWithGemini = createServerFn({ method: 'POST' })
     let generatedText: string;
     try {
       const result = await generateGeminiText({
+        userId: context.userId,
+        registryDb: context.supabase,
         prompt,
         systemInstruction: 'Anda adalah analis social intelligence yang akurat, hati-hati, dan transparan.',
         maxOutputTokens: 2200,

@@ -85,7 +85,7 @@ export async function generateGeminiText(options: GeminiTextOptions): Promise<Ge
     ? await import('@/features/monitoring/integration-registry.server')
     : null;
   if (registry && options.userId && options.registryDb) {
-    await registry.assertIntegrationEnabled(options.registryDb, options.userId, 'gemini');
+    await registry.assertIntegrationEnabled(options.registryDb, options.userId, 'gemini', 'generate_text');
   }
   const activity = registry && options.userId && options.registryDb
     ? await registry.startRequestActivity(options.registryDb, options.userId, 'gemini', 'generate_text', { model: getGeminiModel() })

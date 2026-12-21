@@ -44,7 +44,7 @@ export const getOperationalDashboard = createServerFn({ method: 'GET' })
         .order('started_at', { ascending: false })
         .limit(50),
       db.from('api_request_activity')
-        .select('id,status,provider,credits_used,duration_ms,result_count')
+        .select('id,status,provider,credits_used,duration_ms,result_count,input_tokens,output_tokens')
         .eq('user_id', context.userId)
         .gte('started_at', since)
         .limit(5000),
@@ -72,6 +72,8 @@ export const getOperationalDashboard = createServerFn({ method: 'GET' })
         failed: rows.filter((row: {status:string}) => ['failed', 'timeout', 'rejected'].includes(row.status)).length,
         in_progress: rows.filter((row: {status:string}) => ['queued', 'processing'].includes(row.status)).length,
         credits_used: rows.reduce((sum: number, row: {credits_used:number|null}) => sum + (Number(row.credits_used) || 0), 0),
+        input_tokens: rows.reduce((sum: number, row: {input_tokens:number|null}) => sum + (Number(row.input_tokens) || 0), 0),
+        output_tokens: rows.reduce((sum: number, row: {output_tokens:number|null}) => sum + (Number(row.output_tokens) || 0), 0),
         by_provider: Object.fromEntries(byProvider),
       },
     };

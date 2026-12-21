@@ -36,7 +36,6 @@ export const getOperationalDashboard = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase as any;
-    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const [activityResult, metricResult] = await Promise.all([
       db.from('api_request_activity')
         .select('id,provider,operation,status,started_at,finished_at,duration_ms,http_status,credits_used,result_count,error_code,error_message,metadata')

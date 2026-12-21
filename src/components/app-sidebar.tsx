@@ -103,7 +103,7 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
 
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">
     <div className="sidebar-brand-row">
-      <Link to="/" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5}/></Link>
+      <Link to="/dashboard" className="brand-symbol" aria-label="SocioScope"><Activity size={22} strokeWidth={2.5}/></Link>
       <div className="credit-badge sidebar-credit-badge" title={displayedTitle ?? 'Saldo SocioAPI ditampilkan setelah sinkronisasi billing.'}>
         <Coins size={14}/><strong className="font-mono">{displayedCredits === null ? 'N/A' : displayedCredits.toLocaleString('en-US', { maximumFractionDigits: 2 })}</strong>
       </div>

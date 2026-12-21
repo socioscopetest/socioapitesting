@@ -37,6 +37,7 @@ function actionLabel(action: Action) {
     request_members_group: 'Request Members Group',
   } as Record<Action, string>)[action];
 }
+function formatBytes(value: number) { if (value < 1024) return `${value} B`; const units = ['KB','MB','GB','TB']; let size = value / 1024; let unit = 0; while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; } return `${size.toFixed(2)} ${units[unit]}`; }
 function formatDate(value: string) {
   return new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 }
@@ -61,7 +62,7 @@ function DashboardPage() {
   const [connectionLoading, setConnectionLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview'|'saved'>('overview');
   const [integrations, setIntegrations] = useState<{provider:string;mode:'on'|'off'|'paused';updated_at:string}[]>([]);
-  const [operations, setOperations] = useState<{activity:Array<{id:string;provider:string;operation:string;status:string;started_at:string;duration_ms:number|null;http_status:number|null;credits_used:number|null;result_count:number|null;error_message:string|null}>;active:Array<{id:string;provider:string;operation:string;status:string;started_at:string}>;metrics:{window_days:number;total_requests:number;successful:number;failed:number;in_progress:number;credits_used:number;input_tokens:number;output_tokens:number;by_provider:Record<string,{requests:number;success:number;failed:number;credits:number;averageDurationMs:number}>}}|null>(null);
+  const [operations, setOperations] = useState<{capacity:{database_bytes:number;storage_bytes:number;storage_objects:number}|null;activity:Array<{id:string;provider:string;operation:string;status:string;started_at:string;duration_ms:number|null;http_status:number|null;credits_used:number|null;result_count:number|null;error_message:string|null}>;active:Array<{id:string;provider:string;operation:string;status:string;started_at:string}>;metrics:{window_days:number;total_requests:number;successful:number;failed:number;in_progress:number;credits_used:number;input_tokens:number;output_tokens:number;by_provider:Record<string,{requests:number;success:number;failed:number;credits:number;averageDurationMs:number}>}}|null>(null);
   const [integrationBusy, setIntegrationBusy] = useState<string | null>(null);
 
   const loadHistory = useServerFn(listMonitoringSearches);
@@ -203,7 +204,7 @@ function DashboardPage() {
             <Metric icon={<Coins size={18}/>} label="SocioAPI Credits" value={billing ? billing.remaining_credits.toLocaleString('id-ID',{maximumFractionDigits:2}) : 'N/A'} detail={billingError || billing?.package_name || 'Saldo provider'} />
             <Metric icon={<Activity size={18}/>} label="Requests (30 hari)" value={String(operations?.metrics.total_requests ?? 0)} detail="Request lifecycle yang tercatat" />
             <Metric icon={<CheckCircle2 size={18}/>} label="Berhasil / Gagal" value={`${operations?.metrics.successful ?? 0} / ${operations?.metrics.failed ?? 0}`} detail={`${operations?.metrics.in_progress ?? 0} masih berjalan`} />
-            <Metric icon={<Database size={18}/>} label="Database / Storage" value="Belum tersedia" detail="Perlu metrik usage dari Supabase project" />
+            <Metric icon={<Database size={18}/>} label="Database / Storage" value={operations?.capacity ? formatBytes(operations.capacity.database_bytes) : 'N/A'} detail={operations?.capacity ? `Storage ${formatBytes(operations.capacity.storage_bytes)} · ${operations.capacity.storage_objects} file · batas paket tidak tersedia` : 'Metrik kapasitas belum dapat dimuat'} />
           </section>
 
           <section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
@@ -211,7 +212,7 @@ function DashboardPage() {
               <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Usage & Capacity</h2><p className="mt-1 text-xs text-muted-foreground">Snapshot saldo provider dan kapasitas layanan.</p></div><Button size="sm" variant="outline" onClick={() => void refreshBilling()} disabled={!userId}>Sync Usage</Button></div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg bg-muted/40 p-4"><p className="text-xs text-muted-foreground">Saldo SocioAPI</p><p className="mt-1 text-2xl font-bold tabular-nums">{billing ? billing.remaining_credits.toLocaleString('id-ID',{maximumFractionDigits:2}) : 'N/A'}</p><p className="mt-1 text-xs text-muted-foreground">{billing?.package_name || billingError || 'Menunggu sinkronisasi'}</p><p className="mt-2 text-[10px] text-muted-foreground">Diperbarui: {billingAt ? formatDate(billingAt) : 'Belum tersedia'}</p></div>
-                <div className="rounded-lg bg-muted/40 p-4"><p className="text-xs text-muted-foreground">Kuota bulanan</p><p className="mt-1 text-2xl font-bold tabular-nums">{billing ? billing.monthly_limit.toLocaleString('id-ID') : 'N/A'}</p><p className="mt-1 text-xs text-muted-foreground">Usage provider: {billing ? billing.current_usage.toLocaleString('id-ID') : 'Belum tersedia'}</p><p className="mt-2 text-[10px] text-muted-foreground">Database dan file storage belum diukur.</p></div>
+                <div className="rounded-lg bg-muted/40 p-4"><p className="text-xs text-muted-foreground">Kuota bulanan</p><p className="mt-1 text-2xl font-bold tabular-nums">{billing ? billing.monthly_limit.toLocaleString('id-ID') : 'N/A'}</p><p className="mt-1 text-xs text-muted-foreground">Usage provider: {billing ? billing.current_usage.toLocaleString('id-ID') : 'Belum tersedia'}</p><p className="mt-2 text-[10px] text-muted-foreground">{operations?.capacity ? `Database ${formatBytes(operations.capacity.database_bytes)} · Storage ${formatBytes(operations.capacity.storage_bytes)}` : 'Database dan storage belum dapat diukur.'} Batas kuota paket tidak tersedia dari sumber ini.</p></div>
               </div>
             </div>
             <div className="rounded-xl border border-border bg-card p-5">

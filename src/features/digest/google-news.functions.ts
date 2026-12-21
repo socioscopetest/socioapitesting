@@ -176,6 +176,9 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
       { body: { url: sourceUrl, proxy_pool: 'premium', geo: 'id' }, renderingMode: 'default' },
     ];
     const db = context.supabase as any;
+    const { assertIntegrationEnabled, startRequestActivity, finishRequestActivity } = await import('@/features/monitoring/integration-registry.server');
+    await assertIntegrationEnabled(db, context.userId, 'decodo');
+    const requestActivity = await startRequestActivity(db, context.userId, 'decodo', 'google_news_indonesia_snapshot', { editionId: data.editionId, feed: data.feed });
     const attemptHistory: Array<{ attemptNo:number; taskId:string|null; httpStatus:number|null; apiStatusCode:number|null; targetStatusCode:number|null; responseType:string|null; outcome:string; renderingMode:string; geo:string }> = [];
     let result: Record<string, any> | null = null;
     let parsed: z.infer<typeof pageSchema> | null = null;
@@ -273,6 +276,7 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
 
     if (!parsed || !result) {
       const taskIds = attemptHistory.map(item => item.taskId).filter(Boolean).join(', ') || lastTaskId || 'tidak tersedia';
+      await finishRequestActivity(db, context.userId, requestActivity, { status: 'failed', httpStatus: attemptHistory.at(-1)?.httpStatus ?? null, errorCode: 'DECODO_FETCH_FAILED', errorMessage: lastError || 'Konten Google News tidak valid.' });
       throw new Error(
         `Google News Indonesia belum berhasil diambil setelah ${attemptHistory.length} percobaan terkontrol. Task ID: ${taskIds}. Detail terakhir: ${lastError || 'konten tidak valid'}. Tidak ada snapshot yang disimpan.`,
       );
@@ -310,6 +314,11 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
       const { error: articleError } = await db.from('digest_google_news_articles').insert(rows);
       if (articleError) throw new Error('Gagal menyimpan sumber kartu: ' + articleError.message);
     }
+    await finishRequestActivity(db, context.userId, requestActivity, {
+      status: 'completed', httpStatus: attemptHistory.at(-1)?.httpStatus ?? null,
+      resultCount: cards.reduce((sum, card) => sum + card.articles.length, 0),
+      metadata: { cardCount: cards.length, attempts: attemptHistory.length },
+    });
     return { snapshotId: snapshot.id, feed: data.feed, cardCount: cards.length,
       articleCount: cards.reduce((sum, card) => sum + card.articles.length, 0), fetchedAt,
       provider: 'decodo_web_data_api', statusCode: result?.['status_code'] ?? null, attempts: attemptHistory };

@@ -13,7 +13,7 @@ import { asRecord, getItems, display, metric, dateWIB } from '@/features/monitor
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { ArrowLeft, Search, Loader2, Upload, UserRound, FileText, Hash, ListFilter, ExternalLink, Sparkles } from 'lucide-react';
+import { ArrowLeft, Search, Loader2, Upload, UserRound, FileText, Hash, ListFilter, ExternalLink, Sparkles, Eye, Trash2, Download, Pencil } from 'lucide-react';
 
 type Platform = 'instagram' | 'tiktok' | 'twitter' | 'threads' | 'youtube';
 type Method = 'profile' | 'posts' | 'hashtag' | 'issue' | 'import';
@@ -58,6 +58,16 @@ function CustomToolsResearchPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
   const [analysisRows, setAnalysisRows] = useState<Record<string, unknown>[]>([]);
+  const [tableSearch, setTableSearch] = useState('');
+  const [tablePlatform, setTablePlatform] = useState('all');
+  const [tableMethod, setTableMethod] = useState('all');
+  const [tableSort, setTableSort] = useState('followers');
+  const [tableSortDirection, setTableSortDirection] = useState<'asc'|'desc'>('desc');
+  const [detailItem, setDetailItem] = useState<Record<string, unknown> | null>(null);
+  const [analysisSearch, setAnalysisSearch] = useState('');
+  const [analysisCategoryFilter, setAnalysisCategoryFilter] = useState('all');
+  const [analysisSort, setAnalysisSort] = useState('published_at');
+  const [analysisSortDirection, setAnalysisSortDirection] = useState<'asc'|'desc'>('desc');
   const [kolFilters, setKolFilters] = useState<Record<KolPlatform,KolFilter>>({instagram:defaultKolFilter(),tiktok:defaultKolFilter(),twitter:defaultKolFilter(),threads:defaultKolFilter(),youtube:defaultKolFilter()});
 
   useEffect(() => {
@@ -104,6 +114,34 @@ function CustomToolsResearchPage() {
 
   const allItems = useMemo<Array<Record<string, unknown> & { __platform: Platform; __method: Method; __source_id: string | null }>>(() => results.flatMap(result => result.items.map(item => ({ ...item, __platform: result.platform, __method: result.method, __source_id: result.source_id }))), [results]);
   const totalCredits = results.reduce((sum, result) => sum + (result.credits ?? 0), 0);
+  const visibleItems = useMemo(() => {
+    const q=tableSearch.trim().toLowerCase();
+    const filtered=allItems.filter(item=>{
+      const platformOk=tablePlatform==='all'||item.__platform===tablePlatform;
+      const methodOk=tableMethod==='all'||item.__method===tableMethod;
+      const haystack=[item['username'],item['user_name'],item['author_username'],item['name'],item['full_name'],getText(item),item['hashtag']].map(v=>String(v??'')).join(' ').toLowerCase();
+      return platformOk&&methodOk&&(!q||haystack.includes(q));
+    });
+    const value=(item:typeof allItems[number])=>{
+      const n=Number(item[tableSort]??item['follower_count']??item['followers']??0);
+      if(tableSort==='username')return String(item['username']??item['user_name']??item['name']??'').toLowerCase();
+      if(tableSort==='platform')return item.__platform;
+      return Number.isFinite(n)?n:0;
+    };
+    return filtered.sort((a,b)=>{const av=value(a),bv=value(b);const cmp=typeof av==='string'&&typeof bv==='string'?av.localeCompare(bv):Number(av)-Number(bv);return tableSortDirection==='asc'?cmp:-cmp;});
+  },[allItems,tableSearch,tablePlatform,tableMethod,tableSort,tableSortDirection]);
+  const visibleAnalyses = useMemo(() => {
+    const q=analysisSearch.trim().toLowerCase();
+    return [...analysisRows].filter(row=>{
+      const category=String(row['manual_category']??row['category']??'');
+      const haystack=[row['topic'],row['summary'],row['reason'],row['platform'],row['supporting_excerpt'],category].map(v=>String(v??'')).join(' ').toLowerCase();
+      return (!q||haystack.includes(q))&&(analysisCategoryFilter==='all'||category===analysisCategoryFilter);
+    }).sort((a,b)=>{
+      const av=String(a[analysisSort]??'');const bv=String(b[analysisSort]??'');
+      const cmp=analysisSort==='confidence'?Number(av)-Number(bv):av.localeCompare(bv);
+      return analysisSortDirection==='asc'?cmp:-cmp;
+    });
+  },[analysisRows,analysisSearch,analysisCategoryFilter,analysisSort,analysisSortDirection]);
   const totalSucceeded = results.filter(result => result.http_status >= 200 && result.http_status < 300).length;
   const categoryDistribution = useMemo(() => analysisRows.reduce<Record<string,number>>((counts,row) => { const value=String(row['manual_category']??row['category']??'PERLU VERIFIKASI'); counts[value]=(counts[value]??0)+1; return counts; },{}),[analysisRows]);
   const formatDistribution = useMemo(() => analysisRows.reduce<Record<string,number>>((counts,row) => { const value=String(row['manual_format']??row['format']??'Lainnya'); counts[value]=(counts[value]??0)+1; return counts; },{}),[analysisRows]);
@@ -134,6 +172,45 @@ function CustomToolsResearchPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Analisis AI gagal dijalankan.');
     } finally { setAiRunning(false); }
+  }
+
+  async function editAnalysis(row: Record<string,unknown>) {
+    if(!userId)return;
+    const id=String(row['id']??'');
+    if(!id)return;
+    const nextSummary=window.prompt('Edit ringkasan analisis berbasis bukti:',String(row['summary']??''));
+    if(nextSummary===null)return;
+    const {error}=await researchClient(supabase).from('custom_tool_content_analyses').update({summary:nextSummary,updated_at:new Date().toISOString()}).eq('id',id).eq('user_id',userId);
+    if(error){toast.error('Perubahan analisis gagal disimpan.');return;}
+    setAnalysisRows(current=>current.map(item=>String(item['id'])===id?{...item,summary:nextSummary}:item));
+    toast.success('Ringkasan analisis diperbarui.');
+  }
+
+  async function deleteAnalysis(id: string) {
+    if (!userId || !window.confirm('Hapus hasil analisis ini dari database?')) return;
+    const {error}=await researchClient(supabase).from('custom_tool_content_analyses').delete().eq('id',id).eq('user_id',userId);
+    if(error){toast.error('Hasil analisis gagal dihapus.');return;}
+    setAnalysisRows(current=>current.filter(row=>String(row['id'])!==id));
+    toast.success('Hasil analisis dihapus.');
+  }
+
+  function exportRows(format:'csv'|'xls'|'html'|'md'|'json'|'pdf', rows:Record<string,unknown>[], filename:string) {
+    const keys=[...new Set(rows.flatMap(row=>Object.keys(row)))];
+    const esc=(v:unknown)=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const csvCell=(v:unknown)=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    if(format==='pdf'){
+      const popup=window.open('','_blank');
+      if(!popup){toast.error('Izinkan pop-up untuk membuat PDF.');return;}
+      popup.document.write('<!doctype html><html><head><title>'+esc(filename)+'</title><style>body{font:12px Arial;padding:24px}h1{font-size:18px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}</style></head><body><h1>'+esc(filename)+'</h1><table><thead><tr>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+keys.map(k=>'<td>'+esc(row[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>');
+      popup.document.close();return;
+    }
+    let mime='text/plain;charset=utf-8',body='';
+    if(format==='json'){mime='application/json;charset=utf-8';body=JSON.stringify(rows,null,2);}
+    else if(format==='csv'){mime='text/csv;charset=utf-8';body=[keys.map(csvCell).join(','),...rows.map(row=>keys.map(k=>csvCell(row[k])).join(','))].join('\r\n');}
+    else if(format==='xls'){mime='application/vnd.ms-excel;charset=utf-8';body='<html><meta charset="utf-8"><table><thead><tr>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+keys.map(k=>'<td>'+esc(row[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></html>';}
+    else if(format==='html'){mime='text/html;charset=utf-8';body='<!doctype html><meta charset="utf-8"><title>'+esc(filename)+'</title><table border="1"><thead><tr>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+keys.map(k=>'<td>'+esc(row[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
+    else {body='# '+filename+'\n\n'+rows.map(row=>'## '+String(row['topic']??row['username']??'Data')+'\n'+keys.map(k=>'- **'+k+'**: '+String(row[k]??'')).join('\n')).join('\n\n');}
+    const blob=new Blob([body],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename+'.'+format;a.click();URL.revokeObjectURL(url);
   }
 
   async function updateManualClassification(id: string, field: 'manual_category' | 'manual_format', value: string) {
@@ -295,11 +372,18 @@ function CustomToolsResearchPage() {
         <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Hasil pencarian</h2><p className="text-xs text-muted-foreground">Data mentah berasal dari respons SocioAPI dan disimpan pada riwayat monitoring.</p></div><Button variant="outline" size="sm" onClick={()=>setResults([])}>Bersihkan tampilan</Button></div>
           <div className="mt-4 space-y-2">{results.map((result,index)=><div key={index} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"><div><p className="text-xs font-semibold">{platformOptions.find(item=>item['id']===result.platform)?.label} · {methodOptions.find(item=>item['id']===result.method)?.label}</p><p className="mt-1 text-[11px] text-muted-foreground">{result.message} · HTTP {result.http_status||'—'} · {result.items.length} hasil · {result.credits===null?'Kredit belum dilaporkan':result.credits+' kredit'}</p></div><span className={`rounded-full px-2 py-1 text-[10px] ${result.http_status>=200&&result.http_status<300?'bg-emerald-500/10 text-emerald-700':'bg-destructive/10 text-destructive'}`}>{result.http_status>=200&&result.http_status<300?'Berhasil':'Gagal'}</span></div>)}</div>
           <div className="mt-5 border-t border-border pt-4">
-            <div className="mb-3"><h3 className="text-sm font-semibold">Tabel hasil pencarian akun</h3><p className="mt-1 text-xs text-muted-foreground">Avatar, identitas akun, hashtag, cuplikan caption, dan metrik ditampilkan dari field yang tersedia pada respons SocioAPI. Nilai yang tidak tersedia tidak dibuat-buat.</p></div>
+            <div className="mb-3"><h3 className="text-sm font-semibold">Tabel hasil pencarian akun</h3><p className="mt-1 text-xs text-muted-foreground">Identitas, tipe hasil, platform, kategori AI, dan metrik dari data SocioAPI.</p></div>
+            <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Input value={tableSearch} onChange={event=>setTableSearch(event.target.value)} placeholder="Search username, caption, hashtag..." />
+              <select value={tablePlatform} onChange={event=>setTablePlatform(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="all">Semua platform</option>{platformOptions.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>
+              <select value={tableMethod} onChange={event=>setTableMethod(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="all">Semua tipe</option>{methodOptions.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select>
+              <div className="flex gap-2"><select value={tableSort} onChange={event=>setTableSort(event.target.value)} className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"><option value="followers">Sort: Followers</option><option value="username">Sort: Username</option><option value="platform">Sort: Platform</option></select><Button variant="outline" size="sm" onClick={()=>setTableSortDirection(v=>v==='asc'?'desc':'asc')}>{tableSortDirection==='asc'?'A–Z / ↑':'Z–A / ↓'}</Button></div>
+            </div>
+            <div className="mb-3 flex flex-wrap gap-2"><span className="self-center text-xs text-muted-foreground">{visibleItems.length} dari {allItems.length} akun/unggahan</span><Button size="sm" variant="outline" onClick={()=>exportRows('csv',visibleItems,'hasil-pencarian-akun')}><Download size={13}/>CSV</Button><Button size="sm" variant="outline" onClick={()=>exportRows('xls',visibleItems,'hasil-pencarian-akun')}>Excel</Button><Button size="sm" variant="outline" onClick={()=>exportRows('html',visibleItems,'hasil-pencarian-akun')}>HTML</Button><Button size="sm" variant="outline" onClick={()=>exportRows('md',visibleItems,'hasil-pencarian-akun')}>MD</Button><Button size="sm" variant="outline" onClick={()=>exportRows('json',visibleItems,'hasil-pencarian-akun')}>JSON</Button><Button size="sm" variant="outline" onClick={()=>exportRows('pdf',visibleItems,'hasil-pencarian-akun')}>PDF</Button></div>
             <div className="overflow-x-auto rounded-lg border border-border">
-              <table className="w-full min-w-[1120px] text-left text-xs">
-                <thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-3 font-semibold">Avatar</th><th className="px-3 py-3 font-semibold">Username</th><th className="px-3 py-3 font-semibold">Link Profile</th><th className="px-3 py-3 font-semibold">Hashtag</th><th className="px-3 py-3 font-semibold">Cuplikan Caption</th><th className="px-3 py-3 text-right font-semibold">Follower</th><th className="px-3 py-3 text-right font-semibold">Engagement Rate</th><th className="px-3 py-3 font-semibold">Action</th></tr></thead>
-                <tbody className="divide-y divide-border">{allItems.map((item,index)=>{
+              <table className="w-full min-w-[1320px] text-left text-xs">
+                <thead className="bg-muted/60 text-[11px] uppercase tracking-wide text-muted-foreground"><tr><th className="px-3 py-3">Avatar</th><th className="px-3 py-3">Username</th><th className="px-3 py-3">Type</th><th className="px-3 py-3">Platform</th><th className="px-3 py-3">Kategori</th><th className="px-3 py-3">Link Profile</th><th className="px-3 py-3">Hashtag</th><th className="px-3 py-3">Cuplikan Caption</th><th className="px-3 py-3 text-right">Follower</th><th className="px-3 py-3 text-right">Engagement Rate</th><th className="px-3 py-3">Action</th></tr></thead>
+                <tbody className="divide-y divide-border">{visibleItems.map((item,index)=>{
                   const username=String(item['username']??item['user_name']??item['author_username']??item['unique_id']??'');
                   const avatar=safeUrl(item['avatar']??item['avatar_url']??item['profile_picture']??item['author_avatar']??item['profile_image']);
                   const explicitProfile=safeUrl(item['profile_url']??item['profileUrl']??item['author_url']??item['user_url']??item['profile_link']);
@@ -309,43 +393,41 @@ function CustomToolsResearchPage() {
                   const hashtagsRaw=item['hashtags']??item['hashtag']??item['tags'];
                   const hashtags=Array.isArray(hashtagsRaw)?hashtagsRaw.map(tag=>typeof tag==='string'?tag:(tag&&typeof tag==='object'?String((tag as Record<string,unknown>)['name']??(tag as Record<string,unknown>)['tag']??''):'')).filter(Boolean).join(' '):typeof hashtagsRaw==='string'?hashtagsRaw:'';
                   const caption=getText(item)??'';
-                  const metrics=(item['metrics']&&typeof item['metrics']==='object'?item['metrics']:{}) as Record<string,unknown>;
-                  const statistics=(item['statistics']&&typeof item['statistics']==='object'?item['statistics']:{}) as Record<string,unknown>;
-                  const user=(item['user']&&typeof item['user']==='object'?item['user']:{}) as Record<string,unknown>;
-                  const profile=(item['profile']&&typeof item['profile']==='object'?item['profile']:{}) as Record<string,unknown>;
-                  const author=(item['author']&&typeof item['author']==='object'?item['author']:{}) as Record<string,unknown>;
-                  const raw=(item['raw']&&typeof item['raw']==='object'?item['raw']:{}) as Record<string,unknown>;
-                  const publicMetrics=(raw['public_metrics']&&typeof raw['public_metrics']==='object'?raw['public_metrics']:{}) as Record<string,unknown>;
-                  const followers=item['follower_count']??item['followers']??item['followers_count']??item['subscriber_count']??item['subscribers']??metrics['follower_count']??metrics['followers']??statistics['follower_count']??statistics['followers']??user['follower_count']??user['followers']??profile['follower_count']??profile['followers']??author['follower_count']??publicMetrics['followers_count'];
+                  const metrics=asRecord(item['metrics']);const statistics=asRecord(item['statistics']);const user=asRecord(item['user']);const profile=asRecord(item['profile']);const author=asRecord(item['author']);
+                  const followers=item['follower_count']??item['followers']??item['followers_count']??item['subscriber_count']??item['subscribers']??metrics['follower_count']??metrics['followers']??statistics['follower_count']??statistics['followers']??user['follower_count']??user['followers']??profile['follower_count']??profile['followers']??author['follower_count'];
                   const directEr=item['engagement_rate']??item['engagementRate']??item['er']??metrics['engagement_rate']??statistics['engagement_rate'];
-                  const followerNumber=Number(followers);
-                  const recentPosts=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
-                  const postRates=recentPosts.map(post=>{const p=post&&typeof post==='object'?post as Record<string,unknown>:{};const likes=Number(p['like_count']??p['likes']??p['favorite_count']);const comments=Number(p['comment_count']??p['comments']);const shares=Number(p['share_count']??p['shares']??0);return Number.isFinite(followerNumber)&&followerNumber>0&&(p['like_count']!==undefined||p['likes']!==undefined)&&(p['comment_count']!==undefined||p['comments']!==undefined)&&Number.isFinite(likes)&&Number.isFinite(comments)?((likes+comments+(Number.isFinite(shares)?shares:0))/followerNumber)*100:null;}).filter((value):value is number=>value!==null);
-                  const calculatedEr=postRates.length?postRates.reduce((sum,value)=>sum+value,0)/postRates.length:null;
-                  const er=directEr!==undefined&&directEr!==null?Number(directEr):calculatedEr;
-                  const displayName=String((item['name']??item['full_name']??item['fullname']??item['author_name']??username)||'Akun tidak diketahui');
+                  const followerNumber=Number(followers);const recentPosts=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
+                  const postRates=recentPosts.map(post=>{const p=asRecord(post);const likes=Number(p['like_count']??p['likes']);const comments=Number(p['comment_count']??p['comments']);return followerNumber>0&&Number.isFinite(likes)&&Number.isFinite(comments)?((likes+comments)/followerNumber)*100:null;}).filter((v):v is number=>v!==null);
+                  const er=directEr!==undefined&&directEr!==null?Number(directEr):postRates.length?postRates.reduce((sum,v)=>sum+v,0)/postRates.length:null;
+                  const displayName=String((item['name']??item['full_name']??item['author_name']??username)||'Akun tidak diketahui');
+                  const matchedAnalysis=analysisRows.find(row=>String(row['source_search_id']??row['search_id']??'')===String(item.__source_id??''));
+                  const category=matchedAnalysis?String(matchedAnalysis['manual_category']??matchedAnalysis['category']??'Belum diklasifikasi'):'Belum dianalisis';
                   return <tr key={String(item['original_id']??item['id']??(platform+'-'+index))} className="align-top hover:bg-muted/30">
                     <td className="px-3 py-3">{avatar?<img src={avatar} alt={displayName} className="h-10 w-10 rounded-full border border-border object-cover"/>:<div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-muted-foreground"><UserRound size={17}/></div>}</td>
-                    <td className="px-3 py-3"><div className="font-semibold text-foreground">{username?('@'+username.replace(/^@/,'')):displayName}</div><div className="mt-1 text-[10px] text-muted-foreground">{platformOptions.find(option=>option.id===platform)?.label}</div></td>
-                    <td className="px-3 py-3">{profileUrl?<a href={profileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">Buka profil <ExternalLink size={11}/></a>:<span className="text-muted-foreground">Tidak tersedia</span>}</td>
-                    <td className="max-w-[180px] px-3 py-3"><span className="line-clamp-2 break-words text-primary">{hashtags||'—'}</span></td>
-                    <td className="max-w-[300px] px-3 py-3"><p className="line-clamp-3 whitespace-pre-wrap break-words text-foreground">{caption||'Cuplikan caption tidak tersedia'}</p></td>
+                    <td className="px-3 py-3"><div className="font-semibold">{username?'@'+username.replace(/^@/,''):displayName}</div></td>
+                    <td className="px-3 py-3">{methodOptions.find(m=>m.id===item.__method)?.label??'—'}</td>
+                    <td className="px-3 py-3">{platformOptions.find(p=>p.id===platform)?.label??platform}</td>
+                    <td className="px-3 py-3">{category}</td>
+                    <td className="px-3 py-3">{profileUrl?<a href={profileUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">Buka profil <ExternalLink size={11} className="inline"/></a>:'—'}</td>
+                    <td className="max-w-[160px] px-3 py-3"><span className="line-clamp-2 break-words text-primary">{hashtags||'—'}</span></td>
+                    <td className="max-w-[260px] px-3 py-3"><p className="line-clamp-3 whitespace-pre-wrap break-words">{caption||'—'}</p></td>
                     <td className="px-3 py-3 text-right tabular-nums">{followers===undefined||followers===null?'—':metric(followers)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{er===null||!Number.isFinite(er)?'—':er.toFixed(2)+'%'}</td>
-                    <td className="px-3 py-3"><div className="flex items-center gap-2">{profileUrl&&<a href={profileUrl} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-md border border-border px-2 text-[11px] hover:bg-muted">Profil</a>}{postUrl&&<a href={postUrl} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-2 text-[11px] text-primary-foreground hover:opacity-90">Post <ExternalLink size={10}/></a>}{!profileUrl&&!postUrl&&<span className="text-muted-foreground">—</span>}</div></td>
+                    <td className="px-3 py-3"><Button size="sm" variant="outline" onClick={()=>setDetailItem({...item,__display_name:displayName,__profile_url:profileUrl,__post_url:postUrl,__category:category})}><Eye size={13}/>Lihat Detail</Button></td>
                   </tr>;
                 })}</tbody>
               </table>
             </div>
-            {allItems.length===0&&<p className="mt-3 text-center text-xs text-muted-foreground">Tidak ada baris data untuk ditampilkan.</p>}
+            {visibleItems.length===0&&<p className="mt-3 text-center text-xs text-muted-foreground">Tidak ada hasil yang cocok dengan pencarian/filter.</p>}
           </div>
         </div>
         <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Sparkles size={17} className="text-primary"/><h2 className="text-lg font-bold">Analisis AI berbasis bukti</h2></div><Button onClick={() => void runAiAnalysis()} disabled={aiRunning || !results.some(result=>result.source_id)}>{aiRunning?<Loader2 className="animate-spin"/>:<Sparkles size={15}/>}Analisis unggahan terpilih</Button></div><p className="mt-2 text-xs text-muted-foreground">AI memakai teks dari hasil SocioAPI yang berhasil dan tersimpan. Kutipan pendukung diperiksa kembali agar cocok secara verbatim dengan sumber. Tingkat keyakinan hanya mengukur kecukupan bukti untuk klasifikasi bahasa.</p>
           <div className="mt-3 flex flex-wrap gap-2">{results.filter(result=>result.source_id).map((result,index)=><span key={result.source_id} className="rounded-full border border-border px-3 py-1 text-[10px]">{platformOptions.find(item=>item['id']===result.platform)?.label} · sumber {index+1}</span>)}</div>
-          {analysisRows.length>0 && <><div className="mt-4 grid gap-2 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs font-semibold">Distribusi kategori</p><div className="mt-2 flex flex-wrap gap-2">{Object.entries(categoryDistribution).map(([name,count])=><span key={name} className="rounded-full border border-border px-2 py-1 text-[10px]">{name}: {count}</span>)}</div></div><div className="rounded-lg border border-border p-3"><p className="text-xs font-semibold">Distribusi format</p><div className="mt-2 flex flex-wrap gap-2">{Object.entries(formatDistribution).map(([name,count])=><span key={name} className="rounded-full border border-border px-2 py-1 text-[10px]">{name}: {count}</span>)}</div></div></div><div className="mt-5 space-y-3">{analysisRows.map((row,index)=>{const categories=['PROVOKE','INFLUENCER','CAMPURAN','TIDAK RELEVAN','PERLU VERIFIKASI'];const formats=['Political Satire','Political Commentary','Economic Commentary','Independent Media','Data & Research','Social Criticism','Public Policy Analysis','Investigative Journalism','Digital Activism','Lainnya'];const id=String(row['id']??index);return <article key={id} className="rounded-lg border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{String(row['topic']||'Topik belum teridentifikasi')}</strong><span className="rounded-full border border-border px-2 py-1 text-[10px]">{String(row['platform'])} · Keyakinan {String(row['confidence'])}</span></div><p className="mt-2 text-xs leading-relaxed">{String(row['summary'])}</p><p className="mt-2 text-xs text-muted-foreground">Alasan: {String(row['reason'])}</p><blockquote className="mt-3 border-l-2 border-primary pl-3 text-xs italic">{String(row['supporting_excerpt'])}</blockquote><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Kategori AI / koreksi manual<select value={String(row['manual_category']??row['category'])} onChange={event=>void updateManualClassification(id,'manual_category',event.target.value===String(row['category'])?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{categories.map(value=><option key={value} value={value}>{value}</option>)}</select></label><label className="text-xs font-medium">Format AI / koreksi manual<select value={String(row['manual_format']??row['format'])} onChange={event=>void updateManualClassification(id,'manual_format',event.target.value===String(row['format'])?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{formats.map(value=><option key={value} value={value}>{value}</option>)}</select></label></div><div className="mt-3 flex flex-wrap gap-3 text-[10px] text-muted-foreground"><span>Status: {String(row['verification_status'])}</span><span>Tanggal: {String(row['published_at']??'Data belum tersedia')}</span><span>URL: {String(row['source_url']??'Data belum tersedia')}</span></div><p className="mt-2 text-[10px] text-muted-foreground">Keterbatasan: {String(row['limitation_note'])}</p></article>})}</div></>}
+          {analysisRows.length>0 && <><div className="mt-4 flex flex-wrap gap-2"><Input value={analysisSearch} onChange={event=>setAnalysisSearch(event.target.value)} placeholder="Cari topik, ringkasan, bukti..." className="max-w-xs"/><select value={analysisCategoryFilter} onChange={event=>setAnalysisCategoryFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="all">Semua kategori</option>{[...new Set(analysisRows.map(row=>String(row['manual_category']??row['category']??'')).filter(Boolean))].map(value=><option key={value} value={value}>{value}</option>)}</select><select value={analysisSort} onChange={event=>setAnalysisSort(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="published_at">Sort: Tanggal</option><option value="topic">Sort: Topik</option><option value="confidence">Sort: Keyakinan</option><option value="platform">Sort: Platform</option></select><Button size="sm" variant="outline" onClick={()=>setAnalysisSortDirection(v=>v==='asc'?'desc':'asc')}>{analysisSortDirection==='asc'?'↑ Asc':'↓ Desc'}</Button></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>exportRows('csv',visibleAnalyses,'analisis-ai')}>CSV</Button><Button size="sm" variant="outline" onClick={()=>exportRows('xls',visibleAnalyses,'analisis-ai')}>Excel</Button><Button size="sm" variant="outline" onClick={()=>exportRows('html',visibleAnalyses,'analisis-ai')}>HTML</Button><Button size="sm" variant="outline" onClick={()=>exportRows('md',visibleAnalyses,'analisis-ai')}>Markdown</Button><Button size="sm" variant="outline" onClick={()=>exportRows('json',visibleAnalyses,'analisis-ai')}>JSON</Button><Button size="sm" variant="outline" onClick={()=>exportRows('pdf',visibleAnalyses,'analisis-ai')}>PDF</Button></div><div className="mt-4 grid gap-2 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs font-semibold">Distribusi kategori</p><div className="mt-2 flex flex-wrap gap-2">{Object.entries(categoryDistribution).map(([name,count])=><span key={name} className="rounded-full border border-border px-2 py-1 text-[10px]">{name}: {count}</span>)}</div></div><div className="rounded-lg border border-border p-3"><p className="text-xs font-semibold">Distribusi format</p><div className="mt-2 flex flex-wrap gap-2">{Object.entries(formatDistribution).map(([name,count])=><span key={name} className="rounded-full border border-border px-2 py-1 text-[10px]">{name}: {count}</span>)}</div></div></div><div className="mt-5 space-y-3">{visibleAnalyses.map((row,index)=>{const categories=['PROVOKE','INFLUENCE','INFLUENCER','CAMPURAN','TIDAK RELEVAN','PERLU VERIFIKASI'];const formats=['Political Satire','Political Commentary','Economic Commentary','Independent Media','Data & Research','Social Criticism','Public Policy Analysis','Investigative Journalism','Digital Activism','Lainnya'];const id=String(row['id']??index);return <article key={id} className="rounded-lg border border-border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{String(row['topic']||'Topik belum teridentifikasi')}</strong><span className="rounded-full border border-border px-2 py-1 text-[10px]">{String(row['platform'])} · Keyakinan {String(row['confidence'])}</span></div><p className="mt-2 text-xs leading-relaxed">{String(row['summary'])}</p><p className="mt-2 text-xs text-muted-foreground">Alasan: {String(row['reason'])}</p><blockquote className="mt-3 border-l-2 border-primary pl-3 text-xs italic">{String(row['supporting_excerpt'])}</blockquote><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="text-xs font-medium">Kategori AI / koreksi manual<select value={String(row['manual_category']??row['category'])} onChange={event=>void updateManualClassification(id,'manual_category',event.target.value===String(row['category'])?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{categories.map(value=><option key={value} value={value}>{value}</option>)}</select></label><label className="text-xs font-medium">Format AI / koreksi manual<select value={String(row['manual_format']??row['format'])} onChange={event=>void updateManualClassification(id,'manual_format',event.target.value===String(row['format'])?'':event.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-xs">{formats.map(value=><option key={value} value={value}>{value}</option>)}</select></label></div><div className="mt-3 flex flex-wrap gap-3 text-[10px] text-muted-foreground"><span>Status: {String(row['verification_status'])}</span><span>Tanggal: {String(row['published_at']??'Data belum tersedia')}</span><span>URL: {String(row['source_url']??'Data belum tersedia')}</span></div><p className="mt-2 text-[10px] text-muted-foreground">Keterbatasan: {String(row['limitation_note'])}</p><div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="outline" onClick={()=>void editAnalysis(row)}><Pencil size={13}/>Edit</Button><Button size="sm" variant="destructive" onClick={()=>void deleteAnalysis(id)}><Trash2 size={13}/>Delete</Button></div></article>})}</div></>}
         </div>
 
       </section>}
+      {detailItem && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Detail hasil pencarian"><div className="max-h-[85vh] w-full max-w-3xl overflow-auto rounded-xl border border-border bg-background p-5 shadow-xl"><div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">Detail hasil pencarian</h2><Button size="sm" variant="outline" onClick={()=>setDetailItem(null)}>Tutup</Button></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><div><p className="text-xs text-muted-foreground">Username / Nama</p><p className="text-sm font-semibold">{String(detailItem['username']??detailItem['user_name']??detailItem['name']??detailItem['__display_name']??'Tidak tersedia')}</p></div><div><p className="text-xs text-muted-foreground">Platform</p><p className="text-sm">{platformOptions.find(p=>p.id===detailItem['__platform'])?.label??String(detailItem['__platform']??'—')}</p></div><div><p className="text-xs text-muted-foreground">Tipe</p><p className="text-sm">{methodOptions.find(m=>m.id===detailItem['__method'])?.label??'—'}</p></div><div><p className="text-xs text-muted-foreground">Kategori</p><p className="text-sm">{String(detailItem['__category']??'Belum dianalisis')}</p></div><div className="sm:col-span-2"><p className="text-xs text-muted-foreground">Link</p>{detailItem['__profile_url']?<a className="text-sm text-primary underline" href={String(detailItem['__profile_url'])} target="_blank" rel="noreferrer">Buka profil</a>:detailItem['__post_url']?<a className="text-sm text-primary underline" href={String(detailItem['__post_url'])} target="_blank" rel="noreferrer">Buka unggahan</a>:<span className="text-sm">Tidak tersedia</span>}</div></div><div className="mt-4"><h3 className="text-sm font-semibold">Data mentah SocioAPI</h3><pre className="mt-2 max-h-[42vh] overflow-auto rounded-lg bg-muted p-3 text-[11px]">{JSON.stringify(detailItem,null,2)}</pre></div></div></div>}
     </main>
   </div></div>;
 }

@@ -61,7 +61,7 @@ function DashboardPage() {
   const [connectionLoading, setConnectionLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview'|'saved'>('overview');
   const [integrations, setIntegrations] = useState<{provider:string;mode:'on'|'off'|'paused';updated_at:string}[]>([]);
-  const [operations, setOperations] = useState<{activity:Array<{id:string;provider:string;operation:string;status:string;started_at:string;duration_ms:number|null;http_status:number|null;credits_used:number|null;result_count:number|null;error_message:string|null}>;active:Array<{id:string;provider:string;operation:string;status:string;started_at:string}>;metrics:{window_days:number;total_requests:number;successful:number;failed:number;in_progress:number;credits_used:number;input_tokens:number;output_tokens:number;by_provider:Record<string,{requests:number;success:number;failed:number;credits:number;durationTotal:number;durationCount:number}>}}|null>(null);
+  const [operations, setOperations] = useState<{activity:Array<{id:string;provider:string;operation:string;status:string;started_at:string;duration_ms:number|null;http_status:number|null;credits_used:number|null;result_count:number|null;error_message:string|null}>;active:Array<{id:string;provider:string;operation:string;status:string;started_at:string}>;metrics:{window_days:number;total_requests:number;successful:number;failed:number;in_progress:number;credits_used:number;input_tokens:number;output_tokens:number;by_provider:Record<string,{requests:number;success:number;failed:number;credits:number;averageDurationMs:number}>}}|null>(null);
   const [integrationBusy, setIntegrationBusy] = useState<string | null>(null);
 
   const loadHistory = useServerFn(listMonitoringSearches);
@@ -114,6 +114,12 @@ function DashboardPage() {
   }, [userId, loadIntegrations, loadOperations]);
 
   useEffect(() => { void refreshOperations(); }, [refreshOperations]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const timer = window.setInterval(() => void refreshOperations(), 15000);
+    return () => window.clearInterval(timer);
+  }, [userId, refreshOperations]);
 
   async function changeIntegrationMode(provider: string, mode: 'on'|'off'|'paused') {
     setIntegrationBusy(provider);

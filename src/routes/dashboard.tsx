@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Activity, RefreshCw, Coins, Database, Globe2, CheckCircle2, Loader2, ExternalLink, Zap, Wifi, ShieldCheck, UserRound } from 'lucide-react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
@@ -61,7 +61,7 @@ function DashboardPage() {
   const [connectionLoading, setConnectionLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview'|'saved'>('overview');
   const [integrations, setIntegrations] = useState<{provider:string;mode:'on'|'off'|'paused';updated_at:string}[]>([]);
-  const [operations, setOperations] = useState<{activity:Array<{id:string;provider:string;operation:string;status:string;started_at:string;duration_ms:number|null;http_status:number|null;credits_used:number|null;result_count:number|null;error_message:string|null}>;active:Array<{id:string;provider:string;operation:string;status:string;started_at:string}>;metrics:{window_days:number;total_requests:number;successful:number;failed:number;in_progress:number;credits_used:number;by_provider:Record<string,{requests:number;success:number;failed:number;credits:number;durationTotal:number;durationCount:number}>}}|null>(null);
+  const [operations, setOperations] = useState<{activity:Array<{id:string;provider:string;operation:string;status:string;started_at:string;duration_ms:number|null;http_status:number|null;credits_used:number|null;result_count:number|null;error_message:string|null}>;active:Array<{id:string;provider:string;operation:string;status:string;started_at:string}>;metrics:{window_days:number;total_requests:number;successful:number;failed:number;in_progress:number;credits_used:number;input_tokens:number;output_tokens:number;by_provider:Record<string,{requests:number;success:number;failed:number;credits:number;durationTotal:number;durationCount:number}>}}|null>(null);
   const [integrationBusy, setIntegrationBusy] = useState<string | null>(null);
 
   const loadHistory = useServerFn(listMonitoringSearches);
@@ -176,9 +176,6 @@ function DashboardPage() {
   }
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const successful = recent.filter(item => statusLabel(item) === 'Success').length;
-  const failed = recent.length - successful;
-  const todayCount = useMemo(() => recent.filter(item => new Date(item.created_at).toDateString() === new Date().toDateString()).length, [recent]);
 
   if (authLoading) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
 
@@ -233,6 +230,15 @@ function DashboardPage() {
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Active Requests</h2><p className="mt-1 text-xs text-muted-foreground">Request yang masih berjalan akan muncul setelah lifecycle job tercatat.</p></div><Zap size={18} className="text-muted-foreground"/></div>
             {operations?.active.length ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2">Provider</th><th className="px-3 py-2">Operasi</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Dimulai</th></tr></thead><tbody className="divide-y divide-border">{operations.active.map(item => <tr key={item.id}><td className="px-3 py-3 font-semibold uppercase">{item.provider}</td><td className="px-3 py-3">{item.operation}</td><td className="px-3 py-3">{item.status}</td><td className="px-3 py-3">{formatDate(item.started_at)}</td></tr>)}</tbody></table></div> : <div className="mt-4 rounded-lg border border-dashed border-border p-5 text-center"><p className="text-sm font-medium">Tidak ada request aktif</p><p className="mt-1 text-xs text-muted-foreground">Request baru dari jalur SocioAPI akan tercatat sejak dimulai sampai selesai.</p></div>}
           </section>
+          <section className="rounded-xl border border-border bg-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Request Lifecycle</h2><p className="mt-1 text-xs text-muted-foreground">Audit request provider terbaru, durasi, HTTP status, kredit dan hasil. Rentang metrik agregat: 30 hari.</p></div><Button size="sm" variant="outline" onClick={() => void refreshOperations()}>Refresh Activity</Button></div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Credits tercatat</p><p className="mt-1 text-xl font-bold tabular-nums">{(operations?.metrics.credits_used ?? 0).toLocaleString('id-ID',{maximumFractionDigits:3})}</p></div>
+              <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Input tokens AI</p><p className="mt-1 text-xl font-bold tabular-nums">{(operations?.metrics.input_tokens ?? 0).toLocaleString('id-ID')}</p></div>
+              <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Output tokens AI</p><p className="mt-1 text-xl font-bold tabular-nums">{(operations?.metrics.output_tokens ?? 0).toLocaleString('id-ID')}</p></div>
+            </div>
+            {operations?.activity.length ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2">Waktu mulai</th><th className="px-3 py-2">Provider</th><th className="px-3 py-2">Operasi</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Durasi</th><th className="px-3 py-2 text-right">HTTP</th><th className="px-3 py-2 text-right">Kredit</th><th className="px-3 py-2 text-right">Hasil</th></tr></thead><tbody className="divide-y divide-border">{operations.activity.map(item => <tr key={item.id}><td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{formatDate(item.started_at)}</td><td className="px-3 py-3 font-semibold uppercase">{item.provider}</td><td className="px-3 py-3">{item.operation}</td><td className="px-3 py-3">{item.status}</td><td className="px-3 py-3 text-right tabular-nums">{item.duration_ms == null ? '—' : item.duration_ms.toLocaleString('id-ID') + ' ms'}</td><td className="px-3 py-3 text-right tabular-nums">{item.http_status ?? '—'}</td><td className="px-3 py-3 text-right tabular-nums">{item.credits_used ?? '—'}</td><td className="px-3 py-3 text-right tabular-nums">{item.result_count ?? '—'}</td></tr>)}</tbody></table></div> : <div className="mt-4 rounded-lg border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Belum ada lifecycle request yang tercatat.</div>}
+          </section>
 
           <section className="rounded-xl border border-border bg-card p-5">
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Integration Control</h2><p className="mt-1 text-xs text-muted-foreground">Inventaris awal layanan eksternal dan kesiapan monitoring.</p></div><Globe2 size={18} className="text-muted-foreground"/></div>
@@ -269,9 +275,6 @@ function Metric({icon,label,value,detail}:{icon:ReactNode;label:string;value:str
 }
 function StatusRow({label,value,good}:{label:string;value:string;good?:boolean}) {
   return <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className="font-medium">{good === undefined ? value : <span className={good ? 'text-emerald-600' : 'text-destructive'}>{value}</span>}</span></div>;
-}
-function IntegrationRow({name,purpose,status,usage,control}:{name:string;purpose:string;status:string;usage:string;control:string}) {
-  return <tr><td className="px-3 py-3 font-semibold">{name}</td><td className="px-3 py-3 text-muted-foreground">{purpose}</td><td className="px-3 py-3">{status}</td><td className="px-3 py-3 text-muted-foreground">{usage}</td><td className="px-3 py-3 text-muted-foreground">{control}</td></tr>;
 }
 function ActivityTable({items,onDelete,compact=false}:{items:SavedInstagramSearch[];onDelete:(id:string)=>void;compact?:boolean}) {
   if (!items.length) return <div className="mt-4 rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Belum ada aktivitas tersimpan.</div>;

@@ -1,0 +1,241 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Activity, RefreshCw, Search, Clock3, Coins, Database, HardDrive, Globe2, CheckCircle2, CircleAlert, Loader2, ExternalLink, Zap, Wifi, ShieldCheck } from 'lucide-react';
+import { AppSidebar } from '@/components/app-sidebar';
+import { Button } from '@/components/ui/button';
+import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';
+import { getSocioAPIBilling, checkSocioAPIHost } from '@/features/monitoring/search.functions';
+import { asRecord, display, type SavedInstagramSearch, type Platform, type Action } from '@/features/monitoring/data';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+
+export const Route = createFileRoute('/dashboard')({
+  head: () => ({ meta: [
+    { title: 'Dashboard — SocioScope' },
+    { name: 'description', content: 'Pusat kendali penggunaan, aktivitas, koneksi, dan kapasitas SocioScope.' },
+  ] }),
+  component: DashboardPage,
+});
+
+const PAGE_SIZE = 10;
+const platforms: Platform[] = ['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'threads', 'news', 'tv', 'radio', 'core'];
+
+function queryLabel(item: SavedInstagramSearch) {
+  try {
+    const params = asRecord(JSON.parse(item.params_json));
+    return display(params['keyword'] ?? params['username'] ?? params['name'] ?? params['url'] ?? params['source_name']);
+  } catch { return 'Pencarian'; }
+}
+function actionLabel(action: Action) {
+  return ({
+    search_post: 'Search Post', search_profile: 'Search Profile', request_post: 'Request Search Post',
+    request_reply: 'Request Search Reply', request_profile: 'Request Search Profile',
+    request_search_groups: 'Request Search Groups', request_timeline_group: 'Request Timeline Group',
+    request_members_group: 'Request Members Group',
+  } as Record<Action, string>)[action];
+}
+function formatDate(value: string) {
+  return new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+}
+function statusLabel(item: SavedInstagramSearch) {
+  return item.sync_status === 'failed' || item.http_status >= 400 ? 'Failed' : 'Success';
+}
+
+function DashboardPage() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [recent, setRecent] = useState<SavedInstagramSearch[]>([]);
+  const [saved, setSaved] = useState<SavedInstagramSearch[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [platform, setPlatform] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [billing, setBilling] = useState<{remaining_credits:number;monthly_limit:number;current_usage:number;package_name:string|null}|null>(null);
+  const [billingAt, setBillingAt] = useState<string | null>(null);
+  const [billingError, setBillingError] = useState('');
+  const [connection, setConnection] = useState<{reachable:boolean;key_configured:boolean;host_status:number|null;outbound_ip:string|null;message:string}|null>(null);
+  const [connectionLoading, setConnectionLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'overview'|'saved'>('overview');
+
+  const loadHistory = useServerFn(listMonitoringSearches);
+  const loadBilling = useServerFn(getSocioAPIBilling);
+  const testHost = useServerFn(checkSocioAPIHost);
+  const removeSearch = useServerFn(deleteMonitoringSearch);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) { setUserId(data.session?.user.id ?? null); setAuthLoading(false); }
+    }).catch(() => { if (active) setAuthLoading(false); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+      setAuthLoading(false);
+    });
+    return () => { active = false; data.subscription.unsubscribe(); };
+  }, []);
+
+  const refreshHistory = useCallback(async () => {
+    if (!userId) return;
+    setLoading(true);
+    try {
+      const [latest, pageResult] = await Promise.all([
+        loadHistory({ data: { page: 1, pageSize: 5 } }),
+        loadHistory({ data: { page, pageSize: PAGE_SIZE, platform: platform || undefined, keyword: keyword.trim() || undefined } }),
+      ]);
+      setRecent(latest.items);
+      setSaved(pageResult.items);
+      setTotal(pageResult.total);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Aktivitas Dashboard gagal dimuat.');
+    } finally { setLoading(false); }
+  }, [userId, loadHistory, page, platform, keyword]);
+
+  useEffect(() => { void refreshHistory(); }, [refreshHistory]);
+
+  const refreshBilling = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const result = await loadBilling();
+      if (!result.ok) { setBillingError(result.message); return; }
+      setBilling({
+        remaining_credits: result.billing.remaining_credits,
+        monthly_limit: result.billing.monthly_limit,
+        current_usage: result.billing.current_usage,
+        package_name: result.billing.package_name,
+      });
+      setBillingAt(result.synced_at);
+      setBillingError('');
+    } catch (error) {
+      setBillingError(error instanceof Error ? error.message : 'Billing tidak dapat dimuat.');
+    }
+  }, [userId, loadBilling]);
+
+  useEffect(() => {
+    if (!userId) { setBilling(null); return; }
+    void refreshBilling();
+    const timer = window.setInterval(() => void refreshBilling(), 60000);
+    return () => window.clearInterval(timer);
+  }, [userId, refreshBilling]);
+
+  async function runConnectionCheck() {
+    if (!userId || connectionLoading) return;
+    setConnectionLoading(true);
+    try {
+      const result = await testHost();
+      setConnection(result);
+      if (result.reachable && result.key_configured) toast.success('Host terjangkau dan API key terdeteksi. Validitas endpoint belum diuji.');
+      else toast.warning(result.message);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Uji koneksi gagal.');
+    } finally { setConnectionLoading(false); }
+  }
+
+  async function deleteSaved(id: string) {
+    if (!window.confirm('Hapus riwayat pencarian ini?')) return;
+    try {
+      await removeSearch({ data: { id } });
+      toast.success('Riwayat dihapus.');
+      await refreshHistory();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Riwayat gagal dihapus.');
+    }
+  }
+
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const successful = recent.filter(item => statusLabel(item) === 'Success').length;
+  const failed = recent.length - successful;
+  const todayCount = useMemo(() => recent.filter(item => new Date(item.created_at).toDateString() === new Date().toDateString()).length, [recent]);
+
+  if (authLoading) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin" /></div>;
+
+  return <div className="min-h-screen bg-background text-foreground">
+    <AppSidebar />
+    <div className="app-main">
+      <header className="topbar">
+        <div className="flex items-center gap-2 text-xs"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><strong>Dashboard</strong></div>
+        <Button variant="outline" size="sm" onClick={() => { void refreshHistory(); void refreshBilling(); }} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''}/>Refresh</Button>
+      </header>
+      <main className="dashboard mx-auto w-full max-w-7xl space-y-7 px-5 py-8 md:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Control Center</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">Dashboard</h1><p className="mt-2 text-sm text-muted-foreground">Ringkasan penggunaan, aktivitas, koneksi, dan kapasitas SocioScope.</p></div>
+          <div className="flex gap-2"><Button size="sm" variant={activeTab === 'overview' ? 'default' : 'outline'} onClick={() => setActiveTab('overview')}>Overview</Button><Button size="sm" variant={activeTab === 'saved' ? 'default' : 'outline'} onClick={() => setActiveTab('saved')}>Saved Searches</Button></div>
+        </div>
+
+        {!userId ? <section className="rounded-xl border border-border bg-card p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-muted-foreground" size={30}/><h2 className="text-lg font-semibold">Masuk untuk melihat Dashboard</h2><p className="mt-2 text-sm text-muted-foreground">Usage, aktivitas pencarian, dan koneksi akun ditampilkan setelah Anda masuk.</p><Link to="/" className="mt-4 inline-block text-sm text-primary hover:underline">Ke halaman masuk</Link></section> : activeTab === 'overview' ? <>
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric icon={<Coins size={18}/>} label="SocioAPI Credits" value={billing ? billing.remaining_credits.toLocaleString('id-ID',{maximumFractionDigits:2}) : 'N/A'} detail={billingError || billing?.package_name || 'Saldo provider'} />
+            <Metric icon={<Activity size={18}/>} label="Recent Requests" value={String(recent.length)} detail={todayCount + ' aktivitas hari ini pada 5 data terbaru'} />
+            <Metric icon={<CheckCircle2 size={18}/>} label="Success (recent)" value={String(successful)} detail={failed + ' gagal dari 5 aktivitas terbaru'} />
+            <Metric icon={<Database size={18}/>} label="Database / Storage" value="Belum tersedia" detail="Perlu metrik usage dari Supabase project" />
+          </section>
+
+          <section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Usage & Capacity</h2><p className="mt-1 text-xs text-muted-foreground">Snapshot saldo provider dan kapasitas layanan.</p></div><Button size="sm" variant="outline" onClick={() => void refreshBilling()} disabled={!userId}>Sync Usage</Button></div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg bg-muted/40 p-4"><p className="text-xs text-muted-foreground">Saldo SocioAPI</p><p className="mt-1 text-2xl font-bold tabular-nums">{billing ? billing.remaining_credits.toLocaleString('id-ID',{maximumFractionDigits:2}) : 'N/A'}</p><p className="mt-1 text-xs text-muted-foreground">{billing?.package_name || billingError || 'Menunggu sinkronisasi'}</p><p className="mt-2 text-[10px] text-muted-foreground">Diperbarui: {billingAt ? formatDate(billingAt) : 'Belum tersedia'}</p></div>
+                <div className="rounded-lg bg-muted/40 p-4"><p className="text-xs text-muted-foreground">Kuota bulanan</p><p className="mt-1 text-2xl font-bold tabular-nums">{billing ? billing.monthly_limit.toLocaleString('id-ID') : 'N/A'}</p><p className="mt-1 text-xs text-muted-foreground">Usage provider: {billing ? billing.current_usage.toLocaleString('id-ID') : 'Belum tersedia'}</p><p className="mt-2 text-[10px] text-muted-foreground">Database dan file storage belum diukur.</p></div>
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Connection Status</h2><p className="mt-1 text-xs text-muted-foreground">SocioAPI host dan konfigurasi server.</p></div><Wifi size={18} className="text-muted-foreground"/></div>
+              <div className="mt-4 space-y-3 text-sm">
+                <StatusRow label="Host reachable" value={connection ? (connection.reachable ? 'Reachable' : 'Unreachable') : 'Belum diuji'} good={connection?.reachable}/>
+                <StatusRow label="API key configured" value={connection ? (connection.key_configured ? 'Configured' : 'Missing') : 'Belum diuji'} good={connection?.key_configured}/>
+                <StatusRow label="HTTP host status" value={connection?.host_status ? 'HTTP ' + connection.host_status : 'Belum tersedia'}/>
+                <StatusRow label="Outbound IP" value={connection?.outbound_ip || 'Belum tersedia'}/>
+              </div>
+              {connection && <p className="mt-3 text-xs text-muted-foreground">{connection.message}</p>}
+              <Button className="mt-4 w-full" variant="outline" size="sm" onClick={() => void runConnectionCheck()} disabled={connectionLoading}><Activity size={14}/>{connectionLoading ? 'Memeriksa…' : 'Test Connection'}</Button>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Recently Run</h2><p className="mt-1 text-xs text-muted-foreground">Aktivitas terakhir beserta platform, query, hasil, kredit, dan status.</p></div><Button size="sm" variant="outline" onClick={() => setActiveTab('saved')}>Lihat semua aktivitas <ExternalLink size={13}/></Button></div>
+            <ActivityTable items={recent} onDelete={deleteSaved} compact />
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5">
+            <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Active Requests</h2><p className="mt-1 text-xs text-muted-foreground">Request yang masih berjalan akan muncul setelah lifecycle job tercatat.</p></div><Zap size={18} className="text-muted-foreground"/></div>
+            <div className="mt-4 rounded-lg border border-dashed border-border p-5 text-center"><p className="text-sm font-medium">Belum ada request aktif yang dapat diverifikasi</p><p className="mt-1 text-xs text-muted-foreground">Riwayat yang tersedia saat ini menyimpan hasil akhir. Pemantauan queued / processing / completed secara terpusat memerlukan pencatatan job lifecycle dari saat request dimulai.</p></div>
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5">
+            <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Integration Control</h2><p className="mt-1 text-xs text-muted-foreground">Inventaris awal layanan eksternal dan kesiapan monitoring.</p></div><Globe2 size={18} className="text-muted-foreground"/></div>
+            <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2">Provider</th><th className="px-3 py-2">Digunakan untuk</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Usage</th><th className="px-3 py-2">Control</th></tr></thead><tbody className="divide-y divide-border">
+              <IntegrationRow name="SocioAPI" purpose="Social monitoring, profile/post search, News, TV/Radio" status={connection?.reachable && connection.key_configured ? 'Host & key terdeteksi' : 'Belum diverifikasi'} usage={billing ? billing.remaining_credits.toLocaleString('id-ID') + ' credits tersisa' : 'Billing belum tersedia'} control="Test Connection tersedia"/>
+              <IntegrationRow name="Supabase" purpose="Authentication, database, user data, storage" status="Terhubung untuk data aplikasi" usage="Storage quota belum tersedia" control="Health check belum tersedia"/>
+              <IntegrationRow name="Google Gemini" purpose="AI workflows (perlu pemetaan pemanggilan aktual)" status="Belum diaudit" usage="Token / biaya belum tersedia" control="Belum tersedia"/>
+              <IntegrationRow name="OpenAI" purpose="AI workflows (perlu pemetaan model aktual)" status="Belum diaudit" usage="Token / biaya belum tersedia" control="Belum tersedia"/>
+              <IntegrationRow name="Decodo" purpose="Google News / web data retrieval" status="Belum diaudit" usage="Kuota provider belum tersedia" control="Belum tersedia"/>
+              <IntegrationRow name="Apify" purpose="Actor-based scraping / Digest Apify" status="Belum diaudit" usage="Credits belum tersedia" control="Belum tersedia"/>
+            </tbody></table></div>
+            <p className="mt-3 text-xs text-muted-foreground">ON / OFF / PAUSE belum diaktifkan: perubahan mode harus ditegakkan di backend pada seluruh jalur pemanggilan provider agar OFF benar-benar menghentikan request baru tanpa memutus proses yang sedang berjalan.</p>
+          </section>
+          <section className="rounded-xl border border-border bg-card p-5"><div className="flex items-center gap-2"><CircleAlert size={17} className="text-muted-foreground"/><h2 className="font-semibold">System Health & Alerts</h2></div><p className="mt-2 text-sm text-muted-foreground">Dashboard saat ini menampilkan hasil pemeriksaan koneksi SocioAPI yang dijalankan manual. Pemeriksaan berkala, notifikasi kuota, dan agregasi error lintas provider memerlukan health-check scheduler serta registry terpusat.</p></section>
+        </> : <section className="rounded-xl border border-border bg-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Saved Searches</h2><p className="mt-1 text-xs text-muted-foreground">Riwayat pencarian tersimpan. Membuka detail tidak mengirim request baru.</p></div><Button size="sm" variant="outline" onClick={() => void refreshHistory()} disabled={loading}><RefreshCw size={13} className={loading ? 'animate-spin' : ''}/>Refresh</Button></div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-xs text-muted-foreground">Platform<select value={platform} onChange={e => { setPlatform(e.target.value); setPage(1); }} className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"><option value="">Semua platform</option>{platforms.map(item => <option key={item} value={item}>{item.toUpperCase()}</option>)}</select></label><label className="grid gap-1 text-xs text-muted-foreground">Keyword<input value={keyword} onChange={e => { setKeyword(e.target.value); setPage(1); }} placeholder="Cari keyword / username" className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"/></label></div>
+          <div className="mt-4"><ActivityTable items={saved} onDelete={deleteSaved}/></div>
+          <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground"><span>{total.toLocaleString('id-ID')} riwayat · Halaman {page} dari {pages}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage(v => Math.max(1,v-1))}>Sebelumnya</Button><Button size="sm" variant="outline" disabled={page >= pages || loading} onClick={() => setPage(v => Math.min(pages,v+1))}>Berikutnya</Button></div></div>
+        </section>}
+      </main>
+    </div>
+  </div>;
+}
+
+function Metric({icon,label,value,detail}:{icon:React.ReactNode;label:string;value:string;detail:string}) {
+  return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between text-muted-foreground"><span className="text-xs">{label}</span>{icon}</div><p className="mt-3 text-2xl font-bold tabular-nums">{value}</p><p className="mt-1 truncate text-xs text-muted-foreground" title={detail}>{detail}</p></div>;
+}
+function StatusRow({label,value,good}:{label:string;value:string;good?:boolean}) {
+  return <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className="font-medium">{good === undefined ? value : <span className={good ? 'text-emerald-600' : 'text-destructive'}>{value}</span>}</span></div>;
+}
+function IntegrationRow({name,purpose,status,usage,control}:{name:string;purpose:string;status:string;usage:string;control:string}) {
+  return <tr><td className="px-3 py-3 font-semibold">{name}</td><td className="px-3 py-3 text-muted-foreground">{purpose}</td><td className="px-3 py-3">{status}</td><td className="px-3 py-3 text-muted-foreground">{usage}</td><td className="px-3 py-3 text-muted-foreground">{control}</td></tr>;
+}
+function ActivityTable({items,onDelete,compact=false}:{items:SavedInstagramSearch[];onDelete:(id:string)=>void;compact?:boolean}) {
+  if (!items.length) return <div className="mt-4 rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Belum ada aktivitas tersimpan.</div>;
+  return <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-3">Waktu</th><th className="px-3 py-3">Aktivitas</th><th className="px-3 py-3">Platform</th><th className="px-3 py-3">Informasi</th><th className="px-3 py-3 text-right">Hasil</th><th className="px-3 py-3 text-right">Kredit</th><th className="px-3 py-3">Status</th>{!compact && <th className="px-3 py-3">Aksi</th>}</tr></thead><tbody className="divide-y divide-border">{items.map(item => {const failed=statusLabel(item)==='Failed';return <tr key={item.id} className="hover:bg-muted/30"><td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{formatDate(item.created_at)}</td><td className="px-3 py-3">{actionLabel(item.action)}</td><td className="px-3 py-3 font-semibold uppercase">{item.platform}</td><td className="max-w-[240px] truncate px-3 py-3" title={queryLabel(item)}>{queryLabel(item)}</td><td className="px-3 py-3 text-right tabular-nums">{item.result_count}</td><td className="px-3 py-3 text-right tabular-nums">{item.credits_used ?? '—'}</td><td className="px-3 py-3"><span className={failed?'text-destructive':'text-emerald-600'}>{failed?'Failed':'Success'} · {item.http_status}</span></td>{!compact && <td className="px-3 py-3"><div className="flex gap-2"><Link to="/" search={{savedSearch:item.id} as never} className="text-primary hover:underline">Detail</Link><button className="text-destructive hover:underline" onClick={()=>onDelete(item.id)}>Hapus</button></div></td>}</tr>})}</tbody></table></div>;
+}

@@ -133,7 +133,7 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
     <div className="sidebar-bottom">
       <Link to="/docs" aria-current={isSidebarItemActive(selectedKey, 'route:/docs') ? 'page' : undefined} className={`sidebar-nav-item ${isSidebarItemActive(selectedKey, 'route:/docs') ? 'sidebar-nav-active' : ''}`}><FileText size={16}/><span>Dokumentasi SocioAPI</span></Link>
       <Button variant="ghost" className="sidebar-nav-item" onClick={() => openPanel('help')}><CircleHelp size={16}/><span>Bantuan</span></Button>
-      <Button variant="ghost" className="sidebar-nav-item" onClick={() => openPanel('account')}><UserRound size={16}/><span>Akun workspace</span></Button>
+      <Link to="/account" aria-current={pathname === '/account' ? 'page' : undefined} className={`sidebar-nav-item ${pathname === '/account' ? 'sidebar-nav-active' : ''}`}><UserRound size={16}/><span>Akun SocioScope</span></Link>
     </div>
   </aside>;
 }

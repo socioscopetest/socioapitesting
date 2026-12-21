@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
 const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses';
 export const DEFAULT_OPENAI_MODEL = 'gpt-6.3-astra';
 
@@ -19,6 +21,8 @@ export interface OpenAIJsonOptions {
   schema: Record<string, unknown>;
   maxOutputTokens?: number;
   timeoutMs?: number;
+  userId?: string;
+  registryDb?: SupabaseClient<any>;
 }
 
 export interface OpenAIJsonResult<T = unknown> {
@@ -54,6 +58,15 @@ export async function generateOpenAIJson<T = unknown>(
   options: OpenAIJsonOptions,
 ): Promise<OpenAIJsonResult<T>> {
   assertOpenAIConfigured();
+  const registry = options.userId && options.registryDb
+    ? await import('@/features/monitoring/integration-registry.server')
+    : null;
+  if (registry && options.userId && options.registryDb) {
+    await registry.assertIntegrationEnabled(options.registryDb, options.userId, 'openai');
+  }
+  const activity = registry && options.userId && options.registryDb
+    ? await registry.startRequestActivity(options.registryDb, options.userId, 'openai', 'generate_json', { model: getOpenAIModel(), schema: options.schemaName })
+    : null;
   const apiKey = process.env['OPENAI_API_KEY']!.trim();
   const model = getOpenAIModel();
   let response: Response;
@@ -85,11 +98,13 @@ export async function generateOpenAIJson<T = unknown>(
     });
   } catch (cause) {
     const reason = cause instanceof Error ? cause.name : 'unknown';
+    if (activity && registry && options.userId && options.registryDb) await registry.finishRequestActivity(options.registryDb, options.userId, activity, { status: cause instanceof Error && cause.name === 'TimeoutError' ? 'timeout' : 'failed', errorCode: 'OPENAI_NETWORK_ERROR', errorMessage: reason });
     throw new Error(`Server tidak dapat menjangkau OpenAI Responses API (${reason}). Coba lagi.`);
   }
 
   const payload = asRecord(await response.json().catch(() => null));
   if (!response.ok) {
+    if (activity && registry && options.userId && options.registryDb) await registry.finishRequestActivity(options.registryDb, options.userId, activity, { status: 'failed', httpStatus: response.status, errorCode: 'OPENAI_HTTP_ERROR', errorMessage: `HTTP ${response.status}` });
     const providerMessage = typeof asRecord(payload['error'])['message'] === 'string'
       ? String(asRecord(payload['error'])['message']).slice(0, 500)
       : `HTTP ${response.status}`;
@@ -137,5 +152,13 @@ export async function generateOpenAIJson<T = unknown>(
   } catch {
     throw new Error('OpenAI mengembalikan JSON yang tidak dapat dibaca.');
   }
-  return { data, model: typeof payload['model'] === 'string' ? payload['model'] : model };
+  const actualModel = typeof payload['model'] === 'string' ? payload['model'] : model;
+  const usage = asRecord(payload['usage']);
+  if (activity && registry && options.userId && options.registryDb) await registry.finishRequestActivity(options.registryDb, options.userId, activity, {
+    status: 'completed', httpStatus: response.status,
+    inputTokens: typeof usage['input_tokens'] === 'number' ? usage['input_tokens'] : null,
+    outputTokens: typeof usage['output_tokens'] === 'number' ? usage['output_tokens'] : null,
+    metadata: { model: actualModel },
+  });
+  return { data, model: actualModel };
 }

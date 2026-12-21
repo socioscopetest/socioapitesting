@@ -62,7 +62,7 @@ export async function generateOpenAIJson<T = unknown>(
     ? await import('@/features/monitoring/integration-registry.server')
     : null;
   if (registry && options.userId && options.registryDb) {
-    await registry.assertIntegrationEnabled(options.registryDb, options.userId, 'openai');
+    await registry.assertIntegrationEnabled(options.registryDb, options.userId, 'openai', 'generate_json');
   }
   const activity = registry && options.userId && options.registryDb
     ? await registry.startRequestActivity(options.registryDb, options.userId, 'openai', 'generate_json', { model: getOpenAIModel(), schema: options.schemaName })

@@ -36,6 +36,19 @@ export const getOperationalDashboard = createServerFn({ method: 'GET' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase as any;
+    let capacity: { database_bytes: number; storage_bytes: number; storage_objects: number } | null = null;
+    try {
+      const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+      const { data, error } = await (supabaseAdmin as any).rpc('get_project_capacity');
+      if (!error && data && typeof data === 'object') {
+        const value = data as Record<string, unknown>;
+        if (typeof value['database_bytes'] === 'number' && typeof value['storage_bytes'] === 'number' && typeof value['storage_objects'] === 'number') {
+          capacity = { database_bytes: value['database_bytes'], storage_bytes: value['storage_bytes'], storage_objects: value['storage_objects'] };
+        }
+      }
+    } catch (error) {
+      console.warn('Supabase capacity snapshot unavailable:', error instanceof Error ? error.message : 'unknown');
+    }
     const [activityResult, metricResult] = await Promise.all([
       db.from('api_request_activity')
         .select('id,provider,operation,status,started_at,finished_at,duration_ms,http_status,credits_used,result_count,error_code,error_message,metadata')
@@ -59,6 +72,7 @@ export const getOperationalDashboard = createServerFn({ method: 'GET' })
     return {
       activity: activityResult.data ?? [],
       active,
+      capacity,
       metrics: {
         window_days: 30,
         total_requests: rows.reduce((sum: number, row: any) => sum + (Number(row.total_requests) || 0), 0),

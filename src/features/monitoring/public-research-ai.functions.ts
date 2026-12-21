@@ -80,7 +80,7 @@ export const analyzePublicResearchSources = createServerFn({ method: 'POST' })
     ].join('\n\n');
     let generated: string;
     try {
-      const result = await generateGeminiText({ prompt, systemInstruction:'Anda adalah analis riset media sosial yang teliti, tidak partisan, dan berbasis bukti.', maxOutputTokens:8000, timeoutMs:60000 });
+      const result = await generateGeminiText({ userId: context.userId, registryDb: context.supabase, prompt, systemInstruction:'Anda adalah analis riset media sosial yang teliti, tidak partisan, dan berbasis bukti.', maxOutputTokens:8000, timeoutMs:60000 });
       generated = result.text;
     } catch (cause) { throw new Error(safeError(cause)); }
     let parsed: unknown;

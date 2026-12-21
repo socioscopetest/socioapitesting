@@ -47,13 +47,14 @@ export async function startRequestActivity(
     status: 'processing',
     started_at: startedAt.toISOString(),
     metadata: safeMetadata,
-  }).select('id,started_at').single();
+  }).select('id').single();
   if (error || !data) throw new Error('Lifecycle request tidak dapat dicatat; request eksternal dibatalkan.');
   return { id: data.id as string, startedAt };
 }
 
 export async function finishRequestActivity(
   db: Db,
+  userId: string,
   request: { id: string; startedAt: Date },
   result: {
     status: 'completed' | 'failed' | 'timeout' | 'rejected';
@@ -69,7 +70,18 @@ export async function finishRequestActivity(
   const safeMetadata = result.metadata
     ? Object.fromEntries(Object.entries(result.metadata).filter(([key]) => !/key|token|secret|password|authorization|prompt|body/i.test(key)))
     : undefined;
-  const { error } = await (null as unknown as Db).from('api_request_activity');
-  void error;
-  return { finishedAt, durationMs: Math.max(0, finishedAt.getTime() - request.startedAt.getTime()), safeMetadata };
+  const update = {
+    status: result.status,
+    finished_at: finishedAt.toISOString(),
+    duration_ms: Math.max(0, finishedAt.getTime() - request.startedAt.getTime()),
+    http_status: result.httpStatus ?? null,
+    credits_used: result.creditsUsed ?? null,
+    result_count: result.resultCount ?? null,
+    error_code: result.errorCode ?? null,
+    error_message: result.errorMessage?.slice(0, 500) ?? null,
+    ...(safeMetadata ? { metadata: safeMetadata } : {}),
+  };
+  const { error } = await db.from('api_request_activity').update(update)
+    .eq('id', request.id).eq('user_id', userId);
+  if (error) console.error('Unable to finalize request lifecycle:', error.message);
 }

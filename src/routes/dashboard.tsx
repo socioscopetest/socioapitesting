@@ -6,6 +6,7 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';
 import { getSocioAPIBilling, checkSocioAPIHost } from '@/features/monitoring/search.functions';
+import { listIntegrationRegistry, updateIntegrationMode, getOperationalDashboard } from '@/features/monitoring/integration.functions';
 import { asRecord, display, type SavedInstagramSearch, type Platform, type Action } from '@/features/monitoring/data';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -20,6 +21,7 @@ export const Route = createFileRoute('/dashboard')({
 
 const PAGE_SIZE = 10;
 const platforms: Platform[] = ['instagram', 'tiktok', 'twitter', 'facebook', 'youtube', 'threads', 'news', 'tv', 'radio', 'core'];
+const integrationPurpose: Record<string, string> = { socioapi: 'Social monitoring, profile/post search, News, TV/Radio', supabase: 'Authentication, database, user data, storage', gemini: 'AI text generation and analysis', openai: 'GPT-based generation and analysis', decodo: 'Google News / web data retrieval', apify: 'Actor-based scraping / Digest Apify' };
 
 function queryLabel(item: SavedInstagramSearch) {
   try {
@@ -58,11 +60,17 @@ function DashboardPage() {
   const [connection, setConnection] = useState<{reachable:boolean;key_configured:boolean;host_status:number|null;outbound_ip:string|null;message:string}|null>(null);
   const [connectionLoading, setConnectionLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview'|'saved'>('overview');
+  const [integrations, setIntegrations] = useState<{provider:string;mode:'on'|'off'|'paused';updated_at:string}[]>([]);
+  const [operations, setOperations] = useState<{activity:Array<{id:string;provider:string;operation:string;status:string;started_at:string;duration_ms:number|null;http_status:number|null;credits_used:number|null;result_count:number|null;error_message:string|null}>;active:Array<{id:string;provider:string;operation:string;status:string;started_at:string}>;metrics:{window_days:number;total_requests:number;successful:number;failed:number;in_progress:number;credits_used:number;by_provider:Record<string,{requests:number;success:number;failed:number;credits:number;durationTotal:number;durationCount:number}>}}|null>(null);
+  const [integrationBusy, setIntegrationBusy] = useState<string | null>(null);
 
   const loadHistory = useServerFn(listMonitoringSearches);
   const loadBilling = useServerFn(getSocioAPIBilling);
   const testHost = useServerFn(checkSocioAPIHost);
   const removeSearch = useServerFn(deleteMonitoringSearch);
+  const loadIntegrations = useServerFn(listIntegrationRegistry);
+  const saveIntegrationMode = useServerFn(updateIntegrationMode);
+  const loadOperations = useServerFn(getOperationalDashboard);
 
   useEffect(() => {
     let active = true;
@@ -93,6 +101,30 @@ function DashboardPage() {
   }, [userId, loadHistory, page, platform, keyword]);
 
   useEffect(() => { void refreshHistory(); }, [refreshHistory]);
+
+  const refreshOperations = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const [registry, snapshot] = await Promise.all([loadIntegrations(), loadOperations()]);
+      setIntegrations(registry.integrations as typeof integrations);
+      setOperations(snapshot as typeof operations);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Registry dan metrik operasional gagal dimuat.');
+    }
+  }, [userId, loadIntegrations, loadOperations]);
+
+  useEffect(() => { void refreshOperations(); }, [refreshOperations]);
+
+  async function changeIntegrationMode(provider: string, mode: 'on'|'off'|'paused') {
+    setIntegrationBusy(provider);
+    try {
+      await saveIntegrationMode({ data: { provider: provider as 'socioapi'|'supabase'|'gemini'|'openai'|'decodo'|'apify', mode } });
+      toast.success(`${provider.toUpperCase()} disetel ke ${mode.toUpperCase()}.`);
+      await refreshOperations();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Kontrol integrasi gagal diperbarui.');
+    } finally { setIntegrationBusy(null); }
+  }
 
   const refreshBilling = useCallback(async () => {
     if (!userId) return;
@@ -166,8 +198,8 @@ function DashboardPage() {
         {!userId ? <section className="rounded-xl border border-border bg-card p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-muted-foreground" size={30}/><h2 className="text-lg font-semibold">Masuk untuk melihat Dashboard</h2><p className="mt-2 text-sm text-muted-foreground">Usage, aktivitas pencarian, dan koneksi akun ditampilkan setelah Anda masuk.</p><Link to="/" className="mt-4 inline-block text-sm text-primary hover:underline">Ke halaman masuk</Link></section> : activeTab === 'overview' ? <>
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric icon={<Coins size={18}/>} label="SocioAPI Credits" value={billing ? billing.remaining_credits.toLocaleString('id-ID',{maximumFractionDigits:2}) : 'N/A'} detail={billingError || billing?.package_name || 'Saldo provider'} />
-            <Metric icon={<Activity size={18}/>} label="Recent Requests" value={String(recent.length)} detail={todayCount + ' aktivitas hari ini pada 5 data terbaru'} />
-            <Metric icon={<CheckCircle2 size={18}/>} label="Success (recent)" value={String(successful)} detail={failed + ' gagal dari 5 aktivitas terbaru'} />
+            <Metric icon={<Activity size={18}/>} label="Requests (30 hari)" value={String(operations?.metrics.total_requests ?? 0)} detail="Request lifecycle yang tercatat" />
+            <Metric icon={<CheckCircle2 size={18}/>} label="Berhasil / Gagal" value={`${operations?.metrics.successful ?? 0} / ${operations?.metrics.failed ?? 0}`} detail={`${operations?.metrics.in_progress ?? 0} masih berjalan`} />
             <Metric icon={<Database size={18}/>} label="Database / Storage" value="Belum tersedia" detail="Perlu metrik usage dari Supabase project" />
           </section>
 
@@ -199,20 +231,26 @@ function DashboardPage() {
 
           <section className="rounded-xl border border-border bg-card p-5">
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Active Requests</h2><p className="mt-1 text-xs text-muted-foreground">Request yang masih berjalan akan muncul setelah lifecycle job tercatat.</p></div><Zap size={18} className="text-muted-foreground"/></div>
-            <div className="mt-4 rounded-lg border border-dashed border-border p-5 text-center"><p className="text-sm font-medium">Belum ada request aktif yang dapat diverifikasi</p><p className="mt-1 text-xs text-muted-foreground">Riwayat yang tersedia saat ini menyimpan hasil akhir. Pemantauan queued / processing / completed secara terpusat memerlukan pencatatan job lifecycle dari saat request dimulai.</p></div>
+            {operations?.active.length ? <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2">Provider</th><th className="px-3 py-2">Operasi</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Dimulai</th></tr></thead><tbody className="divide-y divide-border">{operations.active.map(item => <tr key={item.id}><td className="px-3 py-3 font-semibold uppercase">{item.provider}</td><td className="px-3 py-3">{item.operation}</td><td className="px-3 py-3">{item.status}</td><td className="px-3 py-3">{formatDate(item.started_at)}</td></tr>)}</tbody></table></div> : <div className="mt-4 rounded-lg border border-dashed border-border p-5 text-center"><p className="text-sm font-medium">Tidak ada request aktif</p><p className="mt-1 text-xs text-muted-foreground">Request baru dari jalur SocioAPI akan tercatat sejak dimulai sampai selesai.</p></div>}
           </section>
 
           <section className="rounded-xl border border-border bg-card p-5">
             <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Integration Control</h2><p className="mt-1 text-xs text-muted-foreground">Inventaris awal layanan eksternal dan kesiapan monitoring.</p></div><Globe2 size={18} className="text-muted-foreground"/></div>
             <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead className="bg-muted/50 text-muted-foreground"><tr><th className="px-3 py-2">Provider</th><th className="px-3 py-2">Digunakan untuk</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Usage</th><th className="px-3 py-2">Control</th></tr></thead><tbody className="divide-y divide-border">
-              <IntegrationRow name="SocioAPI" purpose="Social monitoring, profile/post search, News, TV/Radio" status={connection?.reachable && connection.key_configured ? 'Host & key terdeteksi' : 'Belum diverifikasi'} usage={billing ? billing.remaining_credits.toLocaleString('id-ID') + ' credits tersisa' : 'Billing belum tersedia'} control="Test Connection tersedia"/>
-              <IntegrationRow name="Supabase" purpose="Authentication, database, user data, storage" status="Terhubung untuk data aplikasi" usage="Storage quota belum tersedia" control="Health check belum tersedia"/>
-              <IntegrationRow name="Google Gemini" purpose="AI workflows (perlu pemetaan pemanggilan aktual)" status="Belum diaudit" usage="Token / biaya belum tersedia" control="Belum tersedia"/>
-              <IntegrationRow name="OpenAI" purpose="AI workflows (perlu pemetaan model aktual)" status="Belum diaudit" usage="Token / biaya belum tersedia" control="Belum tersedia"/>
-              <IntegrationRow name="Decodo" purpose="Google News / web data retrieval" status="Belum diaudit" usage="Kuota provider belum tersedia" control="Belum tersedia"/>
-              <IntegrationRow name="Apify" purpose="Actor-based scraping / Digest Apify" status="Belum diaudit" usage="Credits belum tersedia" control="Belum tersedia"/>
+              {['socioapi','supabase','gemini','openai','decodo','apify'].map(provider => {
+                const mode = integrations.find(item => item.provider === provider)?.mode ?? 'on';
+                const usage = operations?.metrics.by_provider[provider];
+                const health = provider === 'socioapi' && connection?.reachable ? 'Host reachable' : provider === 'supabase' ? 'Database terhubung' : 'Health check belum dijalankan';
+                return <tr key={provider}>
+                  <td className="px-3 py-3 font-semibold uppercase">{provider}</td>
+                  <td className="px-3 py-3 text-muted-foreground">{integrationPurpose[provider]}</td>
+                  <td className="px-3 py-3"><span className={mode === 'on' ? 'text-emerald-600' : mode === 'paused' ? 'text-amber-600' : 'text-destructive'}>{mode.toUpperCase()}</span><div className="text-[10px] text-muted-foreground">{health}</div></td>
+                  <td className="px-3 py-3 text-muted-foreground">{usage ? `${usage.requests} req · ${usage.credits.toFixed(2)} credits` : provider === 'socioapi' && billing ? `${billing.remaining_credits.toLocaleString('id-ID')} credits tersisa` : 'Belum ada metrik provider'}</td>
+                  <td className="px-3 py-3"><select aria-label={`Mode ${provider}`} value={mode} disabled={provider === 'supabase' || integrationBusy === provider} onChange={event => void changeIntegrationMode(provider, event.target.value as 'on'|'off'|'paused')} className="h-8 rounded-md border border-input bg-background px-2 text-xs"><option value="on">ON</option><option value="paused">PAUSE</option><option value="off">OFF</option></select></td>
+                </tr>;
+              })}
             </tbody></table></div>
-            <p className="mt-3 text-xs text-muted-foreground">ON / OFF / PAUSE belum diaktifkan: perubahan mode harus ditegakkan di backend pada seluruh jalur pemanggilan provider agar OFF benar-benar menghentikan request baru tanpa memutus proses yang sedang berjalan.</p>
+            <p className="mt-3 text-xs text-muted-foreground">Kontrol mode tersimpan per akun dan memblokir request baru pada jalur yang sudah terhubung ke registry. Supabase dikunci ON karena merupakan infrastruktur inti. Request yang sudah berjalan tidak dibatalkan saat mode diubah.</p>
           </section>
           <section className="rounded-xl border border-border bg-card p-5"><div className="flex items-center gap-2"><CircleAlert size={17} className="text-muted-foreground"/><h2 className="font-semibold">System Health & Alerts</h2></div><p className="mt-2 text-sm text-muted-foreground">Dashboard saat ini menampilkan hasil pemeriksaan koneksi SocioAPI yang dijalankan manual. Pemeriksaan berkala, notifikasi kuota, dan agregasi error lintas provider memerlukan health-check scheduler serta registry terpusat.</p></section>
         </> : <section className="rounded-xl border border-border bg-card p-5">

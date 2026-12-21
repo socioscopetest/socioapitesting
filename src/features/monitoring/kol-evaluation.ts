@@ -7,16 +7,17 @@ const num=(v:unknown):number|null=>{if(typeof v==='number'&&Number.isFinite(v))r
 const date=(v:unknown):string|null=>{if(typeof v!=='string'&&typeof v!=='number')return null;const d=new Date(v);return Number.isNaN(d.getTime())?null:d.toISOString();};
 export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unknown>,filter:KolFilter,now=new Date()):KolEvaluation{
  const stats={...record(item['metrics']),...record(item['statistics'])};const user=record(item['user']);const owner=record(item['owner']);const author=record(item['author']);const profile=record(item['profile']);
- const followers=num(pick(item,['followers','follower_count','subscriber_count','subscribers'])??pick(stats,['followers','follower_count','subscriber_count'])??pick(user,['followers','follower_count'])??pick(profile,['followers','follower_count']));
+ const followers=num(pick(item,['followers','follower_count','subscriber_count','subscribers'])??pick(stats,['followers','follower_count','subscriber_count'])??pick(user,['followers','follower_count'])??pick(profile,['followers','follower_count'])??pick(author,['followers','follower_count','subscriber_count'])??pick(owner,['followers','follower_count','subscriber_count']));
  const following=num(pick(item,['following','following_count'])??pick(stats,['following','following_count'])??pick(user,['following','following_count']));
- const postItems=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
+ const nestedPosts=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
+ const postItems=nestedPosts.length?nestedPosts:((pick(item,['like_count','likes','favorite_count','comment_count','comments','view_count','views','play_count'])!==undefined)?[item]:[]);
  const postLikes=postItems.map(v=>num(pick(record(v),['likes','like_count','favorite_count']))).filter((v):v is number=>v!==null);
- const likes=num(pick(item,['avg_likes','average_likes','likes_avg'])??pick(stats,['avg_likes','average_likes']))??(postLikes.length?postLikes.reduce((a,b)=>a+b,0)/postLikes.length:null);
+ const likes=num(pick(item,['avg_likes','average_likes','likes_avg'])??pick(stats,['avg_likes','average_likes'])??pick(author,['avg_likes','average_likes'])??pick(owner,['avg_likes','average_likes']))??(postLikes.length?postLikes.reduce((a,b)=>a+b,0)/postLikes.length:null);
  const postComments=postItems.map(v=>num(pick(record(v),['comments','comment_count']))).filter((v):v is number=>v!==null);
- const comments=num(pick(item,['avg_comments','average_comments','comments_avg'])??pick(stats,['avg_comments','average_comments']))??(postComments.length?postComments.reduce((a,b)=>a+b,0)/postComments.length:null);
+ const comments=num(pick(item,['avg_comments','average_comments','comments_avg'])??pick(stats,['avg_comments','average_comments'])??pick(author,['avg_comments','average_comments'])??pick(owner,['avg_comments','average_comments']))??(postComments.length?postComments.reduce((a,b)=>a+b,0)/postComments.length:null);
  const postViews=postItems.map(v=>num(pick(record(v),['views','view_count','play_count']))).filter((v):v is number=>v!==null);
- const views=num(pick(item,['avg_views','average_views','views','view_count','video_views'])??pick(stats,['avg_views','average_views','views','view_count']))??(postViews.length?postViews.reduce((a,b)=>a+b,0)/postViews.length:null);
- const posts=num(pick(item,['posts_count','post_count','event_count','video_count','videos'])??pick(stats,['posts_count','post_count','video_count']))??(postItems.length?postItems.length:null);
+ const views=num(pick(item,['avg_views','average_views','views','view_count','video_views'])??pick(stats,['avg_views','average_views','views','view_count'])??pick(author,['avg_views','average_views','views'])??pick(owner,['avg_views','average_views','views']))??(postViews.length?postViews.reduce((a,b)=>a+b,0)/postViews.length:null);
+ const posts=num(pick(item,['posts_count','post_count','event_count','video_count','videos'])??pick(stats,['posts_count','post_count','video_count'])??pick(author,['posts_count','post_count','video_count'])??pick(owner,['posts_count','post_count','video_count']));
  const explicitEr=num(pick(item,['engagement_rate','engagementRate'])??pick(stats,['engagement_rate','engagementRate']));
  const er=explicitEr??(followers&&followers>0&&likes!==null&&comments!==null?((likes+comments)/followers)*100:null);
  const postDates=postItems.map(v=>date(pick(record(v),['created_at','published_at','timestamp','created_time']))).filter((v):v is string=>v!==null).sort();

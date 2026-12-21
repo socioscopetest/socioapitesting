@@ -105,6 +105,8 @@ export const generateDigestTopic = createServerFn({ method: 'POST' })
       ].filter(Boolean).join('\n\n');
 
       const result = await generateOpenAIJson<z.infer<typeof generatedSchema>>({
+        userId,
+        registryDb: context.supabase,
         prompt,
         systemInstruction: 'Anda adalah editor senior Daily Executive Digest untuk pembaca eksekutif di Indonesia. Ikuti instruksi editorial dan hasilkan hanya objek JSON sesuai skema.',
         schemaName: 'digest_topic_generation',

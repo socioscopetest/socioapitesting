@@ -177,7 +177,7 @@ export const fetchDigestGoogleNewsSnapshot = createServerFn({ method: 'POST' })
     ];
     const db = context.supabase as any;
     const { assertIntegrationEnabled, startRequestActivity, finishRequestActivity } = await import('@/features/monitoring/integration-registry.server');
-    await assertIntegrationEnabled(db, context.userId, 'decodo');
+    await assertIntegrationEnabled(db, context.userId, 'decodo', 'google_news_indonesia_snapshot');
     const requestActivity = await startRequestActivity(db, context.userId, 'decodo', 'google_news_indonesia_snapshot', { editionId: data.editionId, feed: data.feed });
     const attemptHistory: Array<{ attemptNo:number; taskId:string|null; httpStatus:number|null; apiStatusCode:number|null; targetStatusCode:number|null; responseType:string|null; outcome:string; renderingMode:string; geo:string }> = [];
     let result: Record<string, any> | null = null;

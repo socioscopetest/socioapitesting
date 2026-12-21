@@ -55,7 +55,7 @@ export const startApifyQaRun = createServerFn({ method: 'POST' })
     if (error || !query) throw new Error('Query tidak ditemukan.');
     if (query.status === 'disabled') throw new Error('Query masih disabled. Ubah ke status QA sebelum menjalankan uji.');
     const input = buildActorInput(query.expression, data);
-    const body = asRecord(asRecord(await apifyRequest(`/acts/${APIFY_ACTOR_ID}/runs?maxItems=${input['maxItems']}`, { method: 'POST', body: input }))['data']);
+    const body = asRecord(asRecord(await apifyRequest(`/acts/${APIFY_ACTOR_ID}/runs?maxItems=${input['maxItems']}`, { method: 'POST', body: input, userId: context.userId, registryDb: context.supabase }))['data']);
     const status = nextRunState('READY', body['status']);
     const { data: saved, error: saveError } = await context.supabase.from('apify_digest_runs').insert({
       user_id: context.userId, query_id: query.id, environment: 'qa', apify_run_id: str(body['id']),
@@ -93,7 +93,7 @@ export const refreshApifyRun = createServerFn({ method: 'POST' })
     const { data: run, error } = await context.supabase.from('apify_digest_runs')
       .select('id,apify_run_id,status,environment').eq('id', data.runId).eq('user_id', context.userId).eq('environment', 'qa').single();
     if (error || !run?.apify_run_id) throw new Error('Run QA tidak ditemukan.');
-    const remote = asRecord(asRecord(await apifyRequest(`/actor-runs/${encodeURIComponent(run.apify_run_id)}`))['data']);
+    const remote = asRecord(asRecord(await apifyRequest(`/actor-runs/${encodeURIComponent(run.apify_run_id)}`, { userId: context.userId, registryDb: context.supabase }))['data']);
     const status = nextRunState(run.status, remote['status']);
     const stats = asRecord(remote['stats']);
     const update = {
@@ -117,7 +117,7 @@ export const importApifyRunDataset = createServerFn({ method: 'POST' })
     if (error || !run) throw new Error('Run QA tidak ditemukan.');
     if (run.status !== 'SUCCEEDED' || !run.dataset_id) throw new Error('Dataset hanya bisa diambil setelah run SUCCEEDED.');
     if (run.imported_at) return { inserted: run.inserted_count, duplicates: run.duplicate_count, already: true };
-    const items = await apifyRequest(`/datasets/${encodeURIComponent(run.dataset_id)}/items?clean=true&format=json&limit=100`);
+    const items = await apifyRequest(`/datasets/${encodeURIComponent(run.dataset_id)}/items?clean=true&format=json&limit=100`, { userId: context.userId, registryDb: context.supabase });
     const raw = (Array.isArray(items) ? items : []).map(asRecord);
     const mapped = raw.map(item => ({ ...mapArticle(item), raw: item as JsonObj }));
     const keys = mapped.map(m => m.dedupe_key);

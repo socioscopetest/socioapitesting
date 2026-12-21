@@ -59,7 +59,6 @@ function CustomToolsResearchPage() {
   const [aiRunning, setAiRunning] = useState(false);
   const [analysisRows, setAnalysisRows] = useState<Record<string, unknown>[]>([]);
   const [kolFilters, setKolFilters] = useState<Record<KolPlatform,KolFilter>>({instagram:defaultKolFilter(),tiktok:defaultKolFilter(),twitter:defaultKolFilter(),threads:defaultKolFilter(),youtube:defaultKolFilter()});
-  const [kolFilterPlatform, setKolFilterPlatform] = useState<KolPlatform>('instagram');
 
   useEffect(() => {
     let active = true;
@@ -145,14 +144,16 @@ function CustomToolsResearchPage() {
     toast.success('Koreksi klasifikasi disimpan.');
   }
 
-  function updateKolFilter(field:keyof KolFilter,value:number|boolean|string[]) {
-    setKolFilters(current=>({...current,[kolFilterPlatform]:{...current[kolFilterPlatform],[field]:value}}));
+  function updateKolFilter(platform:KolPlatform,field:keyof KolFilter,value:number|boolean|string[]) {
+    setKolFilters(current=>({...current,[platform]:{...current[platform],[field]:value}}));
   }
 
   async function persistKolFilter() {
+    const selected=platforms.filter((platform):platform is KolPlatform=>kolPlatforms.includes(platform as KolPlatform));
+    if(!selected.length){toast.error('Pilih minimal satu platform untuk mengatur kriteria KOL.');return;}
     try {
-      await saveKolFilter({data:{platform:kolFilterPlatform,filter:kolFilters[kolFilterPlatform]}});
-      toast.success('Kriteria KOL '+platformOptions.find(item=>item.id===kolFilterPlatform)?.label+' berhasil disimpan.');
+      for(const platform of selected) await saveKolFilter({data:{platform,filter:kolFilters[platform]}});
+      toast.success('Kriteria KOL tersimpan untuk '+selected.map(platform=>platformOptions.find(item=>item.id===platform)?.label).join(', ')+'.');
     } catch(error) { toast.error(error instanceof Error?error.message:'Kriteria KOL gagal disimpan.'); }
   }
 
@@ -270,14 +271,16 @@ function CustomToolsResearchPage() {
         </div>
 
         {(method==='profile'||method==='import') && <div className="mt-6 rounded-lg border border-border bg-muted/20 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-sm font-semibold">4. Kriteria kualifikasi kandidat KOL</h4><p className="mt-1 text-xs text-muted-foreground">Atur ambang minimum untuk hasil Pencarian Profil. Kriteria disimpan per platform dan dipakai saat evaluasi kandidat otomatis.</p></div><Button type="button" size="sm" variant="outline" onClick={()=>void persistKolFilter()}>Simpan kriteria</Button></div>
-          <div className="mt-3 max-w-xs"><label className="text-xs font-medium">Platform kriteria</label><select value={kolFilterPlatform} onChange={event=>setKolFilterPlatform(event.target.value as KolPlatform)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm">{platformOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {([{key:'min_followers',label:'Minimum follower'},{key:'min_avg_likes',label:'Minimum rata-rata likes'},{key:'min_avg_comments',label:'Minimum rata-rata komentar'},{key:'min_views',label:'Minimum views'},{key:'min_engagement_rate',label:'Minimum engagement rate (%)'},{key:'min_posts',label:'Minimum jumlah konten'},{key:'active_within_days',label:'Aktif dalam (hari)'}] as const).map(field=><label key={field.key} className="text-xs font-medium">{field.label}<Input type="number" min="0" step={field.key==='min_engagement_rate'?'0.1':'1'} value={kolFilters[kolFilterPlatform][field.key]} onChange={event=>updateKolFilter(field.key,Math.max(0,Number(event.target.value)||0))} className="mt-1 h-9"/></label>)}
-          </div>
-          <label className="mt-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={kolFilters[kolFilterPlatform].require_original_content} onChange={event=>updateKolFilter('require_original_content',event.target.checked)}/>Wajibkan indikator konten orisinal bila tersedia</label>
-          <div className="mt-3"><p className="text-xs font-semibold">Jenis akun yang dikecualikan</p><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{exclusionOptions.map(item=><label key={item} className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={kolFilters[kolFilterPlatform].excluded_account_types.includes(item)} onChange={event=>updateKolFilter('excluded_account_types',event.target.checked?[...kolFilters[kolFilterPlatform].excluded_account_types,item]:kolFilters[kolFilterPlatform].excluded_account_types.filter(value=>value!==item))}/>{item}</label>)}</div></div>
-          <p className="mt-3 text-[10px] text-muted-foreground">Jika metrik tidak tersedia dari SocioAPI, nilainya tetap ditandai belum tersedia dan tidak dianggap nol. Pilih platform yang sesuai sebelum menyimpan kriteria.</p>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-sm font-semibold">4. Kriteria kualifikasi kandidat KOL</h4><p className="mt-1 text-xs text-muted-foreground">Kriteria mengikuti checklist platform di atas. Setiap platform memiliki ambang sendiri dan disimpan ke database sesuai platform yang dipilih.</p></div><Button type="button" size="sm" variant="outline" onClick={()=>void persistKolFilter()}>Simpan kriteria platform terpilih</Button></div>
+          {platforms.length===0 ? <p className="mt-3 text-xs text-muted-foreground">Pilih minimal satu platform pada bagian 2 untuk menampilkan kriterianya.</p> : <div className="mt-4 space-y-4">{platforms.map(platform=>{const key=platform as KolPlatform;const filter=kolFilters[key];return <div key={key} className="rounded-lg border border-border bg-background p-4">
+            <h5 className="text-sm font-semibold">{platformOptions.find(item=>item.id===platform)?.label}</h5>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {([{key:'min_followers',label:'Minimum follower'},{key:'min_avg_likes',label:'Minimum rata-rata likes'},{key:'min_avg_comments',label:'Minimum rata-rata komentar'},{key:'min_views',label:'Minimum views'},{key:'min_engagement_rate',label:'Minimum engagement rate (%)'},{key:'min_posts',label:'Minimum jumlah konten'},{key:'active_within_days',label:'Aktif dalam (hari)'}] as const).map(field=><label key={field.key} className="text-xs font-medium">{field.label}<Input type="number" min="0" step={field.key==='min_engagement_rate'?'0.1':'1'} value={filter[field.key]} onChange={event=>updateKolFilter(key,field.key,Math.max(0,Number(event.target.value)||0))} className="mt-1 h-9"/></label>)}
+            </div>
+            <label className="mt-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={filter.require_original_content} onChange={event=>updateKolFilter(key,'require_original_content',event.target.checked)}/>Wajibkan indikator konten orisinal bila tersedia</label>
+            <div className="mt-3"><p className="text-xs font-semibold">Jenis akun yang dikecualikan</p><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{exclusionOptions.map(item=><label key={item} className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={filter.excluded_account_types.includes(item)} onChange={event=>updateKolFilter(key,'excluded_account_types',event.target.checked?[...filter.excluded_account_types,item]:filter.excluded_account_types.filter(value=>value!==item))}/>{item}</label>)}</div></div>
+          </div>;})}</div>}
+          <p className="mt-3 text-[10px] text-muted-foreground">Metrik yang tidak tersedia dari SocioAPI tetap ditandai belum tersedia dan tidak dianggap nol. Saat pencarian dijalankan, kriteria untuk setiap platform terpilih ikut disimpan otomatis.</p>
         </div>}
 
         <div className="mt-5 flex flex-wrap items-center gap-3"><Button onClick={() => void runSearch()} disabled={running || platforms.length===0}>{running?<Loader2 className="animate-spin"/>:<Search size={15}/>}Mulai pencarian SocioAPI</Button><span className="text-xs text-muted-foreground">Setiap permintaan dapat menggunakan kredit sesuai ketentuan endpoint SocioAPI.</span></div>

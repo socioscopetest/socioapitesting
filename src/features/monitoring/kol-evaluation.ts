@@ -30,14 +30,14 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  const accountType=String(pick(item,['account_type','category','type'])??'')||null;
  const originality=pick(item,['is_original','original_content','is_original_content']);
  const isOriginal=typeof originality==='boolean'?originality:typeof originality==='string'?['true','original','yes'].includes(originality.toLowerCase()):null;
- const missing:string[]=[];if(filter.require_original_content&&isOriginal===null)missing.push('originality');if(filter.excluded_account_types.length>0&&accountType===null)missing.push('account_type');if(followers===null)missing.push('followers');if((platform==='tiktok'||platform==='youtube')&&views===null)missing.push('views');if(likes===null)missing.push('likes');if(comments===null)missing.push('comments');if(posts===null)missing.push('post_count');if(last===null)missing.push('last_active_at');
+ const missing:string[]=[];if(filter.require_original_content&&isOriginal===null)missing.push('originality');if(filter.excluded_account_types.length>0&&accountType===null)missing.push('account_type');if(followers===null)missing.push('followers');if(views===null)missing.push('views');if(likes===null)missing.push('likes');if(comments===null)missing.push('comments');if(posts===null)missing.push('post_count');if(last===null)missing.push('last_active_at');
  const reasons:string[]=[];let failed=false;let weak=false;
  const microNiche=followers!==null&&followers>=Math.max(1000,Math.floor(filter.min_followers/5))&&followers<filter.min_followers&&er!==null&&er>=filter.min_engagement_rate;
  const check=(label:string,value:number|null,min:number)=>{if(value===null){reasons.push(label+': data tidak tersedia dari SocioAPI.');return;}if(value<min){if(label==='Followers'&&microNiche){reasons.push('Followers: '+value+' di bawah ambang akun besar '+min+', tetapi dipertimbangkan sebagai Micro/Niche KOL karena engagement rate memenuhi.');return;}failed=true;reasons.push(label+': '+value+' di bawah minimum '+min+'.');}else reasons.push(label+': memenuhi ('+value+' ≥ '+min+').');};
  check('Followers',followers,filter.min_followers);
  check('Rata-rata likes',likes,filter.min_avg_likes);
  check('Rata-rata komentar',comments,filter.min_avg_comments);
- if(platform==='tiktok'||platform==='youtube')check('Views',views,filter.min_views);
+ check('Views',views,filter.min_views);
  if(er===null){reasons.push('Engagement rate: tidak dapat dihitung karena metrik interaksi/followers tidak lengkap.');}else if(er<filter.min_engagement_rate){failed=true;reasons.push('Engagement rate: '+er.toFixed(2)+'% di bawah minimum '+filter.min_engagement_rate+'%.');}else reasons.push('Engagement rate: memenuhi ('+er.toFixed(2)+'%).');
  check('Jumlah konten',posts,filter.min_posts);
  if(last){const age=(now.getTime()-new Date(last).getTime())/86400000;if(filter.active_within_days>0&&age>filter.active_within_days){failed=true;reasons.push('Aktivitas terakhir '+Math.floor(age)+' hari lalu, melewati batas '+filter.active_within_days+' hari.');}else reasons.push('Aktivitas akun masih dalam rentang yang ditentukan.');}else reasons.push('Aktivitas terakhir: data tidak tersedia dari SocioAPI.');

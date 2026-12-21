@@ -39,7 +39,7 @@ export function getRouteSidebarKey(pathname: string): string {
   if (normalized === '/custom-tools-research' || normalized.startsWith('/custom-tools-research/') || normalized === '/kol-database' || normalized.startsWith('/kol-database/')) {
     return 'route:/custom-tools';
   }
-  const routes = [...PRIMARY_SIDEBAR_ITEMS.map(item => item.to), ...DAILY_DIGEST_ITEMS.map(item => item.to), '/docs', '/radio-station-list', '/tv-station-list'];
+  const routes = [...PRIMARY_SIDEBAR_ITEMS.map(item => item.to), ...DAILY_DIGEST_ITEMS.map(item => item.to), '/docs', '/radio-station-list', '/tv-station-list', '/account'];
   const route = routes
     .filter(candidate => candidate === '/' ? normalized === '/' : normalized === candidate || normalized.startsWith(candidate + '/'))
     .sort((a, b) => b.length - a.length)[0] ?? normalized;

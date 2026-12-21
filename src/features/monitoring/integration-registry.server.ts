@@ -1,0 +1,75 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export const INTEGRATION_PROVIDERS = ['socioapi', 'supabase', 'gemini', 'openai', 'decodo', 'apify'] as const;
+export type IntegrationProvider = typeof INTEGRATION_PROVIDERS[number];
+export type IntegrationMode = 'on' | 'off' | 'paused';
+
+type Db = SupabaseClient<any>;
+
+export async function ensureIntegrationRegistry(db: Db, userId: string) {
+  const rows = INTEGRATION_PROVIDERS.map(provider => ({ user_id: userId, provider, mode: 'on' as const }));
+  const { error } = await db.from('integration_registry').upsert(rows, { onConflict: 'user_id,provider', ignoreDuplicates: true });
+  if (error) throw new Error('Registry integrasi gagal dimuat.');
+  const { data, error: readError } = await db.from('integration_registry')
+    .select('provider,mode,updated_at')
+    .eq('user_id', userId);
+  if (readError) throw new Error('Status integrasi gagal dibaca.');
+  return data ?? [];
+}
+
+export async function assertIntegrationEnabled(db: Db, userId: string, provider: IntegrationProvider) {
+  const { data, error } = await db.from('integration_registry')
+    .select('mode')
+    .eq('user_id', userId)
+    .eq('provider', provider)
+    .maybeSingle();
+  if (error) throw new Error('Kontrol integrasi tidak dapat diverifikasi. Request diblokir demi keamanan.');
+  const mode = (data?.mode ?? 'on') as IntegrationMode;
+  if (mode !== 'on') {
+    const label = mode === 'paused' ? 'dijeda sementara' : 'dinonaktifkan';
+    throw new Error(`Integrasi ${provider} sedang ${label}. Ubah statusnya dari Dashboard untuk menerima request baru.`);
+  }
+}
+
+export async function startRequestActivity(
+  db: Db,
+  userId: string,
+  provider: IntegrationProvider,
+  operation: string,
+  metadata: Record<string, unknown> = {},
+) {
+  const startedAt = new Date();
+  const safeMetadata = Object.fromEntries(Object.entries(metadata).filter(([key]) => !/key|token|secret|password|authorization|prompt|body/i.test(key)));
+  const { data, error } = await db.from('api_request_activity').insert({
+    user_id: userId,
+    provider,
+    operation,
+    status: 'processing',
+    started_at: startedAt.toISOString(),
+    metadata: safeMetadata,
+  }).select('id,started_at').single();
+  if (error || !data) throw new Error('Lifecycle request tidak dapat dicatat; request eksternal dibatalkan.');
+  return { id: data.id as string, startedAt };
+}
+
+export async function finishRequestActivity(
+  db: Db,
+  request: { id: string; startedAt: Date },
+  result: {
+    status: 'completed' | 'failed' | 'timeout' | 'rejected';
+    httpStatus?: number | null;
+    creditsUsed?: number | null;
+    resultCount?: number | null;
+    errorCode?: string | null;
+    errorMessage?: string | null;
+    metadata?: Record<string, unknown>;
+  },
+) {
+  const finishedAt = new Date();
+  const safeMetadata = result.metadata
+    ? Object.fromEntries(Object.entries(result.metadata).filter(([key]) => !/key|token|secret|password|authorization|prompt|body/i.test(key)))
+    : undefined;
+  const { error } = await (null as unknown as Db).from('api_request_activity');
+  void error;
+  return { finishedAt, durationMs: Math.max(0, finishedAt.getTime() - request.startedAt.getTime()), safeMetadata };
+}

@@ -95,8 +95,6 @@ export interface FileRoutesByFullPath {
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
   '/kol-database': typeof KolDatabaseRoute
-  '/kol-database': typeof KolDatabaseRoute
-  '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -111,6 +109,7 @@ export interface FileRoutesByTo {
   '/api-testing': typeof ApiTestingRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -126,6 +125,7 @@ export interface FileRoutesById {
   '/api-testing': typeof ApiTestingRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
   '/digest-builder': typeof DigestBuilderRoute
@@ -157,6 +157,7 @@ export interface FileRouteTypes {
     | '/api-testing'
     | '/custom-tools'
     | '/custom-tools-research'
+    | '/kol-database'
     | '/daily-digest'
     | '/digest-apify'
     | '/digest-builder'

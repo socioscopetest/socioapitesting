@@ -138,7 +138,7 @@ export const discoverSocioApiTopics = createServerFn({ method: 'POST' })
         'Kategori yang diizinkan: ' + JSON.stringify(allowedCategories),
         'Artikel: ' + JSON.stringify(candidates.map((item, index) => ({ index, title: item['title'], publisher: item['publisher'], domain: item['domain'], publishedAt: item['published_at'], snippet: item['snippet'], query: item['source_query_id'] }))),
       ].join('\n\n');
-      const { text: outputText } = await generateGeminiText({ prompt, timeoutMs: 90000 });
+      const { text: outputText } = await generateGeminiText({ userId: context.userId, registryDb: context.supabase, prompt, timeoutMs: 90000 });
       const parsed = JSON.parse(outputText);
       if (!Array.isArray(parsed.topics)) throw new Error('Format clustering Gemini tidak valid.');
 

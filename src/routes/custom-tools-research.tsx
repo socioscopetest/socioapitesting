@@ -7,8 +7,8 @@ import { researchClient } from '@/features/monitoring/research-database';
 import { supabase } from '@/integrations/supabase/client';
 import { searchSocioAPI, getSocioAPIPostDetail } from '@/features/monitoring/search.functions';
 import { analyzePublicResearchSources } from '@/features/monitoring/public-research-ai.functions';
-import { evaluateAndSaveKolCandidates, loadKolCandidates, loadKolFilters, saveKolFilter } from '@/features/monitoring/kol.functions';
-import type { KolEvaluation, KolFilter, KolPlatform } from '@/features/monitoring/kol-evaluation';
+import { evaluateAndSaveKolCandidates, loadKolFilters, saveKolFilter } from '@/features/monitoring/kol.functions';
+import type { KolFilter, KolPlatform } from '@/features/monitoring/kol-evaluation';
 import { asRecord, getItems, display, metric, dateWIB } from '@/features/monitoring/data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,11 +58,7 @@ function CustomToolsResearchPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [aiRunning, setAiRunning] = useState(false);
   const [analysisRows, setAnalysisRows] = useState<Record<string, unknown>[]>([]);
-  const [kolFilterPlatform, setKolFilterPlatform] = useState<KolPlatform>('instagram');
   const [kolFilters, setKolFilters] = useState<Record<KolPlatform,KolFilter>>({instagram:defaultKolFilter(),tiktok:defaultKolFilter(),twitter:defaultKolFilter(),threads:defaultKolFilter(),youtube:defaultKolFilter()});
-  const [kolCandidates, setKolCandidates] = useState<Record<string,unknown>[]>([]);
-  const [kolEvaluations, setKolEvaluations] = useState<Array<{platform:KolPlatform;evaluation:KolEvaluation}>>([]);
-  const [kolSaving, setKolSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -83,7 +79,7 @@ function CustomToolsResearchPage() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    Promise.all([loadKolFilters(),loadKolCandidates()]).then(([filterResult,candidateResult]) => {
+    loadKolFilters().then((filterResult) => {
       if (!active) return;
       setKolFilters(current => {
         const next={...current};
@@ -93,23 +89,9 @@ function CustomToolsResearchPage() {
         }
         return next;
       });
-      setKolCandidates(candidateResult.candidates as unknown as Record<string,unknown>[]);
     }).catch(error=>{if(active)toast.error(error instanceof Error?error.message:'Data kandidat KOL gagal disinkronkan.');});
     return ()=>{active=false;};
   },[userId]);
-
-  function updateKolFilter(field:keyof KolFilter,value:number|boolean|string[]) {
-    setKolFilters(current=>({...current,[kolFilterPlatform]:{...current[kolFilterPlatform],[field]:value}}));
-  }
-
-  async function persistKolFilter() {
-    setKolSaving(true);
-    try {
-      await saveKolFilter({data:{platform:kolFilterPlatform,filter:kolFilters[kolFilterPlatform]}});
-      toast.success('Filter '+platformOptions.find(x=>x.id===kolFilterPlatform)?.label+' tersimpan di database.');
-    } catch(error) { toast.error(error instanceof Error?error.message:'Filter KOL gagal disimpan.'); }
-    finally { setKolSaving(false); }
-  }
 
   async function saveResearchSettings() {
     if (!userId) return;
@@ -242,9 +224,6 @@ function CustomToolsResearchPage() {
             if (profile && response.http_status >= 200 && response.http_status < 300 && items.length) {
               try {
                 const synced=await evaluateAndSaveKolCandidates({data:{platform,sourceSearchId:response.synced_search_id??null,candidates:items}});
-                setKolEvaluations(current=>[...current,...synced.results.map(evaluation=>({platform,evaluation}))]);
-                const refreshed=await loadKolCandidates();
-                setKolCandidates(refreshed.candidates as unknown as Record<string,unknown>[]);
                 toast.success(synced.saved_count+' profil '+platformOptions.find(x=>x.id===platform)?.label+' dievaluasi dan disinkronkan ke database kandidat KOL.');
               } catch(error) { toast.error(error instanceof Error?error.message:'Evaluasi/sinkronisasi kandidat KOL gagal.'); }
             }
@@ -266,7 +245,7 @@ function CustomToolsResearchPage() {
   if (!userId) return <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center"><h1 className="text-2xl font-bold">Riset Media Sosial</h1><p className="mt-2 text-sm text-muted-foreground">Masuk untuk menggunakan pencarian SocioAPI.</p><Button className="mt-5" onClick={() => setAuthOpen(true)}>Masuk</Button><AuthDialog open={authOpen} onOpenChange={setAuthOpen} user={userId} /></div>;
 
   return <div className="min-h-screen"><AppSidebar /><div className="app-main">
-    <header className="topbar"><div className="flex items-center gap-2 text-xs"><Link to="/custom-tools" className="text-muted-foreground hover:text-foreground">Custom Tools</Link><span>/</span><span className="font-semibold">Riset Media Sosial</span></div><Button variant="outline" size="sm" onClick={() => setShowSettings(value => !value)}>Pengaturan isu & pengecualian</Button></header>
+    <header className="topbar"><div className="flex items-center gap-2 text-xs"><Link to="/custom-tools" className="text-muted-foreground hover:text-foreground">Custom Tools</Link><span>/</span><span className="font-semibold">Riset Media Sosial</span></div><div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={() => setShowSettings(value => !value)}>Pengaturan isu & pengecualian</Button><Button asChild size="sm"><Link to="/kol-database">Database Kandidat KOL</Link></Button></div></header>
     <main className="dashboard mx-auto w-full max-w-7xl px-5 py-8 md:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">SocioAPI · Riset Media Sosial</p><h1 className="mt-2 text-3xl font-extrabold">Riset & Pemantauan Media Sosial</h1><p className="mt-2 max-w-3xl text-sm text-muted-foreground">Temukan profil dan unggahan publik terkait pemerintahan, kebijakan negara, ekonomi nasional, dan politik Indonesia.</p></div><Link to="/custom-tools" className="inline-flex items-center gap-2 text-sm text-primary"><ArrowLeft size={15}/>Kembali ke Custom Tools</Link></div>
       <section className="mt-7 rounded-xl border border-border bg-card p-5">
@@ -278,25 +257,10 @@ function CustomToolsResearchPage() {
           : <div className="mt-3 max-w-3xl"><label className="text-xs font-medium">{method==='profile'?'Username, nama akun, atau URL profil':method==='hashtag'?'Hashtag (satu atau beberapa)':'Kata kunci atau frasa (satu per baris)'}</label><textarea value={query} onChange={event=>setQuery(event.target.value)} rows={4} placeholder={method==='profile'?'@username\nNama akun\nhttps://www.instagram.com/username/':method==='hashtag'?'#EkonomiIndonesia\n#KebijakanPublik':'kebijakan pemerintah\nanggaran negara'} className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"/><p className="mt-2 text-xs text-muted-foreground">{method==='hashtag'?'Hashtag diproses sebagai keyword pada endpoint pencarian unggahan yang tersedia.':'Pisahkan beberapa masukan dengan baris baru. Pencarian akan dilakukan per masukan dan platform.'}</p></div>}
         </div>
 
-        <div className="mt-6 rounded-xl border border-primary/30 bg-primary/[0.03] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-bold">4. Filter & kualifikasi kandidat KOL</h3><p className="mt-1 text-xs text-muted-foreground">Disimpan per pengguna dan per platform. SocioAPI tetap menerima parameter endpoint resminya; kriteria ini dievaluasi pada data profil yang dikembalikan.</p></div><select value={kolFilterPlatform} onChange={event=>setKolFilterPlatform(event.target.value as KolPlatform)} className="h-9 rounded-md border border-input bg-background px-3 text-xs">{platformOptions.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {([{key:'min_followers',label:'Minimum followers'},{key:'min_avg_likes',label:'Minimum rata-rata likes'},{key:'min_avg_comments',label:'Minimum rata-rata komentar'},{key:'min_views',label:'Minimum views'},{key:'min_engagement_rate',label:'Minimum engagement rate (%)'},{key:'min_posts',label:'Minimum jumlah konten'},{key:'active_within_days',label:'Aktif dalam (hari)'}] as const).map(field=><label key={field.key} className="text-xs font-medium">{field.label}<Input type="number" min="0" step={field.key==='min_engagement_rate'?'0.1':'1'} value={kolFilters[kolFilterPlatform][field.key]} onChange={event=>updateKolFilter(field.key,Math.max(0,Number(event.target.value)||0))} className="mt-1 h-9"/></label>)}
-          </div>
-          <label className="mt-3 flex items-center gap-2 text-xs"><input type="checkbox" checked={kolFilters[kolFilterPlatform].require_original_content} onChange={event=>updateKolFilter('require_original_content',event.target.checked)}/>Wajibkan indikasi konten orisinal (jika data SocioAPI mendukung)</label>
-          <div className="mt-3"><p className="text-xs font-semibold">Kecualikan jenis akun</p><div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{exclusionOptions.map(item=><label key={item} className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={kolFilters[kolFilterPlatform].excluded_account_types.includes(item)} onChange={event=>updateKolFilter('excluded_account_types',event.target.checked?[...kolFilters[kolFilterPlatform].excluded_account_types,item]:kolFilters[kolFilterPlatform].excluded_account_types.filter(value=>value!==item))}/>{item}</label>)}</div></div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="max-w-2xl text-[11px] text-muted-foreground">Metrik yang tidak dikirim SocioAPI ditandai sebagai tidak tersedia dan masuk status Perlu Verifikasi; tidak dianggap nol. Views diterapkan terutama untuk TikTok dan YouTube.</p><Button size="sm" onClick={()=>void persistKolFilter()} disabled={kolSaving}>{kolSaving?<Loader2 className="animate-spin"/>:null}Simpan filter platform</Button></div>
-        </div>
         <div className="mt-5 flex flex-wrap items-center gap-3"><Button onClick={() => void runSearch()} disabled={running || platforms.length===0}>{running?<Loader2 className="animate-spin"/>:<Search size={15}/>}Mulai pencarian SocioAPI</Button><span className="text-xs text-muted-foreground">Setiap permintaan dapat menggunakan kredit sesuai ketentuan endpoint SocioAPI.</span></div>
       </section>
       {showSettings && <section className="mt-5 grid gap-4 rounded-xl border border-border bg-card p-5 md:grid-cols-2"><div><h2 className="font-semibold">Kategori isu</h2><div className="mt-3 flex gap-2"><Input value={newIssue} onChange={event=>setNewIssue(event.target.value)} placeholder="Tambah kategori isu"/><Button onClick={()=>{if(newIssue.trim()&&!customIssues.includes(newIssue.trim()))setCustomIssues(current=>[...current,newIssue.trim()]);setNewIssue('');}}>Tambah</Button></div><div className="mt-3 flex flex-wrap gap-2">{customIssues.map(item=><button key={item} onClick={()=>setCustomIssues(current=>current.filter(value=>value!==item))} className="rounded-full border border-border px-3 py-1 text-xs">{item} ×</button>)}</div><p className="mt-2 text-[10px] text-muted-foreground">Kategori isu dan daftar pengecualian disimpan pada pengaturan akun Anda.</p></div><div><h2 className="font-semibold">Pengecualian jenis akun</h2><p className="mt-2 text-xs text-muted-foreground">Tandai indikasi akun yang perlu dikecualikan atau diperiksa manual. Sistem tidak menyimpulkan karakter pemilik akun.</p><div className="mt-3 grid grid-cols-2 gap-2">{exclusionOptions.map(item=><label key={item} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={excluded.includes(item)} onChange={event=>setExcluded(current=>event.target.checked?[...current,item]:current.filter(value=>value!==item))}/>{item}</label>)}<div className="mt-4"><Button size="sm" onClick={() => void saveResearchSettings()}>Simpan pengaturan</Button></div></div></div></section>}
 
-      <section className="mt-7 rounded-xl border border-border bg-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Database Kandidat KOL</h2><p className="mt-1 text-xs text-muted-foreground">Profil hasil SocioAPI yang telah dievaluasi dan disinkronkan ke Supabase. Status disertai alasan serta metrik yang tersedia.</p></div><span className="rounded-full border border-border px-3 py-1 text-xs">{kolCandidates.length} akun tersimpan</span></div>
-        {kolEvaluations.length>0&&<div className="mt-3 rounded-lg bg-muted/40 p-3 text-xs"><strong>Evaluasi pada pencarian terakhir:</strong> {kolEvaluations.filter(x=>x.evaluation.passed).length} kandidat lolos dari {kolEvaluations.length} profil diproses.</div>}
-        {kolEvaluations.length>0&&<div className="mt-3 space-y-2">{kolEvaluations.map(({platform,evaluation},index)=><article key={platform+'-'+evaluation.account_key+'-'+index} className="rounded-lg border border-border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">{evaluation.display_name??evaluation.username??evaluation.account_key??'Profil tanpa identitas'} · {platformOptions.find(x=>x.id===platform)?.label}</strong><span className="rounded-full border border-border px-2 py-1 text-[10px]">{evaluation.status.replaceAll('_',' ')}</span></div><ul className="mt-2 list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">{evaluation.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>{evaluation.missing_metrics.length>0&&<p className="mt-2 text-[10px] text-amber-700">Data belum tersedia: {evaluation.missing_metrics.join(', ')}</p>}</article>)}</div>}
-        <div className="mt-4 space-y-3">{kolCandidates.length===0?<p className="text-sm text-muted-foreground">Belum ada kandidat. Jalankan Pencarian Profil menggunakan SocioAPI untuk mulai membangun database.</p>:kolCandidates.map((candidate,index)=>{const status=String(candidate['qualification_status']??'PERLU_VERIFIKASI');const reasons=Array.isArray(candidate['reasons'])?candidate['reasons'].filter((v):v is string=>typeof v==='string'):[];const label=String(candidate['display_name']??candidate['username']??candidate['account_key']??'Akun tanpa nama');return <article key={String(candidate['id']??index)} className="rounded-lg border border-border p-3"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-center gap-3">{typeof candidate['avatar_url']==='string'&&<img src={candidate['avatar_url']} alt="" className="h-10 w-10 rounded-full object-cover"/>}<div><strong className="text-sm">{label}</strong><p className="text-xs text-muted-foreground">@{String(candidate['username']??'username tidak tersedia')} · {String(candidate['platform'])}</p></div></div><span className="rounded-full border border-border px-2 py-1 text-[10px] font-semibold">{status.replaceAll('_',' ')}</span></div><div className="mt-3 flex flex-wrap gap-3 text-[11px] text-muted-foreground"><span>Followers: {metric(candidate['followers'])}</span><span>Avg. likes: {metric(candidate['avg_likes'])}</span><span>Komentar: {metric(candidate['avg_comments'])}</span><span>ER: {candidate['engagement_rate']===null?'Tidak tersedia':String(candidate['engagement_rate'])+'%'}</span></div>{reasons.length>0&&<ul className="mt-3 list-disc space-y-1 pl-5 text-[11px] text-muted-foreground">{reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>}{typeof candidate['profile_url']==='string'&&safeUrl(candidate['profile_url'])&&<a href={String(candidate['profile_url'])} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-primary">Buka profil <ExternalLink size={12}/></a>}</article>})}</div>
-      </section>
       {results.length>0 && <section className="mt-7 space-y-4"><div className="grid gap-3 sm:grid-cols-3"><div className="kpi-card"><span className="text-xs text-muted-foreground">Hasil terkumpul</span><div className="kpi-number">{allItems.length.toLocaleString('id-ID')}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Permintaan berhasil</span><div className="kpi-number">{totalSucceeded}/{results.length}</div></div><div className="kpi-card"><span className="text-xs text-muted-foreground">Kredit dilaporkan</span><div className="kpi-number">{totalCredits.toLocaleString('id-ID')}</div></div></div>
         <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Hasil pencarian</h2><p className="text-xs text-muted-foreground">Data mentah berasal dari respons SocioAPI dan disimpan pada riwayat monitoring.</p></div><Button variant="outline" size="sm" onClick={()=>setResults([])}>Bersihkan tampilan</Button></div>
           <div className="mt-4 space-y-2">{results.map((result,index)=><div key={index} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"><div><p className="text-xs font-semibold">{platformOptions.find(item=>item['id']===result.platform)?.label} · {methodOptions.find(item=>item['id']===result.method)?.label}</p><p className="mt-1 text-[11px] text-muted-foreground">{result.message} · HTTP {result.http_status||'—'} · {result.items.length} hasil · {result.credits===null?'Kredit belum dilaporkan':result.credits+' kredit'}</p></div><span className={`rounded-full px-2 py-1 text-[10px] ${result.http_status>=200&&result.http_status<300?'bg-emerald-500/10 text-emerald-700':'bg-destructive/10 text-destructive'}`}>{result.http_status>=200&&result.http_status<300?'Berhasil':'Gagal'}</span></div>)}</div>

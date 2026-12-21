@@ -26,7 +26,7 @@ const defaultFilter = ():KolFilter => ({min_followers:10000,min_avg_likes:100,mi
 const defaultFilters = ():Record<KolPlatform,KolFilter> => ({instagram:defaultFilter(),tiktok:defaultFilter(),twitter:defaultFilter(),threads:defaultFilter(),youtube:defaultFilter()});
 const numberLabel = (value:unknown) => typeof value==='number'&&Number.isFinite(value) ? new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(value) : 'Data belum tersedia';
 const textValue = (value:unknown) => typeof value==='string'&&value.trim() ? value : '—';
-const safeUrl = (value:unknown) => typeof value==='string'&&/^https?:\\/\\//i.test(value) ? value : null;
+const safeUrl = (value:unknown) => typeof value==='string'&&/^https?:\/\//i.test(value) ? value : null;
 const statusLabel = (value:unknown) => statuses.find(item=>item.id===value)?.label ?? 'Perlu Verifikasi';
 
 export const Route = createFileRoute('/kol-database')({
@@ -111,7 +111,7 @@ function KolDatabasePage(){
     const columns=['platform','username','display_name','profile_url','followers','avg_likes','avg_comments','views','engagement_rate','post_count','last_active_at','qualification_status','passed','missing_metrics','reasons'];
     const quote=(value:unknown)=>'"'+String(Array.isArray(value)?value.join('; '):value??'').replaceAll('"','""')+'"';
     const rows=[columns.join(','),...visibleCandidates.map(candidate=>columns.map(column=>quote(candidate[column])).join(','))];
-    const blob=new Blob(['\\uFEFF'+rows.join('\\r\\n')],{type:'text/csv;charset=utf-8;'});
+    const blob=new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8;'});
     const url=URL.createObjectURL(blob);
     const anchor=document.createElement('a');anchor.href=url;anchor.download='database-kandidat-kol.csv';anchor.click();URL.revokeObjectURL(url);
   }

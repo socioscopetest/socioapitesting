@@ -174,7 +174,7 @@ export const getSocioAPIPostDetail = createServerFn({ method: 'POST' })
     if (errors.length) throw new Error(errors[0]);
     const { assertIntegrationEnabled, startRequestActivity, finishRequestActivity } = await import('./integration-registry.server');
     const db = context.supabase as any;
-    await assertIntegrationEnabled(db, context.userId, 'socioapi');
+    await assertIntegrationEnabled(db, context.userId, 'socioapi', 'post_detail');
     const requestActivity = await startRequestActivity(db, context.userId, 'socioapi', 'post_detail', { platform: data.platform });
     const { detectOutboundIP } = await import('./outbound.server');
     const outbound_ip = await detectOutboundIP();

@@ -86,7 +86,7 @@ export const searchSocioAPI = createServerFn({ method: 'POST' })
     if ((data.platform === 'tv' || data.platform === 'radio') && data.action !== 'search_post') throw new Error('TV dan Radio hanya mendukung Broadcast Search.');
     const { assertIntegrationEnabled, startRequestActivity, finishRequestActivity } = await import('./integration-registry.server');
     const db = context.supabase as any;
-    await assertIntegrationEnabled(db, context.userId, 'socioapi');
+    await assertIntegrationEnabled(db, context.userId, 'socioapi', `${data.platform}.${data.action}`);
     const requestActivity = await startRequestActivity(db, context.userId, 'socioapi', `${data.platform}.${data.action}`, { platform: data.platform, action: data.action });
     const { detectOutboundIP } = await import('./outbound.server');
     const outbound_ip = await detectOutboundIP();

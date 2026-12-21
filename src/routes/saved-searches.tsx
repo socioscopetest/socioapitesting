@@ -148,18 +148,38 @@ function SavedSearchesPage() {
       </section>
 
       {loading && items.length === 0 ? <div role="status" className="flex justify-center py-24 text-sm text-muted-foreground"><Loader2 className="mr-2 animate-spin" />Memuat riwayat tersimpan…</div> : items.length ? <>
-        <div className="mt-5 grid gap-3 md:grid-cols-2">{items.map(saved => {
-          const failed = saved.sync_status === 'failed' || saved.http_status >= 400;
-          return <article key={saved.id} className="rounded-xl border border-border bg-card p-5">
-            <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Database size={16} className="shrink-0 text-primary" /><span className="text-[11px] font-bold uppercase tracking-wide">{saved.platform}</span><span className="rounded bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">{saved.action === 'search_post' ? 'Search Post' : saved.action === 'search_profile' ? 'Search Profile' : saved.action === 'request_post' ? 'Request Search Post' : saved.action === 'request_reply' ? 'Request Search Reply' : 'Request Search Profile'}</span></div><span className={failed ? 'inline-flex shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2 py-1 text-[10px] font-semibold text-destructive' : 'inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-1 text-[10px] font-semibold text-primary'}>{failed ? <CircleAlert size={12} /> : <CircleCheck size={12} />}{failed ? 'Failed' : 'Synced'} · HTTP {saved.http_status}</span></div>
-            <h2 className="mt-4 truncate text-base font-bold">{queryLabel(saved)}</h2>
-            {failed && <p className="mt-2 rounded-md bg-destructive/5 px-3 py-2 text-xs text-destructive">{saved.error_message || `Request gagal dengan HTTP ${saved.http_status}`}</p>}
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1"><Clock3 size={12} />{dateWIB(saved.created_at)}</span><span>{saved.result_count} hasil</span><span className="inline-flex items-center gap-1"><Coins size={12} />{saved.credits_used === null ? 'Tidak tersedia' : `${saved.credits_used} kredit`}</span></div>
-            <div className="mt-3 text-[10px] text-muted-foreground">Diperbarui: {dateWIB(saved.updated_at || saved.synced_at || saved.created_at)}</div>
-            <div className="mt-4 flex items-center justify-between gap-2"><a href={`/?savedSearch=${encodeURIComponent(saved.id)}`} className="text-xs font-semibold text-primary hover:underline">{failed ? 'Lihat catatan error' : 'Buka hasil tersimpan'} →</a><Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => void deleteItem(saved.id)} aria-label="Hapus riwayat"><Trash2 size={14} />Hapus</Button></div>
-          </article>;
-        })}</div>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><p className="text-xs text-muted-foreground">Halaman {page} dari {pages} · Menampilkan {items.length} dari {total.toLocaleString('id-ID')} riwayat</p><div className="flex gap-2"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(p => p - 1)}><ChevronLeft size={14} />Sebelumnya</Button><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(p => p + 1)}>Berikutnya<ChevronRight size={14} /></Button></div></div>
+        <div className="mt-5 w-full overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+            <p className="text-xs text-muted-foreground">Daftar riwayat pencarian</p>
+            {loading && <span className="inline-flex items-center gap-2 text-xs text-muted-foreground"><Loader2 size={13} className="animate-spin" />Memuat…</span>}
+          </div>
+          <table className="w-full table-fixed border-collapse text-left text-xs">
+            <colgroup><col className="w-[13%]" /><col className="w-[15%]" /><col className="w-[23%]" /><col className="w-[13%]" /><col className="w-[16%]" /><col className="w-[7%]" /><col className="w-[7%]" /><col className="w-[6%]" /></colgroup>
+            <thead className="bg-muted/50 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <tr><th className="px-3 py-3 font-semibold">Platform</th><th className="hidden px-3 py-3 font-semibold sm:table-cell">Jenis</th><th className="px-3 py-3 font-semibold">Keyword / Query</th><th className="px-3 py-3 font-semibold">Status</th><th className="hidden px-3 py-3 font-semibold md:table-cell">Tanggal</th><th className="px-2 py-3 text-right font-semibold">Hasil</th><th className="hidden px-2 py-3 text-right font-semibold lg:table-cell">Kredit</th><th className="px-2 py-3 text-center font-semibold">Aksi</th></tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {items.map(saved => {
+                const failed = saved.sync_status === 'failed' || saved.http_status >= 400;
+                const actionLabel = saved.action === 'search_post' ? 'Search Post' : saved.action === 'search_profile' ? 'Search Profile' : saved.action === 'request_post' ? 'Request Post' : saved.action === 'request_reply' ? 'Request Reply' : 'Request Profile';
+                return <tr key={saved.id} className="align-middle transition-colors hover:bg-muted/30">
+                  <td className="px-3 py-3"><span className="block truncate font-semibold uppercase">{saved.platform}</span></td>
+                  <td className="hidden px-3 py-3 text-muted-foreground sm:table-cell"><span className="block truncate" title={actionLabel}>{actionLabel}</span></td>
+                  <td className="px-3 py-3"><a href={`/?savedSearch=${encodeURIComponent(saved.id)}`} className="block truncate font-semibold text-primary hover:underline" title={queryLabel(saved)}>{queryLabel(saved)}</a>{failed && saved.error_message && <span className="mt-1 block truncate text-[10px] text-destructive" title={saved.error_message}>{saved.error_message}</span>}</td>
+                  <td className="px-3 py-3"><span title={failed ? (saved.error_message || `HTTP ${saved.http_status}`) : `HTTP ${saved.http_status}`} className={failed ? 'inline-flex max-w-full items-center gap-1 rounded-full bg-destructive/10 px-2 py-1 text-[10px] font-semibold text-destructive' : 'inline-flex max-w-full items-center gap-1 rounded-full bg-success-soft px-2 py-1 text-[10px] font-semibold text-primary'}>{failed ? <CircleAlert size={11} /> : <CircleCheck size={11} />}{failed ? 'Failed' : 'Synced'}<span className="hidden xl:inline"> · {saved.http_status}</span></span></td>
+                  <td className="hidden px-3 py-3 text-[11px] text-muted-foreground md:table-cell"><span className="block truncate" title={dateWIB(saved.created_at)}>{dateWIB(saved.created_at)}</span></td>
+                  <td className="px-2 py-3 text-right tabular-nums">{saved.result_count.toLocaleString('id-ID')}</td>
+                  <td className="hidden px-2 py-3 text-right tabular-nums text-muted-foreground lg:table-cell">{saved.credits_used === null ? '—' : saved.credits_used}</td>
+                  <td className="px-2 py-3"><div className="flex items-center justify-center gap-1"><a href={`/?savedSearch=${encodeURIComponent(saved.id)}`} className="rounded p-1.5 text-primary hover:bg-primary/10" aria-label="Buka hasil tersimpan" title="Buka hasil tersimpan"><ArrowLeft className="rotate-180" size={14} /></a><Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => void deleteItem(saved.id)} aria-label="Hapus riwayat" title="Hapus riwayat"><Trash2 size={13} /></Button></div></td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
+            <p className="text-[11px] text-muted-foreground">Halaman <span className="font-semibold text-foreground">{page}</span> dari <span className="font-semibold text-foreground">{pages}</span> · Menampilkan {items.length} dari {total.toLocaleString('id-ID')} riwayat</p>
+            <div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage(p => p - 1)}><ChevronLeft size={14} />Sebelumnya</Button><Button variant="outline" size="sm" disabled={page >= pages || loading} onClick={() => setPage(p => p + 1)}>Berikutnya<ChevronRight size={14} /></Button></div>
+          </div>
+        </div>
       </> : <div className="mt-10 rounded-xl border border-dashed border-border px-6 py-16 text-center"><Database className="mx-auto mb-4 text-muted-foreground" size={28} /><h2 className="text-base font-bold">Tidak ada riwayat yang cocok</h2><p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Ubah filter atau mulai pencarian baru. Respons sukses maupun kegagalan HTTP akan dicatat di sini.</p><Button variant="outline" className="mt-5" onClick={resetFilters}>Reset filter</Button></div>}
       </main>
     </div>

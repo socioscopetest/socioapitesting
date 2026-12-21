@@ -17,7 +17,7 @@ export async function ensureIntegrationRegistry(db: Db, userId: string) {
   return data ?? [];
 }
 
-export async function assertIntegrationEnabled(db: Db, userId: string, provider: IntegrationProvider) {
+export async function assertIntegrationEnabled(db: Db, userId: string, provider: IntegrationProvider, operation = provider) {
   const { data, error } = await db.from('integration_registry')
     .select('mode')
     .eq('user_id', userId)
@@ -27,6 +27,13 @@ export async function assertIntegrationEnabled(db: Db, userId: string, provider:
   const mode = (data?.mode ?? 'on') as IntegrationMode;
   if (mode !== 'on') {
     const label = mode === 'paused' ? 'dijeda sementara' : 'dinonaktifkan';
+    const now = new Date().toISOString();
+    await db.from('api_request_activity').insert({
+      user_id: userId, provider, operation, status: 'rejected',
+      started_at: now, finished_at: now, duration_ms: 0,
+      error_code: mode === 'paused' ? 'INTEGRATION_PAUSED' : 'INTEGRATION_OFF',
+      error_message: `Integrasi ${provider} sedang ${label}.`,
+    });
     throw new Error(`Integrasi ${provider} sedang ${label}. Ubah statusnya dari Dashboard untuk menerima request baru.`);
   }
 }

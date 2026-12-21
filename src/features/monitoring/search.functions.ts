@@ -169,14 +169,19 @@ export const getSocioAPIPostDetail = createServerFn({ method: 'POST' })
     platform: z.enum(DETAIL_PLATFORMS),
     post_id: z.string().trim().min(1).max(300),
   }).parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const errors = validatePostDetailInput(data.platform, data.post_id);
     if (errors.length) throw new Error(errors[0]);
+    const { assertIntegrationEnabled, startRequestActivity, finishRequestActivity } = await import('./integration-registry.server');
+    const db = context.supabase as any;
+    await assertIntegrationEnabled(db, context.userId, 'socioapi');
+    const requestActivity = await startRequestActivity(db, context.userId, 'socioapi', 'post_detail', { platform: data.platform });
     const { detectOutboundIP } = await import('./outbound.server');
     const outbound_ip = await detectOutboundIP();
     const key = process.env['SOCIOAPI_API_KEY']?.trim();
     if (!key) {
       const payload = { status: 'error', status_code: 503, message: 'SocioAPI belum dikonfigurasi di server.' };
+      await finishRequestActivity(db, context.userId, requestActivity, { status: 'failed', httpStatus: 503, errorCode: 'SOCIOAPI_NOT_CONFIGURED', errorMessage: String(payload.message) });
       return { http_status: 503, outbound_ip, payloadJSON: JSON.stringify(payload) };
     }
     const url = buildPostDetailUrl(process.env['SOCIOAPI_BASE_URL'] || 'https://api.socioapi.com', data.platform, data.post_id);
@@ -189,6 +194,7 @@ export const getSocioAPIPostDetail = createServerFn({ method: 'POST' })
       });
       const raw = asRecord(await response.json().catch(() => ({ message: 'Respons SocioAPI bukan JSON.' })));
       const payload = asRecord(redactSensitive(raw));
+      await finishRequestActivity(db, context.userId, requestActivity, { status: response.ok && payload['status'] !== 'error' ? 'completed' : 'failed', httpStatus: response.status, resultCount: getItems(payload).length, errorCode: response.ok ? null : 'SOCIOAPI_HTTP_ERROR', errorMessage: response.ok ? null : safeErrorMessage(payload, response.status) });
       return { http_status: response.status, outbound_ip, payloadJSON: JSON.stringify(payload) };
     } catch (cause) {
       const timedOut = cause instanceof Error && (cause.name === 'TimeoutError' || cause.name === 'AbortError');
@@ -199,6 +205,7 @@ export const getSocioAPIPostDetail = createServerFn({ method: 'POST' })
         message: timedOut ? 'SocioAPI tidak merespons dalam 30 detik (timeout).' : 'Server tidak dapat menjangkau SocioAPI. Periksa DNS, TLS, jaringan, atau base URL.',
         code: timedOut ? 'SOCIOAPI_TIMEOUT' : 'SOCIOAPI_NETWORK_ERROR',
       };
+      await finishRequestActivity(db, context.userId, requestActivity, { status: timedOut ? 'timeout' : 'failed', httpStatus: status, errorCode: String(payload.code), errorMessage: String(payload.message) });
       return { http_status: status, outbound_ip, payloadJSON: JSON.stringify(payload) };
     }
   });

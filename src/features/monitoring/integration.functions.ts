@@ -43,38 +43,33 @@ export const getOperationalDashboard = createServerFn({ method: 'GET' })
         .eq('user_id', context.userId)
         .order('started_at', { ascending: false })
         .limit(50),
-      db.from('api_request_activity')
-        .select('id,status,provider,credits_used,duration_ms,result_count,input_tokens,output_tokens')
-        .eq('user_id', context.userId)
-        .gte('started_at', since)
-        .limit(5000),
+      db.from('operational_request_metrics')
+        .select('provider,total_requests,successful,failed,in_progress,credits_used,input_tokens,output_tokens,result_count,average_duration_ms')
+        .eq('user_id', context.userId),
     ]);
     if (activityResult.error || metricResult.error) throw new Error('Metrik operasional belum dapat dimuat.');
     const rows = metricResult.data ?? [];
-    const byProvider = new Map<string, { requests: number; success: number; failed: number; credits: number; durationTotal: number; durationCount: number }>();
-    for (const row of rows) {
-      const current = byProvider.get(row.provider) ?? { requests: 0, success: 0, failed: 0, credits: 0, durationTotal: 0, durationCount: 0 };
-      current.requests += 1;
-      if (row.status === 'completed') current.success += 1;
-      if (['failed', 'timeout', 'rejected'].includes(row.status)) current.failed += 1;
-      if (typeof row.credits_used === 'number') current.credits += row.credits_used;
-      if (typeof row.duration_ms === 'number') { current.durationTotal += row.duration_ms; current.durationCount += 1; }
-      byProvider.set(row.provider, current);
-    }
+    const byProvider = Object.fromEntries(rows.map((row: any) => [row.provider, {
+      requests: Number(row.total_requests) || 0,
+      success: Number(row.successful) || 0,
+      failed: Number(row.failed) || 0,
+      credits: Number(row.credits_used) || 0,
+      averageDurationMs: Number(row.average_duration_ms) || 0,
+    }]));
     const active = (activityResult.data ?? []).filter((row: {status:string}) => ['queued', 'processing'].includes(row.status));
     return {
       activity: activityResult.data ?? [],
       active,
       metrics: {
         window_days: 30,
-        total_requests: rows.length,
-        successful: rows.filter((row: {status:string}) => row.status === 'completed').length,
-        failed: rows.filter((row: {status:string}) => ['failed', 'timeout', 'rejected'].includes(row.status)).length,
-        in_progress: rows.filter((row: {status:string}) => ['queued', 'processing'].includes(row.status)).length,
-        credits_used: rows.reduce((sum: number, row: {credits_used:number|null}) => sum + (Number(row.credits_used) || 0), 0),
-        input_tokens: rows.reduce((sum: number, row: {input_tokens:number|null}) => sum + (Number(row.input_tokens) || 0), 0),
-        output_tokens: rows.reduce((sum: number, row: {output_tokens:number|null}) => sum + (Number(row.output_tokens) || 0), 0),
-        by_provider: Object.fromEntries(byProvider),
+        total_requests: rows.reduce((sum: number, row: any) => sum + (Number(row.total_requests) || 0), 0),
+        successful: rows.reduce((sum: number, row: any) => sum + (Number(row.successful) || 0), 0),
+        failed: rows.reduce((sum: number, row: any) => sum + (Number(row.failed) || 0), 0),
+        in_progress: rows.reduce((sum: number, row: any) => sum + (Number(row.in_progress) || 0), 0),
+        credits_used: rows.reduce((sum: number, row: any) => sum + (Number(row.credits_used) || 0), 0),
+        input_tokens: rows.reduce((sum: number, row: any) => sum + (Number(row.input_tokens) || 0), 0),
+        output_tokens: rows.reduce((sum: number, row: any) => sum + (Number(row.output_tokens) || 0), 0),
+        by_provider: byProvider,
       },
     };
   });

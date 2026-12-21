@@ -19,7 +19,11 @@ type AppSidebarProps = {
 
 export function AppSidebar({ credits, creditTitle, activeKey, selection, loading = false, statusLoading = false, onChangeMode, onBroadcast, onStatus, onHelp, onAccount }: AppSidebarProps) {
   const pathname = useRouterState({ select: state => state.location.pathname });
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try { return window.localStorage.getItem('socioscope-sidebar-collapsed') === 'true'; }
+    catch { return false; }
+  });
   const navigate = useNavigate();
   const remembered = useSidebarSelection();
   const { setSelection, setCredits, setCreditTitle } = remembered;
@@ -43,30 +47,32 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
       if (error) { console.warn('Sidebar preference could not be loaded:', error.message); return; }
       const preferences = profile?.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences)
         ? profile.preferences as Record<string, unknown> : {};
-      setCollapsed(preferences['sidebar_collapsed'] === true);
+      const saved = preferences['sidebar_collapsed'] === true;
+      setCollapsed(saved);
+      try { window.localStorage.setItem('socioscope-sidebar-collapsed', String(saved)); } catch { /* storage is optional */ }
     }).catch(error => console.warn('Sidebar preference could not be loaded:', error));
     return () => { active = false; };
   }, []);
   useEffect(() => {
     document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
-    return () => document.documentElement.classList.remove('sidebar-collapsed');
   }, [collapsed]);
 
   async function toggleSidebar() {
     const next = !collapsed;
     setCollapsed(next);
+    try { window.localStorage.setItem('socioscope-sidebar-collapsed', String(next)); } catch { /* database remains the source of truth */ }
     const { data: auth } = await supabase.auth.getUser();
     const userId = auth.user?.id;
     if (!userId) return;
     const { data: profile, error: readError } = await supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle();
-    if (readError) { setCollapsed(!next); toast.error('Preferensi sidebar gagal dibaca dari database.'); console.warn('Sidebar preference could not be read:', readError.message); return; }
+    if (readError) { setCollapsed(!next); try { window.localStorage.setItem('socioscope-sidebar-collapsed', String(!next)); } catch { /* ignore storage errors */ } toast.error('Preferensi sidebar gagal dibaca dari database.'); console.warn('Sidebar preference could not be read:', readError.message); return; }
     const preferences = profile?.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences)
       ? profile.preferences as Record<string, unknown> : {};
     const { error } = await supabase.from('profiles').update({
       preferences: { ...preferences, sidebar_collapsed: next } as Json,
       updated_at: new Date().toISOString(),
     }).eq('id', userId);
-    if (error) { setCollapsed(!next); toast.error('Preferensi sidebar gagal disimpan.'); console.warn('Sidebar preference could not be saved:', error.message); }
+    if (error) { setCollapsed(!next); try { window.localStorage.setItem('socioscope-sidebar-collapsed', String(!next)); } catch { /* ignore storage errors */ } toast.error('Preferensi sidebar gagal disimpan.'); console.warn('Sidebar preference could not be saved:', error.message); }
   }
 
   useEffect(() => {

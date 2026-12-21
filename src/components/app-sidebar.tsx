@@ -7,6 +7,8 @@ import { SidebarPlatformMenu } from '@/components/sidebar-platform-menu';
 import { useSidebarSelection, type SidebarSelection } from '@/components/sidebar-selection';
 import type { Platform, Action } from '@/features/monitoring/data';
 import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/types';
+import { toast } from 'sonner';
 
 type AppSidebarProps = {
   credits?: number | null; creditTitle?: string; activeKey?: string;
@@ -57,14 +59,14 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
     const userId = auth.user?.id;
     if (!userId) return;
     const { data: profile, error: readError } = await supabase.from('profiles').select('preferences').eq('id', userId).maybeSingle();
-    if (readError) { console.warn('Sidebar preference could not be read:', readError.message); return; }
+    if (readError) { setCollapsed(!next); toast.error('Preferensi sidebar gagal dibaca dari database.'); console.warn('Sidebar preference could not be read:', readError.message); return; }
     const preferences = profile?.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences)
       ? profile.preferences as Record<string, unknown> : {};
     const { error } = await supabase.from('profiles').update({
-      preferences: { ...preferences, sidebar_collapsed: next },
+      preferences: { ...preferences, sidebar_collapsed: next } as Json,
       updated_at: new Date().toISOString(),
     }).eq('id', userId);
-    if (error) console.warn('Sidebar preference could not be saved:', error.message);
+    if (error) { setCollapsed(!next); toast.error('Preferensi sidebar gagal disimpan.'); console.warn('Sidebar preference could not be saved:', error.message); }
   }
 
   useEffect(() => {

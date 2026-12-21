@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiTestingRouteImport } from './routes/api-testing'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as CustomToolsRouteImport } from './routes/custom-tools'
 import { Route as CustomToolsResearchRouteImport } from './routes/custom-tools-research'
 import { Route as KolDatabaseRouteImport } from './routes/kol-database'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const ApiTestingRoute = ApiTestingRouteImport.update({
   id: '/api-testing',
   path: '/api-testing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustomToolsRoute = CustomToolsRouteImport.update({
@@ -92,6 +98,9 @@ const TvStationListRoute = TvStationListRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api-testing': typeof ApiTestingRoute
+  '/account': typeof AccountRoute
+  '/account': typeof AccountRoute
+  '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
   '/kol-database': typeof KolDatabaseRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/api-testing'
+    | '/account'
     | '/custom-tools'
     | '/custom-tools-research'
     | '/kol-database'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiTestingRoute: typeof ApiTestingRoute
+  AccountRoute: typeof AccountRoute
   CustomToolsRoute: typeof CustomToolsRoute
   CustomToolsResearchRoute: typeof CustomToolsResearchRoute
   KolDatabaseRoute: typeof KolDatabaseRoute
@@ -213,6 +224,13 @@ declare module '@tanstack/react-router' {
       path: '/api-testing'
       fullPath: '/api-testing'
       preLoaderRoute: typeof ApiTestingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/custom-tools': {
@@ -298,6 +316,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiTestingRoute: ApiTestingRoute,
+  AccountRoute: AccountRoute,
   CustomToolsRoute: CustomToolsRoute,
   CustomToolsResearchRoute: CustomToolsResearchRoute,
   KolDatabaseRoute: KolDatabaseRoute,

@@ -123,6 +123,7 @@ export async function generateOpenAIJson<T = unknown>(
     const details = typeof payload['incomplete_details'] === 'object'
       ? String(asRecord(payload['incomplete_details'])['reason'] ?? 'unknown')
       : String(status ?? 'unknown');
+    if (activity && registry && options.userId && options.registryDb) await registry.finishRequestActivity(options.registryDb, options.userId, activity, { status: 'failed', httpStatus: response.status, errorCode: 'OPENAI_INCOMPLETE', errorMessage: details });
     throw new Error(`OpenAI belum menyelesaikan generasi (status: ${details}). Coba lagi.`);
   }
 
@@ -141,6 +142,7 @@ export async function generateOpenAIJson<T = unknown>(
       .join('')
       .trim();
   if (!outputText) {
+    if (activity && registry && options.userId && options.registryDb) await registry.finishRequestActivity(options.registryDb, options.userId, activity, { status: 'failed', httpStatus: response.status, errorCode: 'OPENAI_EMPTY_OUTPUT', errorMessage: 'Provider tidak mengembalikan teks.' });
     const refusal = outputParts.find(part => asRecord(part)['type'] === 'refusal');
     if (refusal) throw new Error('OpenAI menolak membuat naskah dari permintaan ini.');
     throw new Error('OpenAI Responses API tidak mengembalikan teks hasil.');
@@ -150,6 +152,7 @@ export async function generateOpenAIJson<T = unknown>(
   try {
     data = JSON.parse(outputText) as T;
   } catch {
+    if (activity && registry && options.userId && options.registryDb) await registry.finishRequestActivity(options.registryDb, options.userId, activity, { status: 'failed', httpStatus: response.status, errorCode: 'OPENAI_INVALID_JSON', errorMessage: 'Provider mengembalikan JSON tidak valid.' });
     throw new Error('OpenAI mengembalikan JSON yang tidak dapat dibaca.');
   }
   const actualModel = typeof payload['model'] === 'string' ? payload['model'] : model;

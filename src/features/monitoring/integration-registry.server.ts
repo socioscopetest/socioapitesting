@@ -61,6 +61,8 @@ export async function finishRequestActivity(
     httpStatus?: number | null;
     creditsUsed?: number | null;
     resultCount?: number | null;
+    inputTokens?: number | null;
+    outputTokens?: number | null;
     errorCode?: string | null;
     errorMessage?: string | null;
     metadata?: Record<string, unknown>;
@@ -77,6 +79,8 @@ export async function finishRequestActivity(
     http_status: result.httpStatus ?? null,
     credits_used: result.creditsUsed ?? null,
     result_count: result.resultCount ?? null,
+    input_tokens: result.inputTokens ?? null,
+    output_tokens: result.outputTokens ?? null,
     error_code: result.errorCode ?? null,
     error_message: result.errorMessage?.slice(0, 500) ?? null,
     ...(safeMetadata ? { metadata: safeMetadata } : {}),

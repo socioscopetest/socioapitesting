@@ -10,7 +10,8 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  const followers=num(pick(item,['followers','follower_count','subscriber_count','subscribers'])??pick(stats,['followers','follower_count','subscriber_count'])??pick(user,['followers','follower_count'])??pick(profile,['followers','follower_count'])??pick(author,['followers','follower_count','subscriber_count'])??pick(owner,['followers','follower_count','subscriber_count']));
  const following=num(pick(item,['following','following_count'])??pick(stats,['following','following_count'])??pick(user,['following','following_count']));
  const nestedPosts=Array.isArray(item['latest_posts'])?item['latest_posts']:Array.isArray(item['recent_posts'])?item['recent_posts']:Array.isArray(item['posts'])?item['posts']:[];
- // Account-level lifetime counters are not post averages. Derive averages only from an explicit average field or actual recent-post records.\n const postItems=nestedPosts;
+ // Account-level lifetime counters are not post averages. Derive averages only from explicit average fields or actual recent-post records.
+ const postItems=nestedPosts;
  const postLikes=postItems.map(v=>num(pick(record(v),['likes','like_count','favorite_count']))).filter((v):v is number=>v!==null);
  const likes=num(pick(item,['avg_likes','average_likes','likes_avg'])??pick(stats,['avg_likes','average_likes'])??pick(author,['avg_likes','average_likes'])??pick(owner,['avg_likes','average_likes']))??(postLikes.length?postLikes.reduce((a,b)=>a+b,0)/postLikes.length:null);
  const postComments=postItems.map(v=>num(pick(record(v),['comments','comment_count']))).filter((v):v is number=>v!==null);
@@ -37,7 +38,7 @@ export function evaluateKolAccount(platform:KolPlatform,item:Record<string,unkno
  check('Followers',followers,filter.min_followers);
  check('Rata-rata likes',likes,filter.min_avg_likes);
  check('Rata-rata komentar',comments,filter.min_avg_comments);
- check('Views',views,filter.min_views);
+ if(platform==='tiktok')check('Views',views,filter.min_views);
  if(er===null){reasons.push('Engagement rate: tidak dapat dihitung karena metrik interaksi/followers tidak lengkap.');}else if(er<filter.min_engagement_rate){failed=true;reasons.push('Engagement rate: '+er.toFixed(2)+'% di bawah minimum '+filter.min_engagement_rate+'%.');}else reasons.push('Engagement rate: memenuhi ('+er.toFixed(2)+'%).');
  check('Jumlah konten',posts,filter.min_posts);
  if(last){const age=(now.getTime()-new Date(last).getTime())/86400000;if(filter.active_within_days>0&&age>filter.active_within_days){failed=true;reasons.push('Aktivitas terakhir '+Math.floor(age)+' hari lalu, melewati batas '+filter.active_within_days+' hari.');}else reasons.push('Aktivitas akun masih dalam rentang yang ditentukan.');}else reasons.push('Aktivitas terakhir: data tidak tersedia dari SocioAPI.');

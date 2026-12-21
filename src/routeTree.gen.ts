@@ -99,8 +99,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api-testing': typeof ApiTestingRoute
   '/account': typeof AccountRoute
-  '/account': typeof AccountRoute
-  '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
   '/kol-database': typeof KolDatabaseRoute
@@ -116,6 +114,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api-testing': typeof ApiTestingRoute
+  '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
   '/kol-database': typeof KolDatabaseRoute
@@ -132,6 +131,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api-testing': typeof ApiTestingRoute
+  '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
   '/kol-database': typeof KolDatabaseRoute
@@ -165,6 +165,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/api-testing'
+    | '/account'
     | '/custom-tools'
     | '/custom-tools-research'
     | '/kol-database'
@@ -180,6 +181,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/api-testing'
+    | '/account'
     | '/custom-tools'
     | '/custom-tools-research'
     | '/kol-database'

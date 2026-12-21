@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Activity, KeyRound, Loader2, LockKeyhole, LogOut, Mail, Monitor, RefreshCw, ShieldCheck, UserRound } from 'lucide-react';
+import { KeyRound, Loader2, LogOut, Mail, Monitor, RefreshCw, ShieldCheck, UserRound } from 'lucide-react';
 
 export const Route = createFileRoute('/account')({
   head: () => ({ meta: [

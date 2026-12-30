@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 
 export const Route = createFileRoute('/dashboard')({
   head: () => ({ meta: [
-    { title: 'Dashboard — SocioScope' },
+    { title: 'Usage and Connection — SocioScope' },
     { name: 'description', content: 'Pusat kendali penggunaan, aktivitas, koneksi, dan kapasitas SocioScope.' },
   ] }),
   component: DashboardPage,
@@ -190,12 +190,12 @@ function DashboardPage() {
     <AppSidebar />
     <div className="app-main">
       <header className="topbar">
-        <div className="flex items-center gap-2 text-xs"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><strong>Dashboard</strong></div>
+        <div className="flex items-center gap-2 text-xs"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><strong>Usage and Connection</strong></div>
         <div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={() => { void refreshHistory(); void refreshBilling(); void refreshOperations(); }} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''}/>Refresh</Button><Button asChild variant="ghost" size="icon" aria-label="Akun SocioScope" title="Akun SocioScope"><Link to="/account"><UserRound size={18}/></Link></Button></div>
       </header>
       <main className="dashboard mx-auto w-full max-w-7xl space-y-7 px-5 py-8 md:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Control Center</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">Dashboard</h1><p className="mt-2 text-sm text-muted-foreground">Ringkasan penggunaan, aktivitas, koneksi, dan kapasitas SocioScope.</p></div>
+          <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Control Center</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">Usage and Connection</h1><p className="mt-2 text-sm text-muted-foreground">Ringkasan penggunaan, aktivitas, koneksi, dan kapasitas SocioScope.</p></div>
           <div className="flex gap-2"><Button size="sm" variant={activeTab === 'overview' ? 'default' : 'outline'} onClick={() => setActiveTab('overview')}>Overview</Button><Button size="sm" variant={activeTab === 'saved' ? 'default' : 'outline'} onClick={() => setActiveTab('saved')}>Saved Searches</Button></div>
         </div>
 

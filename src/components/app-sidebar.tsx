@@ -21,6 +21,7 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
   const pathname = useRouterState({ select: state => state.location.pathname });
   const [settingsExpanded, setSettingsExpanded] = useState(true);
   const [digestExpanded, setDigestExpanded] = useState(true);
+  const [platformExpanded, setPlatformExpanded] = useState(true);
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
     try { return window.localStorage.getItem('socioscope-sidebar-collapsed') === 'true'; }
@@ -53,6 +54,7 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
       setCollapsed(saved);
       setSettingsExpanded(preferences['settings_navigation_expanded'] !== false);
       setDigestExpanded(preferences['daily_digest_expanded'] !== false);
+      setPlatformExpanded(preferences['platform_coverage_expanded'] !== false);
       try { window.localStorage.setItem('socioscope-sidebar-collapsed', String(saved)); } catch { /* storage is optional */ }
     }).catch(error => console.warn('Sidebar preference could not be loaded:', error));
     return () => { active = false; };
@@ -61,7 +63,7 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
     document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
   }, [collapsed]);
 
-  async function persistNavigationPreference(key: 'settings_navigation_expanded' | 'daily_digest_expanded', value: boolean) {
+  async function persistNavigationPreference(key: 'settings_navigation_expanded' | 'daily_digest_expanded' | 'platform_coverage_expanded', value: boolean) {
     const { data: auth } = await supabase.auth.getUser();
     const userId = auth.user?.id;
     if (!userId) return;
@@ -147,6 +149,6 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
         <Link to="/docs" aria-current={isSidebarItemActive(selectedKey, 'route:/docs') ? 'page' : undefined} className={`sidebar-nav-item sidebar-nav-subitem ${isSidebarItemActive(selectedKey, 'route:/docs') ? 'sidebar-nav-active' : ''}`}><FileText size={15}/><span>Dokumentasi SocioAPI</span></Link>
       </div>}
     </nav>
-    <SidebarPlatformMenu platform={current.platform} activeSidebarKey={selectedKey} statusCheckMode={current.statusCheckMode} loading={loading} statusLoading={statusLoading} changeMode={selectMode} onBroadcast={selectBroadcast} onStatus={selectStatus}/>
+    <SidebarPlatformMenu platform={current.platform} activeSidebarKey={selectedKey} statusCheckMode={current.statusCheckMode} loading={loading} statusLoading={statusLoading} expanded={platformExpanded} onExpandedChange={value => { setPlatformExpanded(value); void persistNavigationPreference('platform_coverage_expanded', value); }} changeMode={selectMode} onBroadcast={selectBroadcast} onStatus={selectStatus}/>
   </aside>;
 }

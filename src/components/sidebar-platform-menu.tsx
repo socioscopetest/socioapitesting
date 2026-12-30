@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
 import { Activity, ArrowUpRight, AtSign, ChevronDown, Facebook, FileText, Globe2, Instagram, Layers, Music2, Newspaper, Radio, Tv, UserRound, Youtube, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { isSidebarItemActive } from '@/lib/sidebar-navigation';

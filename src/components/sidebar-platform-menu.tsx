@@ -5,14 +5,13 @@ import { Button } from '@/components/ui/button';
 import { isSidebarItemActive } from '@/lib/sidebar-navigation';
 import type { Platform, Action } from '@/features/monitoring/data';
 
-export function SidebarPlatformMenu({ platform, activeSidebarKey, statusCheckMode, loading = false, statusLoading = false, changeMode, onBroadcast, onStatus }: {
-  platform: Platform; activeSidebarKey: string; statusCheckMode: boolean; loading?: boolean; statusLoading?: boolean;
+export function SidebarPlatformMenu({ platform, activeSidebarKey, statusCheckMode, loading = false, statusLoading = false, expanded, onExpandedChange, changeMode, onBroadcast, onStatus }: {
+  platform: Platform; activeSidebarKey: string; statusCheckMode: boolean; loading?: boolean; statusLoading?: boolean; expanded: boolean; onExpandedChange: (expanded: boolean) => void;
   changeMode: (platform: Platform, action: Action) => void; onBroadcast: () => void; onStatus: () => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
   return (
       <div className="sidebar-platforms">
-        <Button type="button" variant="ghost" aria-expanded={expanded} className="sidebar-section-heading w-full justify-start" onClick={() => setExpanded(value => !value)}><Globe2 size={13}/><span>PLATFORM COVERAGE</span><ChevronDown size={14} className={expanded ? 'ml-auto' : 'ml-auto -rotate-90'}/></Button>
+        <Button type="button" variant="ghost" aria-expanded={expanded} className="sidebar-section-heading w-full justify-start" onClick={() => onExpandedChange(!expanded)}><Globe2 size={13}/><span>PLATFORM COVERAGE</span><ChevronDown size={14} className={expanded ? 'ml-auto' : 'ml-auto -rotate-90'}/></Button>
         {expanded && <>
         <div className="sidebar-source-count">9 supported sources</div>
         <Button variant="ghost" title="TikTok" aria-label="TikTok" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:tiktok') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('tiktok', 'search_post')} disabled={loading}><Music2 size={16}/><span>TikTok</span><span className="sidebar-supported">●</span></Button>

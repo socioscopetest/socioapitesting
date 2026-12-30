@@ -15,6 +15,7 @@ import { Route as ApiTestingRouteImport } from './routes/api-testing'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CustomToolsRouteImport } from './routes/custom-tools'
 import { Route as CustomToolsResearchRouteImport } from './routes/custom-tools-research'
+import { Route as TikTokProfileAnalyzerRouteImport } from './routes/tiktok-profile-analyzer'
 import { Route as KolDatabaseRouteImport } from './routes/kol-database'
 import { Route as DailyDigestRouteImport } from './routes/daily-digest'
 import { Route as DigestApifyRouteImport } from './routes/digest-apify'
@@ -53,6 +54,11 @@ const CustomToolsRoute = CustomToolsRouteImport.update({
 const CustomToolsResearchRoute = CustomToolsResearchRouteImport.update({
   id: '/custom-tools-research',
   path: '/custom-tools-research',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TikTokProfileAnalyzerRoute = TikTokProfileAnalyzerRouteImport.update({
+  id: '/tiktok-profile-analyzer',
+  path: '/tiktok-profile-analyzer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KolDatabaseRoute = KolDatabaseRouteImport.update({
@@ -110,6 +116,8 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
+  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
   '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
@@ -212,6 +220,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   CustomToolsRoute: typeof CustomToolsRoute
   CustomToolsResearchRoute: typeof CustomToolsResearchRoute
+  TikTokProfileAnalyzerRoute: typeof TikTokProfileAnalyzerRoute
   KolDatabaseRoute: typeof KolDatabaseRoute
   DailyDigestRoute: typeof DailyDigestRoute
   DigestApifyRoute: typeof DigestApifyRoute

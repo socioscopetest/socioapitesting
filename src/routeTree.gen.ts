@@ -117,7 +117,6 @@ export interface FileRoutesByFullPath {
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
   '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
-  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
   '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
@@ -134,6 +133,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
   '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
@@ -151,6 +151,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
   '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
@@ -170,6 +171,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/custom-tools'
     | '/custom-tools-research'
+    | '/tiktok-profile-analyzer'
     | '/kol-database'
     | '/daily-digest'
     | '/digest-apify'
@@ -186,6 +188,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/custom-tools'
     | '/custom-tools-research'
+    | '/tiktok-profile-analyzer'
     | '/kol-database'
     | '/daily-digest'
     | '/digest-apify'
@@ -276,6 +279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CustomToolsResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tiktok-profile-analyzer': {
+      id: '/tiktok-profile-analyzer'
+      path: '/tiktok-profile-analyzer'
+      fullPath: '/tiktok-profile-analyzer'
+      preLoaderRoute: typeof TikTokProfileAnalyzerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/kol-database': {
       id: '/kol-database'
       path: '/kol-database'
@@ -349,6 +359,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   CustomToolsRoute: CustomToolsRoute,
   CustomToolsResearchRoute: CustomToolsResearchRoute,
+  TikTokProfileAnalyzerRoute: TikTokProfileAnalyzerRoute,
   KolDatabaseRoute: KolDatabaseRoute,
   DailyDigestRoute: DailyDigestRoute,
   DigestApifyRoute: DigestApifyRoute,

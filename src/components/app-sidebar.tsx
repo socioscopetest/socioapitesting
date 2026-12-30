@@ -140,10 +140,11 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
           </Link>;
         })}
       </div>}
-      <Button type="button" variant="ghost" aria-expanded={settingsExpanded} className={`sidebar-nav-item sidebar-nav-group-heading ${['/api-testing','/account','/docs'].some(path => isSidebarItemActive(selectedKey, 'route:' + path)) ? 'sidebar-nav-active' : ''}`} onClick={() => { const next = !settingsExpanded; setSettingsExpanded(next); void persistNavigationPreference('settings_navigation_expanded', next); }}>
+      <Button type="button" variant="ghost" aria-expanded={settingsExpanded} className={`sidebar-nav-item sidebar-nav-group-heading ${['/dashboard','/api-testing','/account','/docs'].some(path => isSidebarItemActive(selectedKey, 'route:' + path)) ? 'sidebar-nav-active' : ''}`} onClick={() => { const next = !settingsExpanded; setSettingsExpanded(next); void persistNavigationPreference('settings_navigation_expanded', next); }}>
         <Settings2 size={16}/><span>Setting</span><ChevronDown size={14} className={settingsExpanded ? '' : '-rotate-90'}/>
       </Button>
       {settingsExpanded && <div className="sidebar-nav-submenu">
+        <Link to="/dashboard" aria-current={isSidebarItemActive(selectedKey, 'route:/dashboard') ? 'page' : undefined} className={`sidebar-nav-item sidebar-nav-subitem ${isSidebarItemActive(selectedKey, 'route:/dashboard') ? 'sidebar-nav-active' : ''}`}><Activity size={15}/><span>Usage and Connection</span></Link>
         <Link to="/api-testing" aria-current={isSidebarItemActive(selectedKey, 'route:/api-testing') ? 'page' : undefined} className={`sidebar-nav-item sidebar-nav-subitem ${isSidebarItemActive(selectedKey, 'route:/api-testing') ? 'sidebar-nav-active' : ''}`}><FlaskConical size={15}/><span>SocioAPI Testing Lab</span></Link>
         <Link to="/account" aria-current={pathname === '/account' ? 'page' : undefined} className={`sidebar-nav-item sidebar-nav-subitem ${pathname === '/account' ? 'sidebar-nav-active' : ''}`}><UserRound size={15}/><span>Akun SocioScope</span></Link>
         <Link to="/docs" aria-current={isSidebarItemActive(selectedKey, 'route:/docs') ? 'page' : undefined} className={`sidebar-nav-item sidebar-nav-subitem ${isSidebarItemActive(selectedKey, 'route:/docs') ? 'sidebar-nav-active' : ''}`}><FileText size={15}/><span>Dokumentasi SocioAPI</span></Link>

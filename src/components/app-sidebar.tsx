@@ -14,10 +14,10 @@ type AppSidebarProps = {
   credits?: number | null; creditTitle?: string; activeKey?: string;
   selection?: SidebarSelection; loading?: boolean; statusLoading?: boolean;
   onChangeMode?: (platform: Platform, action: Action) => void;
-  onBroadcast?: () => void; onStatus?: () => void; onHelp?: () => void; onAccount?: () => void;
+  onBroadcast?: () => void; onStatus?: () => void;
 };
 
-export function AppSidebar({ credits, creditTitle, activeKey, selection, loading = false, statusLoading = false, onChangeMode, onBroadcast, onStatus, onHelp, onAccount }: AppSidebarProps) {
+export function AppSidebar({ credits, creditTitle, activeKey, selection, loading = false, statusLoading = false, onChangeMode, onBroadcast, onStatus }: AppSidebarProps) {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const [settingsExpanded, setSettingsExpanded] = useState(true);
   const [digestExpanded, setDigestExpanded] = useState(true);
@@ -110,11 +110,6 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
     if (onStatus) onStatus();
     else void navigate({ to: '/' });
   }
-  function openPanel(panel: 'help' | 'account') {
-    const handler = panel === 'help' ? onHelp : onAccount;
-    if (handler) handler();
-    else { remembered.setPanel(panel); void navigate({ to: '/' }); }
-  }
 
   return <aside className="app-rail" aria-label="Navigasi utama SocioScope">
     <div className="sidebar-brand-row">
@@ -153,10 +148,5 @@ export function AppSidebar({ credits, creditTitle, activeKey, selection, loading
       </div>}
     </nav>
     <SidebarPlatformMenu platform={current.platform} activeSidebarKey={selectedKey} statusCheckMode={current.statusCheckMode} loading={loading} statusLoading={statusLoading} changeMode={selectMode} onBroadcast={selectBroadcast} onStatus={selectStatus}/>
-    <div className="sidebar-bottom">
-      <Link to="/docs" aria-current={isSidebarItemActive(selectedKey, 'route:/docs') ? 'page' : undefined} className={`sidebar-nav-item ${isSidebarItemActive(selectedKey, 'route:/docs') ? 'sidebar-nav-active' : ''}`}><FileText size={16}/><span>Dokumentasi SocioAPI</span></Link>
-      <Button variant="ghost" className="sidebar-nav-item" onClick={() => openPanel('help')}><CircleHelp size={16}/><span>Bantuan</span></Button>
-      <Link to="/account" aria-current={pathname === '/account' ? 'page' : undefined} className={`sidebar-nav-item ${pathname === '/account' ? 'sidebar-nav-active' : ''}`}><UserRound size={16}/><span>Akun SocioScope</span></Link>
-    </div>
   </aside>;
 }

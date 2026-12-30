@@ -69,8 +69,23 @@ export const listTikTokDatasets = createServerFn({ method: 'GET' }).middleware([
 export const getTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid }).parse(v)).handler(async ({ data, context }) => {
   const { data: dataset, error } = await (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single();
   if (error || !dataset) throw new Error('Dataset tidak ditemukan atau Anda tidak memiliki akses.');
-  const { data: posts, error: postError } = await (context.supabase as any).from('tiktok_profile_posts').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).limit(300);
-  if (postError) throw new Error('Postingan dataset gagal dimuat.');
+  const posts: any[] = [];
+  const pageSize = 1000;
+  const displayLimit = 10000;
+  for (let offset = 0; offset < displayLimit; offset += pageSize) {
+    const { data: pageRows, error: postError } = await (context.supabase as any)
+      .from('tiktok_profile_posts').select('*')
+      .eq('dataset_id', data.datasetId).eq('user_id', context.userId)
+      .order('published_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, Math.min(offset + pageSize - 1, displayLimit - 1));
+    if (postError) throw new Error('Postingan dataset gagal dimuat.');
+    posts.push(...(pageRows ?? []));
+    if (!pageRows || pageRows.length < pageSize) break;
+  }
+  if (posts.length === displayLimit && Number(dataset.fetched_count ?? 0) > displayLimit) {
+    dataset.display_limit = displayLimit;
+  }
   const { data: analyses } = await (context.supabase as any).from('tiktok_profile_analyses').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('created_at', { ascending: false }).limit(10);
   return { dataset, posts: posts ?? [], analyses: analyses ?? [] };
 });

@@ -8,7 +8,7 @@ const profileUrlSchema = (platform: 'tiktok' | 'instagram') => z.string().url().
   try {
     const u = new URL(value);
     const hosts = platform === 'instagram' ? ['instagram.com', 'www.instagram.com'] : ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'];
-    return u.protocol === 'https:' && hosts.includes(u.hostname.toLowerCase()) && /^\/@[A-Za-z0-9._]+\/?$/.test(u.pathname);
+    return u.protocol === 'https:' && hosts.includes(u.hostname.toLowerCase()) && (platform === 'instagram' ? /^\/[A-Za-z0-9._]+\/?$/.test(u.pathname) : /^\/@[A-Za-z0-9._]+\/?$/.test(u.pathname));
   } catch { return false; }
 }, 'Masukkan URL profil yang sesuai dengan platform terpilih.');
 const uuid = z.string().uuid();
@@ -81,7 +81,7 @@ export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware(
   const url = new URL(data.profileUrl);
   const validatedUrl = profileUrlSchema(data.platform).safeParse(data.profileUrl);
   if (!validatedUrl.success) throw new Error(validatedUrl.error.issues[0]?.message ?? 'URL profil tidak valid.');
-  const username = url.pathname.match(/^\/@([^/]+)/)?.[1];
+  const username = data.platform === 'instagram' ? url.pathname.split('/').filter(Boolean)[0] : url.pathname.match(/^\/@([^/]+)/)?.[1];
   if (!username) throw new Error('Username profil tidak dapat dibaca.');
   const feature = data.platform === 'instagram' ? 'instagram.request_profile' : 'tiktok.request_profile';
   await assertIntegrationEnabled(context.supabase as any, context.userId, 'socioapi', feature);

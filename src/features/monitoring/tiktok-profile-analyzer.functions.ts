@@ -54,17 +54,17 @@ async function apiRequest(path: string, init?: RequestInit) {
 function profilePath(username: string, count: number) { return '/api/v1/social-media/tiktok/profile?'+new URLSearchParams({ username, count: String(count) }).toString(); }
 
 export const listTikTokDatasets = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const { data, error } = await context.supabase.from('tiktok_profile_datasets').select('*').eq('user_id', context.userId).order('created_at', { ascending: false }).limit(100);
+  const { data, error } = await (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('user_id', context.userId).order('created_at', { ascending: false }).limit(100);
   if (error) throw new Error('Dataset TikTok gagal dimuat. Terapkan migrasi analyzer terlebih dahulu.');
   return { datasets: data ?? [] };
 });
 
 export const getTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid }).parse(v)).handler(async ({ data, context }) => {
-  const { data: dataset, error } = await context.supabase.from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single();
+  const { data: dataset, error } = await (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single();
   if (error || !dataset) throw new Error('Dataset tidak ditemukan atau Anda tidak memiliki akses.');
-  const { data: posts, error: postError } = await context.supabase.from('tiktok_profile_posts').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).limit(300);
+  const { data: posts, error: postError } = await (context.supabase as any).from('tiktok_profile_posts').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).limit(300);
   if (postError) throw new Error('Postingan dataset gagal dimuat.');
-  const { data: analyses } = await context.supabase.from('tiktok_profile_analyses').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('created_at', { ascending: false }).limit(10);
+  const { data: analyses } = await (context.supabase as any).from('tiktok_profile_analyses').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('created_at', { ascending: false }).limit(10);
   return { dataset, posts: posts ?? [], analyses: analyses ?? [] };
 });
 
@@ -76,7 +76,7 @@ export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware(
   if (!username) throw new Error('Username profil TikTok tidak dapat dibaca.');
   await assertIntegrationEnabled(context.supabase as any, context.userId, 'socioapi', 'tiktok.request_profile');
   const activity = await startRequestActivity(context.supabase as any, context.userId, 'socioapi', 'tiktok.request_profile', { username, count: data.requestedCount });
-  const { data: dataset, error } = await context.supabase.from('tiktok_profile_datasets').insert({
+  const { data: dataset, error } = await (context.supabase as any).from('tiktok_profile_datasets').insert({
     user_id: context.userId, profile_url: `https://www.tiktok.com/@${username}`, profile_username: username,
     requested_count: data.requestedCount, period_start: data.periodStart ?? null, period_end: data.periodEnd ?? null, status: 'queued',
   }).select('*').single();
@@ -86,11 +86,11 @@ export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware(
     const payload = await response.json().catch(() => ({})) as Record<string, any>;
     const jobId = payload?.data?.job_id;
     if (!response.ok || payload.status === 'error' || typeof jobId !== 'string') {
-      await context.supabase.from('tiktok_profile_datasets').update({ status: 'failed', source_metadata: { http_status: response.status, message: String(payload.message ?? 'SocioAPI request failed').slice(0, 500) } }).eq('id', dataset.id).eq('user_id', context.userId);
+      await (context.supabase as any).from('tiktok_profile_datasets').update({ status: 'failed', source_metadata: { http_status: response.status, message: String(payload.message ?? 'SocioAPI request failed').slice(0, 500) } }).eq('id', dataset.id).eq('user_id', context.userId);
       await finishRequestActivity(context.supabase as any, context.userId, activity, { status: 'failed', httpStatus: response.status, errorMessage: String(payload.message ?? 'SocioAPI gagal membuat job.') });
       throw new Error(String(payload.message ?? `SocioAPI merespons HTTP ${response.status}.`));
     }
-    await context.supabase.from('tiktok_profile_datasets').update({ socioapi_job_id: jobId, status: 'processing', source_metadata: { platform: payload.data.platform, billing: payload.billing ?? null } }).eq('id', dataset.id).eq('user_id', context.userId);
+    await (context.supabase as any).from('tiktok_profile_datasets').update({ socioapi_job_id: jobId, status: 'processing', source_metadata: { platform: payload.data.platform, billing: payload.billing ?? null } }).eq('id', dataset.id).eq('user_id', context.userId);
     await finishRequestActivity(context.supabase as any, context.userId, activity, { status: 'completed', httpStatus: response.status, creditsUsed: Number(payload.billing?.credit_deducted ?? 0), metadata: { job_id: jobId } });
     return { datasetId: dataset.id, jobId, username };
   } catch (error) {
@@ -100,7 +100,7 @@ export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware(
 });
 
 export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid }).parse(v)).handler(async ({ data, context }) => {
-  const { data: dataset, error } = await context.supabase.from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single();
+  const { data: dataset, error } = await (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single();
   if (error || !dataset || !dataset.socioapi_job_id) throw new Error('Job dataset tidak ditemukan.');
   if (['completed','partial','failed'].includes(dataset.status)) return { status: dataset.status, fetchedCount: dataset.fetched_count, matchedCount: dataset.matched_count, done: true };
   await assertIntegrationEnabled(context.supabase as any, context.userId, 'socioapi', 'tiktok.job_stream');
@@ -108,6 +108,7 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
   const timeout = setTimeout(() => controller.abort(), 22000);
   let buffer = '';
   let received = 0;
+  const events: Array<{ type: string; data: any }> = [];
   let done = false;
   let terminalError: string | null = null;
   try {
@@ -115,7 +116,6 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
     if (!response.ok || !response.body) throw new Error(`SocioAPI Job Stream HTTP ${response.status}.`);
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
-    const events: Array<{ type: string; data: any }> = [];
     while (true) {
       const { value, done: streamDone } = await reader.read();
       if (streamDone) break;
@@ -139,19 +139,19 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
       const published = post.published_at ? new Date(post.published_at).toISOString().slice(0,10) : null;
       if (dataset.period_start && published && published < dataset.period_start) continue;
       if (dataset.period_end && published && published > dataset.period_end) continue;
-      const { error: saveError } = await context.supabase.from('tiktok_profile_posts').upsert(post, { onConflict: 'dataset_id,platform_post_id', ignoreDuplicates: true });
+      const { error: saveError } = await (context.supabase as any).from('tiktok_profile_posts').upsert(post, { onConflict: 'dataset_id,platform_post_id', ignoreDuplicates: true });
       if (!saveError) received++;
       else console.warn('TikTok profile post persist failed:', saveError.message);
     }
-    const { count } = await context.supabase.from('tiktok_profile_posts').select('id', { count: 'exact', head: true }).eq('dataset_id', dataset.id).eq('user_id', context.userId);
+    const { count } = await (context.supabase as any).from('tiktok_profile_posts').select('id', { count: 'exact', head: true }).eq('dataset_id', dataset.id).eq('user_id', context.userId);
     const fetched = count ?? dataset.fetched_count;
     const status = terminalError ? 'partial' : done ? 'completed' : 'processing';
     const warning = dataset.period_start || dataset.period_end ? 'Filter tanggal diterapkan setelah pengambilan. Batas 300 postingan berarti kelengkapan arsip periode tidak dapat dijamin.' : 'Batas pengambilan 300 postingan; kelengkapan arsip profil tidak dijamin.';
-    await context.supabase.from('tiktok_profile_datasets').update({ status, fetched_count: fetched, matched_count: fetched, last_fetched_at: new Date().toISOString(), coverage_warning: warning, ...(terminalError ? { source_metadata: { stream_error: terminalError.slice(0, 500) } } : {}) }).eq('id', dataset.id).eq('user_id', context.userId);
+    await (context.supabase as any).from('tiktok_profile_datasets').update({ status, fetched_count: fetched, matched_count: fetched, last_fetched_at: new Date().toISOString(), coverage_warning: warning, ...(terminalError ? { source_metadata: { stream_error: terminalError.slice(0, 500) } } : {}) }).eq('id', dataset.id).eq('user_id', context.userId);
     return { status, fetchedCount: fetched, matchedCount: fetched, receivedThisPoll: received, done, warning };
   } catch (error) {
     if (error instanceof Error && error.name !== 'AbortError') throw error;
-    const { count } = await context.supabase.from('tiktok_profile_posts').select('id', { count: 'exact', head: true }).eq('dataset_id', dataset.id).eq('user_id', context.userId);
+    const { count } = await (context.supabase as any).from('tiktok_profile_posts').select('id', { count: 'exact', head: true }).eq('dataset_id', dataset.id).eq('user_id', context.userId);
     return { status: dataset.status, fetchedCount: count ?? 0, matchedCount: count ?? 0, receivedThisPoll: received, done: false, warning: 'Pengambilan masih berjalan; lanjutkan polling untuk membaca hasil berikutnya.' };
   } finally { clearTimeout(timeout); }
 });
@@ -161,19 +161,19 @@ export const updateTikTokPost = createServerFn({ method: 'POST' }).middleware([r
   if (data.notes !== undefined) patch.user_notes = data.notes;
   if (data.category !== undefined) patch.manual_category = data.category;
   if (data.caption !== undefined) patch.caption = data.caption;
-  const { error } = await context.supabase.from('tiktok_profile_posts').update(patch).eq('id', data.postId).eq('user_id', context.userId);
+  const { error } = await (context.supabase as any).from('tiktok_profile_posts').update(patch).eq('id', data.postId).eq('user_id', context.userId);
   if (error) throw new Error('Perubahan postingan gagal disimpan.');
   return { updated: true };
 });
 
 export const deleteTikTokPost = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ postId: uuid }).parse(v)).handler(async ({ data, context }) => {
-  const { error } = await context.supabase.from('tiktok_profile_posts').delete().eq('id', data.postId).eq('user_id', context.userId);
+  const { error } = await (context.supabase as any).from('tiktok_profile_posts').delete().eq('id', data.postId).eq('user_id', context.userId);
   if (error) throw new Error('Postingan gagal dihapus.');
   return { deleted: true };
 });
 
 export const deleteTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid }).parse(v)).handler(async ({ data, context }) => {
-  const { error } = await context.supabase.from('tiktok_profile_datasets').delete().eq('id', data.datasetId).eq('user_id', context.userId);
+  const { error } = await (context.supabase as any).from('tiktok_profile_datasets').delete().eq('id', data.datasetId).eq('user_id', context.userId);
   if (error) throw new Error('Dataset gagal dihapus.');
   return { deleted: true };
 });
@@ -182,8 +182,8 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
   const key = process.env['OPENAI_API_KEY']?.trim();
   if (!key) throw new Error('OPENAI_API_KEY belum dikonfigurasi pada server.');
   const [{ data: dataset, error }, { data: posts, error: postsError }] = await Promise.all([
-    context.supabase.from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single(),
-    context.supabase.from('tiktok_profile_posts').select('id,platform_post_id,post_url,published_at,caption,hashtags,views,likes,comments,shares,saves').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).limit(300),
+    (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single(),
+    (context.supabase as any).from('tiktok_profile_posts').select('id,platform_post_id,post_url,published_at,caption,hashtags,views,likes,comments,shares,saves').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).limit(300),
   ]);
   if (error || !dataset) throw new Error('Dataset tidak ditemukan.');
   if (postsError || !posts?.length) throw new Error('Belum ada postingan yang dapat dianalisis.');
@@ -203,7 +203,7 @@ POSTS JSON: ${JSON.stringify(posts)}`;
   const evidenceValid = (value: unknown) => Array.isArray(value) && value.every(id => typeof id === 'string' && validIds.has(id));
   for (const theme of (Array.isArray(parsed.themes) ? parsed.themes : []) as Array<Record<string, unknown>>) if (!evidenceValid(theme.representative_post_ids)) throw new Error('AI mengembalikan referensi bukti yang tidak cocok dengan dataset.');
   for (const pattern of (Array.isArray(parsed.communication_patterns) ? parsed.communication_patterns : []) as Array<Record<string, unknown>>) if (!evidenceValid(pattern.evidence_post_ids)) throw new Error('AI mengembalikan referensi bukti yang tidak cocok dengan dataset.');
-  const { data: saved, error: saveError } = await context.supabase.from('tiktok_profile_analyses').insert({ user_id: context.userId, dataset_id: dataset.id, ai_provider: 'openai', ai_model: model, analysis_json: parsed, post_count: posts.length, period_start: dataset.period_start, period_end: dataset.period_end }).select('*').single();
+  const { data: saved, error: saveError } = await (context.supabase as any).from('tiktok_profile_analyses').insert({ user_id: context.userId, dataset_id: dataset.id, ai_provider: 'openai', ai_model: model, analysis_json: parsed, post_count: posts.length, period_start: dataset.period_start, period_end: dataset.period_end }).select('*').single();
   if (saveError || !saved) throw new Error('Hasil analisis gagal disimpan.');
   return { analysis: saved, usage: response.usage ?? null };
 });

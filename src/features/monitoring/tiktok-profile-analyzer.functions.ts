@@ -76,7 +76,7 @@ export const getTikTokDataset = createServerFn({ method: 'POST' }).middleware([r
 });
 
 export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({
-  platform: platformSchema.default('tiktok'), profileUrl: z.string().url().max(500), requestedCount: z.number().int().min(1).max(300).default(300), periodStart: z.string().date().optional(), periodEnd: z.string().date().optional(),
+  platform: platformSchema.default('tiktok'), profileUrl: z.string().url().max(500), requestedCount: z.number().int().min(1).max(300).default(300), targetTotalCount: z.number().int().min(1).max(1000000).default(300), batchSize: z.number().int().min(1).max(300).default(300), collectionMode: z.enum(['automatic','manual']).default('manual'), periodStart: z.string().date().optional(), periodEnd: z.string().date().optional(),
 }).refine(v => !v.periodStart || !v.periodEnd || v.periodStart <= v.periodEnd, { message: 'Tanggal mulai harus sebelum tanggal akhir.' }).parse(v)).handler(async ({ data, context }) => {
   const url = new URL(data.profileUrl);
   const validatedUrl = profileUrlSchema(data.platform).safeParse(data.profileUrl);
@@ -88,7 +88,7 @@ export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware(
   const activity = await startRequestActivity(context.supabase as any, context.userId, 'socioapi', feature, { platform: data.platform, username, count: data.requestedCount });
   const { data: dataset, error } = await (context.supabase as any).from('tiktok_profile_datasets').insert({
     user_id: context.userId, platform: data.platform, profile_url: data.profileUrl, profile_username: username,
-    requested_count: data.requestedCount, period_start: data.periodStart ?? null, period_end: data.periodEnd ?? null, status: 'queued',
+    requested_count: data.requestedCount, target_total_count: data.targetTotalCount, batch_size: data.batchSize, collection_mode: data.collectionMode, continuation_status: 'unverified', available_count: null, period_start: data.periodStart ?? null, period_end: data.periodEnd ?? null, status: 'queued',
   }).select('*').single();
   if (error || !dataset) { await finishRequestActivity(context.supabase as any, context.userId, activity, { status: 'failed', errorMessage: 'Dataset gagal dibuat.' }); throw new Error('Dataset gagal dibuat. Pastikan migrasi analyzer sudah diterapkan.'); }
   try {

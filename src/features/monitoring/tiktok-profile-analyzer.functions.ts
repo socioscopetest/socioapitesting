@@ -151,6 +151,16 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
     return { status, fetchedCount: fetched, matchedCount: fetched, receivedThisPoll: received, done, warning };
   } catch (error) {
     if (error instanceof Error && error.name !== 'AbortError') throw error;
+    for (const event of events) {
+      if (event.type === 'done' || event.type === 'error') continue;
+      const post = normalizePost(event.data, dataset.profile_username, context.userId, dataset.id);
+      if (!post) continue;
+      const published = post.published_at ? new Date(post.published_at).toISOString().slice(0,10) : null;
+      if (dataset.period_start && published && published < dataset.period_start) continue;
+      if (dataset.period_end && published && published > dataset.period_end) continue;
+      const { error: saveError } = await (context.supabase as any).from('tiktok_profile_posts').upsert(post, { onConflict: 'dataset_id,platform_post_id', ignoreDuplicates: true });
+      if (!saveError) received++;
+    }
     const { count } = await (context.supabase as any).from('tiktok_profile_posts').select('id', { count: 'exact', head: true }).eq('dataset_id', dataset.id).eq('user_id', context.userId);
     return { status: dataset.status, fetchedCount: count ?? 0, matchedCount: count ?? 0, receivedThisPoll: received, done: false, warning: 'Pengambilan masih berjalan; lanjutkan polling untuk membaca hasil berikutnya.' };
   } finally { clearTimeout(timeout); }

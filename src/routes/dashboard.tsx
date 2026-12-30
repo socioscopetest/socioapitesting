@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Activity, RefreshCw, Coins, Database, Globe2, CircleAlert, Loader2, ExternalLink, Zap, Wifi, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, RefreshCw, Coins, Database, Globe2, CircleAlert, CheckCircle2, Loader2, ExternalLink, Zap, Wifi, ShieldCheck, UserRound } from 'lucide-react';
 import { AppSidebar } from '@/components/app-sidebar';
 import { Button } from '@/components/ui/button';
 import { listMonitoringSearches, deleteMonitoringSearch } from '@/features/monitoring/history.functions';

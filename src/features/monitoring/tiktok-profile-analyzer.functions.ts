@@ -23,18 +23,18 @@ const parseDate = (value: unknown): string | null => {
 };
 function normalizePost(event: Record<string, any>, username: string, userId: string, datasetId: string) {
   const data = event.data && typeof event.data === 'object' ? event.data : event;
-  const users = data.users && typeof data.users === 'object' ? data.users : event.users ?? {};
+  const users = data.users && typeof data.users === 'object' ? data.users : data.user && typeof data.user === 'object' ? data.user : event.users ?? event.user ?? {};
   const contents = data.contents && typeof data.contents === 'object' ? data.contents : event.contents ?? {};
-  const owner = normalizeUsername(asText(pick(users.sender_username, users.username, data.username, event.username)));
+  const owner = normalizeUsername(asText(pick(users.sender_username, users.username, users.user_name, data.username, data.owner_username, event.username, event.owner_username)));
   if (!owner || owner !== normalizeUsername(username)) return null;
-  const postId = asText(pick(contents.original_id, event.original_id, contents.id, event.id));
+  const postId = asText(pick(contents.original_id, event.original_id, contents.id, event.id, contents.pk, data.pk, data.id));
   if (!postId) return null;
-  const caption = asText(pick(contents.post, contents.caption, contents.text, contents.description));
+  const caption = asText(pick(contents.post, contents.caption, contents.text, contents.description, contents.edge_media_to_caption?.edges?.[0]?.node?.text, contents.caption_text, data.caption));
   const image = Array.isArray(contents.images) ? contents.images[0] : null;
   const video = Array.isArray(contents.videos) ? contents.videos[0] : null;
   const mediaUrl = (value: unknown): unknown => typeof value === 'string' ? value : value && typeof value === 'object' ? pick((value as any).url, (value as any).original_url, (value as any).src) : undefined;
   const media = Array.isArray(contents.media) ? contents.media[0] : null;
-  const cover = pick(mediaUrl(media?.thumbnail_url), mediaUrl(media?.display_url), mediaUrl(contents.display_url), mediaUrl(contents.thumbnail_src), mediaUrl(video?.thumbnail), mediaUrl(video?.origin_cover), mediaUrl(video?.dynamic_cover), mediaUrl(video?.cover_url), mediaUrl(video?.cover), mediaUrl(image?.url), mediaUrl(image?.original_url), mediaUrl(contents.cover_url));
+  const cover = pick(mediaUrl(media?.thumbnail_url), mediaUrl(media?.display_url), mediaUrl(contents.display_url), mediaUrl(contents.thumbnail_src), mediaUrl(contents.display_resources?.[0]?.src), mediaUrl(contents.thumbnail_resources?.[0]?.src), mediaUrl(video?.thumbnail), mediaUrl(video?.origin_cover), mediaUrl(video?.dynamic_cover), mediaUrl(video?.cover_url), mediaUrl(video?.cover), mediaUrl(image?.url), mediaUrl(image?.original_url), mediaUrl(contents.cover_url));
   const hashtags = Array.isArray(contents.hashtags) ? contents.hashtags.map((v: unknown) => String(v).replace(/^#/, '')).filter(Boolean) : [...caption.matchAll(/#([\p{L}\p{N}_]+)/gu)].map(m => m[1]);
   const views = asNumber(pick(contents.view_count, contents.views, contents.play_count, contents.video_view_count));
   const likes = asNumber(pick(contents.like_count, contents.likes));
@@ -46,7 +46,7 @@ function normalizePost(event: Record<string, any>, username: string, userId: str
     user_id: userId, dataset_id: datasetId, platform_post_id: postId, owner_username: owner,
     post_url: asText(pick(contents.url, event.url, contents.share_url)) || null,
     cover_url: typeof cover === 'string' && /^https:\/\//i.test(cover) ? cover : null,
-    caption, hashtags, published_at: parseDate(pick(contents.published_at, contents.publish_date, contents.created_at, contents.time)),
+    caption, hashtags, published_at: parseDate(pick(contents.published_at, contents.publish_date, contents.created_at, contents.taken_at_timestamp, contents.time, data.taken_at_timestamp)),
     views, likes, comments, shares, saves, engagement_rate: engagementRate,
     raw_payload: event,
   };

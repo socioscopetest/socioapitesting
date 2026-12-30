@@ -375,7 +375,7 @@ function CustomToolsPage() {
     <AppSidebar />
 
     <div className="app-main">
-      <header className="topbar"><div className="flex items-center gap-2 text-[11px]"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><span className="font-semibold">Custom Tools</span></div><div className="flex items-center gap-2"><Button variant="outline" size="sm" onClick={() => void loadWorkspace()} disabled={loading}>Refresh data</Button></div></header>
+      <header className="topbar"><div className="flex items-center gap-2 text-[11px]"><span className="text-muted-foreground">Workspace</span><span className="text-border">/</span><span className="font-semibold">Custom Tools</span></div><div className="flex items-center gap-2"><Link to="/tiktok-profile-analyzer" className="inline-flex h-9 items-center rounded-md border border-border px-3 text-xs font-semibold hover:bg-muted">TikTok Profile Analyzer</Link><Button variant="outline" size="sm" onClick={() => void loadWorkspace()} disabled={loading}>Refresh data</Button></div></header>
       <main className="dashboard mx-auto w-full max-w-6xl px-5 py-9 md:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Build your own intelligence</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight">Custom Tools</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Ruang kerja untuk membangun dashboard intelligence dari data monitoring SocioAPI. Gunakan Riset Media Sosial untuk pencarian publik lima platform dan pemeriksaan isu nasional.</p></div><Button onClick={resetForm}><Plus size={15}/>Create Custom Tool</Button></div>
 

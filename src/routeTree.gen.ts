@@ -15,6 +15,7 @@ import { Route as ApiTestingRouteImport } from './routes/api-testing'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as CustomToolsRouteImport } from './routes/custom-tools'
 import { Route as CustomToolsResearchRouteImport } from './routes/custom-tools-research'
+import { Route as TikTokProfileAnalyzerRouteImport } from './routes/tiktok-profile-analyzer'
 import { Route as KolDatabaseRouteImport } from './routes/kol-database'
 import { Route as DailyDigestRouteImport } from './routes/daily-digest'
 import { Route as DigestApifyRouteImport } from './routes/digest-apify'
@@ -53,6 +54,11 @@ const CustomToolsRoute = CustomToolsRouteImport.update({
 const CustomToolsResearchRoute = CustomToolsResearchRouteImport.update({
   id: '/custom-tools-research',
   path: '/custom-tools-research',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TikTokProfileAnalyzerRoute = TikTokProfileAnalyzerRouteImport.update({
+  id: '/tiktok-profile-analyzer',
+  path: '/tiktok-profile-analyzer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KolDatabaseRoute = KolDatabaseRouteImport.update({
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
   '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
   '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/custom-tools': typeof CustomToolsRoute
   '/custom-tools-research': typeof CustomToolsResearchRoute
+  '/tiktok-profile-analyzer': typeof TikTokProfileAnalyzerRoute
   '/kol-database': typeof KolDatabaseRoute
   '/daily-digest': typeof DailyDigestRoute
   '/digest-apify': typeof DigestApifyRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/custom-tools'
     | '/custom-tools-research'
+    | '/tiktok-profile-analyzer'
     | '/kol-database'
     | '/daily-digest'
     | '/digest-apify'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/custom-tools'
     | '/custom-tools-research'
+    | '/tiktok-profile-analyzer'
     | '/kol-database'
     | '/daily-digest'
     | '/digest-apify'
@@ -212,6 +223,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   CustomToolsRoute: typeof CustomToolsRoute
   CustomToolsResearchRoute: typeof CustomToolsResearchRoute
+  TikTokProfileAnalyzerRoute: typeof TikTokProfileAnalyzerRoute
   KolDatabaseRoute: typeof KolDatabaseRoute
   DailyDigestRoute: typeof DailyDigestRoute
   DigestApifyRoute: typeof DigestApifyRoute
@@ -265,6 +277,13 @@ declare module '@tanstack/react-router' {
       path: '/custom-tools-research'
       fullPath: '/custom-tools-research'
       preLoaderRoute: typeof CustomToolsResearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tiktok-profile-analyzer': {
+      id: '/tiktok-profile-analyzer'
+      path: '/tiktok-profile-analyzer'
+      fullPath: '/tiktok-profile-analyzer'
+      preLoaderRoute: typeof TikTokProfileAnalyzerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/kol-database': {
@@ -340,6 +359,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   CustomToolsRoute: CustomToolsRoute,
   CustomToolsResearchRoute: CustomToolsResearchRoute,
+  TikTokProfileAnalyzerRoute: TikTokProfileAnalyzerRoute,
   KolDatabaseRoute: KolDatabaseRoute,
   DailyDigestRoute: DailyDigestRoute,
   DigestApifyRoute: DigestApifyRoute,

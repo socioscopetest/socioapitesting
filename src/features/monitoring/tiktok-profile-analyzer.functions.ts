@@ -69,15 +69,30 @@ export const listTikTokDatasets = createServerFn({ method: 'GET' }).middleware([
 export const getTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid }).parse(v)).handler(async ({ data, context }) => {
   const { data: dataset, error } = await (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single();
   if (error || !dataset) throw new Error('Dataset tidak ditemukan atau Anda tidak memiliki akses.');
-  const { data: posts, error: postError } = await (context.supabase as any).from('tiktok_profile_posts').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).limit(300);
-  if (postError) throw new Error('Postingan dataset gagal dimuat.');
+  const posts: any[] = [];
+  const pageSize = 1000;
+  const displayLimit = 10000;
+  for (let offset = 0; offset < displayLimit; offset += pageSize) {
+    const { data: pageRows, error: postError } = await (context.supabase as any)
+      .from('tiktok_profile_posts').select('*')
+      .eq('dataset_id', data.datasetId).eq('user_id', context.userId)
+      .order('published_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(offset, Math.min(offset + pageSize - 1, displayLimit - 1));
+    if (postError) throw new Error('Postingan dataset gagal dimuat.');
+    posts.push(...(pageRows ?? []));
+    if (!pageRows || pageRows.length < pageSize) break;
+  }
+  if (posts.length === displayLimit && Number(dataset.fetched_count ?? 0) > displayLimit) {
+    dataset.display_limit = displayLimit;
+  }
   const { data: analyses } = await (context.supabase as any).from('tiktok_profile_analyses').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('created_at', { ascending: false }).limit(10);
   return { dataset, posts: posts ?? [], analyses: analyses ?? [] };
 });
 
 export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({
-  platform: platformSchema.default('tiktok'), profileUrl: z.string().url().max(500), requestedCount: z.number().int().min(1).max(300).default(300), periodStart: z.string().date().optional(), periodEnd: z.string().date().optional(),
-}).refine(v => !v.periodStart || !v.periodEnd || v.periodStart <= v.periodEnd, { message: 'Tanggal mulai harus sebelum tanggal akhir.' }).parse(v)).handler(async ({ data, context }) => {
+  platform: platformSchema.default('tiktok'), profileUrl: z.string().url().max(500), requestedCount: z.number().int().min(1).max(300).default(300), targetTotalCount: z.number().int().min(1).max(1000000).default(300), batchSize: z.number().int().min(1).max(300).default(300), collectionMode: z.enum(['automatic','manual']).default('manual'), periodStart: z.string().date().optional(), periodEnd: z.string().date().optional(),
+}).refine(v => !v.periodStart || !v.periodEnd || v.periodStart <= v.periodEnd, { message: 'Tanggal mulai harus sebelum tanggal akhir.' }).refine(v => v.requestedCount === Math.min(v.targetTotalCount, v.batchSize), { message: 'Jumlah request pertama harus sesuai target dan ukuran batch.' }).parse(v)).handler(async ({ data, context }) => {
   const url = new URL(data.profileUrl);
   const validatedUrl = profileUrlSchema(data.platform).safeParse(data.profileUrl);
   if (!validatedUrl.success) throw new Error(validatedUrl.error.issues[0]?.message ?? 'URL profil tidak valid.');
@@ -88,7 +103,7 @@ export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware(
   const activity = await startRequestActivity(context.supabase as any, context.userId, 'socioapi', feature, { platform: data.platform, username, count: data.requestedCount });
   const { data: dataset, error } = await (context.supabase as any).from('tiktok_profile_datasets').insert({
     user_id: context.userId, platform: data.platform, profile_url: data.profileUrl, profile_username: username,
-    requested_count: data.requestedCount, period_start: data.periodStart ?? null, period_end: data.periodEnd ?? null, status: 'queued',
+    requested_count: data.requestedCount, target_total_count: data.targetTotalCount, batch_size: data.batchSize, collection_mode: data.collectionMode, continuation_status: 'unverified', available_count: null, period_start: data.periodStart ?? null, period_end: data.periodEnd ?? null, status: 'queued',
   }).select('*').single();
   if (error || !dataset) { await finishRequestActivity(context.supabase as any, context.userId, activity, { status: 'failed', errorMessage: 'Dataset gagal dibuat.' }); throw new Error('Dataset gagal dibuat. Pastikan migrasi analyzer sudah diterapkan.'); }
   try {
@@ -155,8 +170,11 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
     }
     const { count } = await (context.supabase as any).from('tiktok_profile_posts').select('id', { count: 'exact', head: true }).eq('dataset_id', dataset.id).eq('user_id', context.userId);
     const fetched = count ?? dataset.fetched_count;
-    const status = terminalError ? 'partial' : done ? 'completed' : 'processing';
-    const warning = dataset.period_start || dataset.period_end ? 'Filter tanggal diterapkan setelah pengambilan. Batas 300 postingan berarti kelengkapan arsip periode tidak dapat dijamin.' : 'Batas pengambilan 300 postingan; kelengkapan arsip profil tidak dijamin.';
+    const targetCount = Number(dataset.target_total_count ?? dataset.requested_count ?? 300);
+    const continuationStatus = dataset.continuation_status ?? 'unverified';
+    const targetReached = fetched >= targetCount;
+    const status = terminalError ? 'partial' : done ? (targetReached ? 'completed' : 'partial') : 'processing';
+    const warning = targetReached ? null : continuationStatus === 'supported' ? 'Batch pertama selesai; batch lanjutan dapat diproses sesuai mekanisme continuation yang telah diverifikasi.' : `Batch pertama selesai (${fetched}/${targetCount}). Target total belum tercapai karena continuation SocioAPI masih ${continuationStatus === 'unsupported' ? 'tidak didukung' : 'belum terverifikasi'}. Tidak ada batch lanjutan yang dijalankan.`;
     await (context.supabase as any).from('tiktok_profile_datasets').update({ status, fetched_count: fetched, matched_count: fetched, last_fetched_at: new Date().toISOString(), coverage_warning: warning, ...(terminalError ? { source_metadata: { stream_error: terminalError.slice(0, 500) } } : {}) }).eq('id', dataset.id).eq('user_id', context.userId);
     return { status, fetchedCount: fetched, matchedCount: fetched, receivedThisPoll: received, done, warning };
   } catch (error) {

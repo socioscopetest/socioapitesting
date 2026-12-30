@@ -155,8 +155,11 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
     }
     const { count } = await (context.supabase as any).from('tiktok_profile_posts').select('id', { count: 'exact', head: true }).eq('dataset_id', dataset.id).eq('user_id', context.userId);
     const fetched = count ?? dataset.fetched_count;
-    const status = terminalError ? 'partial' : done ? 'completed' : 'processing';
-    const warning = dataset.period_start || dataset.period_end ? 'Filter tanggal diterapkan setelah pengambilan. Batas 300 postingan berarti kelengkapan arsip periode tidak dapat dijamin.' : 'Batas pengambilan 300 postingan; kelengkapan arsip profil tidak dijamin.';
+    const targetCount = Number(dataset.target_total_count ?? dataset.requested_count ?? 300);
+    const continuationStatus = dataset.continuation_status ?? 'unverified';
+    const targetReached = fetched >= targetCount;
+    const status = terminalError ? 'partial' : done ? (targetReached ? 'completed' : 'partial') : 'processing';
+    const warning = targetReached ? null : continuationStatus === 'supported' ? 'Batch pertama selesai; batch lanjutan dapat diproses sesuai mekanisme continuation yang telah diverifikasi.' : `Batch pertama selesai (${fetched}/${targetCount}). Target total belum tercapai karena continuation SocioAPI masih ${continuationStatus === 'unsupported' ? 'tidak didukung' : 'belum terverifikasi'}. Tidak ada batch lanjutan yang dijalankan.`;
     await (context.supabase as any).from('tiktok_profile_datasets').update({ status, fetched_count: fetched, matched_count: fetched, last_fetched_at: new Date().toISOString(), coverage_warning: warning, ...(terminalError ? { source_metadata: { stream_error: terminalError.slice(0, 500) } } : {}) }).eq('id', dataset.id).eq('user_id', context.userId);
     return { status, fetchedCount: fetched, matchedCount: fetched, receivedThisPoll: received, done, warning };
   } catch (error) {

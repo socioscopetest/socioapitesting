@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { Activity, ArrowUpRight, AtSign, Facebook, FileText, Globe2, Instagram, Layers, Music2, Newspaper, Radio, Tv, UserRound, Youtube, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { Activity, ArrowUpRight, AtSign, ChevronDown, Facebook, FileText, Globe2, Instagram, Layers, Music2, Newspaper, Radio, Tv, UserRound, Youtube, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { isSidebarItemActive } from '@/lib/sidebar-navigation';
 import type { Platform, Action } from '@/features/monitoring/data';
@@ -8,9 +9,11 @@ export function SidebarPlatformMenu({ platform, activeSidebarKey, statusCheckMod
   platform: Platform; activeSidebarKey: string; statusCheckMode: boolean; loading?: boolean; statusLoading?: boolean;
   changeMode: (platform: Platform, action: Action) => void; onBroadcast: () => void; onStatus: () => void;
 }) {
+  const [expanded, setExpanded] = useState(true);
   return (
       <div className="sidebar-platforms">
-        <div className="sidebar-section-heading"><Globe2 size={13}/><span>PLATFORM COVERAGE</span></div>
+        <Button type="button" variant="ghost" aria-expanded={expanded} className="sidebar-section-heading w-full justify-start" onClick={() => setExpanded(value => !value)}><Globe2 size={13}/><span>PLATFORM COVERAGE</span><ChevronDown size={14} className={expanded ? 'ml-auto' : 'ml-auto -rotate-90'}/></Button>
+        {expanded && <>
         <div className="sidebar-source-count">9 supported sources</div>
         <Button variant="ghost" title="TikTok" aria-label="TikTok" className={`sidebar-platform-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:tiktok') ? 'sidebar-platform-active' : ''}`} onClick={() => changeMode('tiktok', 'search_post')} disabled={loading}><Music2 size={16}/><span>TikTok</span><span className="sidebar-supported">●</span></Button>
         {platform === 'tiktok' && !statusCheckMode && <div className="sidebar-platform-submenu" aria-label="Menu TikTok">
@@ -92,6 +95,7 @@ export function SidebarPlatformMenu({ platform, activeSidebarKey, statusCheckMod
           <Button type="button" variant="ghost" className={`sidebar-submenu-item ${isSidebarItemActive(activeSidebarKey, 'route:/:platform:core:action:broadcast') ? 'sidebar-submenu-active' : ''}`} onClick={() => onBroadcast()} disabled={loading}><Radio size={14}/><span>TV/Radio Broadcast</span></Button>
         </div>}
         <Button type="button" variant="ghost" className={`sidebar-platform-item sidebar-status-item ${isSidebarItemActive(activeSidebarKey, 'route:/:status-check') ? 'sidebar-platform-active' : ''}`} onClick={() => onStatus()} disabled={loading || statusLoading} aria-current={isSidebarItemActive(activeSidebarKey, 'route:/:status-check') ? 'page' : undefined}><Activity size={16}/><span>Check Status Request Data</span></Button>
+        </>}
       </div>
   );
 }

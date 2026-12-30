@@ -27,7 +27,8 @@ function normalizePost(event: Record<string, any>, username: string, userId: str
   const caption = asText(pick(contents.post, contents.caption, contents.text, contents.description));
   const image = Array.isArray(contents.images) ? contents.images[0] : null;
   const video = Array.isArray(contents.videos) ? contents.videos[0] : null;
-  const cover = pick(video?.cover_url, video?.cover, video?.thumbnail, image?.url, image?.original_url, contents.cover_url);
+  const mediaUrl = (value: unknown): unknown => typeof value === 'string' ? value : value && typeof value === 'object' ? pick((value as any).url, (value as any).original_url, (value as any).src) : undefined;
+  const cover = pick(mediaUrl(video?.thumbnail), mediaUrl(video?.origin_cover), mediaUrl(video?.dynamic_cover), mediaUrl(video?.cover_url), mediaUrl(video?.cover), mediaUrl(image?.url), mediaUrl(image?.original_url), mediaUrl(contents.cover_url));
   const hashtags = Array.isArray(contents.hashtags) ? contents.hashtags.map((v: unknown) => String(v).replace(/^#/, '')).filter(Boolean) : [...caption.matchAll(/#([\p{L}\p{N}_]+)/gu)].map(m => m[1]);
   const views = asNumber(pick(contents.view_count, contents.views, contents.play_count));
   const likes = asNumber(pick(contents.like_count, contents.likes));

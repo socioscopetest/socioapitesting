@@ -92,7 +92,7 @@ export const getTikTokDataset = createServerFn({ method: 'POST' }).middleware([r
 
 export const startTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({
   platform: platformSchema.default('tiktok'), profileUrl: z.string().url().max(500), requestedCount: z.number().int().min(1).max(300).default(300), targetTotalCount: z.number().int().min(1).max(1000000).default(300), batchSize: z.number().int().min(1).max(300).default(300), collectionMode: z.enum(['automatic','manual']).default('manual'), periodStart: z.string().date().optional(), periodEnd: z.string().date().optional(),
-}).refine(v => !v.periodStart || !v.periodEnd || v.periodStart <= v.periodEnd, { message: 'Tanggal mulai harus sebelum tanggal akhir.' }).parse(v)).handler(async ({ data, context }) => {
+}).refine(v => !v.periodStart || !v.periodEnd || v.periodStart <= v.periodEnd, { message: 'Tanggal mulai harus sebelum tanggal akhir.' }).refine(v => v.requestedCount === Math.min(v.targetTotalCount, v.batchSize), { message: 'Jumlah request pertama harus sesuai target dan ukuran batch.' }).parse(v)).handler(async ({ data, context }) => {
   const url = new URL(data.profileUrl);
   const validatedUrl = profileUrlSchema(data.platform).safeParse(data.profileUrl);
   if (!validatedUrl.success) throw new Error(validatedUrl.error.issues[0]?.message ?? 'URL profil tidak valid.');

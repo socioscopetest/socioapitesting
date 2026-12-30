@@ -1,7 +1,7 @@
 import { Activity, Wrench, FlaskConical, FileText, Database, Newspaper } from 'lucide-react';
 
 export const PRIMARY_SIDEBAR_ITEMS = [
-  { to: '/dashboard', label: 'Dashboard', icon: Activity },
+  { to: '/dashboard', label: 'Usage and Connection', icon: Activity },
   { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
   { to: '/api-testing', label: 'SocioAPI Testing Lab', icon: FlaskConical },
 ] as const;

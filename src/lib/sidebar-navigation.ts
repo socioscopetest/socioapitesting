@@ -1,7 +1,6 @@
-import { Activity, Wrench, FileText, Database, Newspaper } from 'lucide-react';
+import { Wrench, FileText, Database, Newspaper } from 'lucide-react';
 
 export const PRIMARY_SIDEBAR_ITEMS = [
-  { to: '/dashboard', label: 'Usage and Connection', icon: Activity },
   { to: '/custom-tools', label: 'Custom Tools', icon: Wrench },
 ] as const;
 

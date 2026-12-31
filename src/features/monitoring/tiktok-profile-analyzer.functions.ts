@@ -217,7 +217,7 @@ export const deleteTikTokDataset = createServerFn({ method: 'POST' }).middleware
 });
 
 export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid, model: z.string().min(1).max(100).optional() }).parse(v)).handler(async ({ data, context }) => {
-  const key = process.env['OPENAI_API_KEY']?.trim();
+  const key = process.env['GEMINI_API_KEY']?.trim();
   const [{ data: dataset, error }, { data: posts, error: postsError }] = await Promise.all([
     (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single(),
     (context.supabase as any).from('tiktok_profile_posts').select('id,platform_post_id,post_url,published_at,caption,hashtags,views,likes,comments,shares,saves,engagement_rate').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(300),
@@ -225,23 +225,23 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
   if (error || !dataset) throw new Error('Dataset tidak ditemukan atau tidak dapat diakses.');
   if (postsError) throw new Error('Postingan dataset gagal dibaca dari database.');
   if (!posts?.length) throw new Error('Dataset belum memiliki postingan. Sinkronkan hasil SocioAPI terlebih dahulu.');
-  await assertIntegrationEnabled(context.supabase as any, context.userId, 'openai', (dataset.platform ?? 'tiktok') + '.profile_analysis');
+  await assertIntegrationEnabled(context.supabase as any, context.userId, 'gemini', (dataset.platform ?? 'tiktok') + '.profile_analysis');
 
-  const activity = await startRequestActivity(context.supabase as any, context.userId, 'openai', (dataset.platform ?? 'tiktok') + '.profile_analysis', {
+  const activity = await startRequestActivity(context.supabase as any, context.userId, 'gemini', (dataset.platform ?? 'tiktok') + '.profile_analysis', {
     dataset_id: dataset.id,
     platform: dataset.platform ?? 'tiktok',
     username: dataset.profile_username,
     post_count: posts.length,
   });
-  const model = data.model ?? process.env['OPENAI_MODEL'] ?? 'gpt-6.3-astra';
+  const model = data.model ?? process.env['GEMINI_MODEL'] ?? 'gemini-3.8-flash';
   if (!key) {
     await finishRequestActivity(context.supabase as any, context.userId, activity, {
       status: 'failed',
-      errorCode: 'OPENAI_KEY_MISSING',
-      errorMessage: 'OPENAI_API_KEY belum dikonfigurasi pada server Vercel.',
+      errorCode: 'GEMINI_KEY_MISSING',
+      errorMessage: 'GEMINI_API_KEY belum dikonfigurasi pada server Vercel.',
       metadata: { dataset_id: dataset.id, model },
     });
-    throw new Error('OPENAI_API_KEY belum dikonfigurasi pada server Vercel.');
+    throw new Error('GEMINI_API_KEY belum dikonfigurasi pada server Vercel.');
   }
   const inputPosts = posts.map((post: any) => ({
     id: post.id,
@@ -271,25 +271,21 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
   let finished = false;
   let httpStatus: number | null = null;
   try {
-    const request = await fetch('https://api.openai.com/v1/responses', {
+    const request = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model,
-        input: [
-          { role: 'system', content: [{ type: 'input_text', text: 'Anda analis intelijen media sosial yang teliti, netral, dan berbasis bukti. Kembalikan hanya JSON valid sesuai struktur yang diminta.' }] },
-          { role: 'user', content: [{ type: 'input_text', text: prompt }] },
-        ],
-        text: { format: { type: 'json_object' } },
-        max_output_tokens: 12000,
+        systemInstruction: { parts: [{ text: 'Anda analis intelijen media sosial yang teliti, netral, dan berbasis bukti. Kembalikan hanya JSON valid sesuai struktur yang diminta.' }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 12000, responseMimeType: 'application/json' },
       }),
       signal: AbortSignal.timeout(120000),
     });
     httpStatus = request.status;
     const response = await request.json().catch(() => ({})) as Record<string, any>;
     if (!request.ok) {
-      const providerMessage = String(response.error?.message ?? response.message ?? 'OpenAI request gagal.');
-      const providerCode = String(response.error?.code ?? response.error?.type ?? 'OPENAI_REQUEST_FAILED');
+      const providerMessage = String(response.error?.message ?? response.message ?? 'Gemini request gagal.');
+      const providerCode = String(response.error?.status ?? response.error?.code ?? 'GEMINI_REQUEST_FAILED');
       await finishRequestActivity(context.supabase as any, context.userId, activity, {
         status: 'failed',
         httpStatus: request.status,
@@ -298,20 +294,19 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
         metadata: { dataset_id: dataset.id, model },
       });
       finished = true;
-      throw new Error('OpenAI HTTP ' + request.status + ': ' + providerMessage.slice(0, 350));
+      throw new Error('Gemini HTTP ' + request.status + ': ' + providerMessage.slice(0, 350));
     }
-    if (response.status === 'incomplete') {
-      const reason = String(response.incomplete_details?.reason ?? 'unknown');
-      throw new Error('Respons OpenAI belum lengkap (' + reason + '). Kurangi jumlah postingan atau ringkas caption lalu coba lagi.');
+    const candidate = response.candidates?.[0];
+    const finishReason = String(candidate?.finishReason ?? '');
+    if (finishReason === 'MAX_TOKENS') throw new Error('Respons Gemini mencapai batas token dan belum lengkap. Kurangi jumlah postingan atau ringkas caption lalu coba lagi.');
+    if (finishReason === 'SAFETY' || !candidate) {
+      const blockReason = response.promptFeedback?.blockReason ?? finishReason ?? 'unknown';
+      throw new Error('Gemini tidak menghasilkan analisis (alasan: ' + String(blockReason) + '). Periksa isi dataset atau coba lagi.');
     }
-    if (response.status && response.status !== 'completed') {
-      throw new Error('OpenAI belum menyelesaikan analisis (status: ' + String(response.status) + ').');
-    }
-    const outputItems = Array.isArray(response.output) ? response.output.flatMap((item: any) => Array.isArray(item.content) ? item.content : []) : [];
-    const refusal = outputItems.find((item: any) => item.type === 'refusal')?.refusal;
-    if (refusal) throw new Error('OpenAI menolak permintaan analisis: ' + String(refusal).slice(0, 250));
-    const generated = outputItems.find((item: any) => item.type === 'output_text')?.text ?? response.output_text;
-    if (typeof generated !== 'string' || !generated.trim()) throw new Error('OpenAI tidak mengembalikan isi analisis. Coba ulangi proses.');
+    const generated = Array.isArray(candidate.content?.parts)
+      ? candidate.content.parts.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim()
+      : '';
+    if (!generated) throw new Error('Gemini tidak mengembalikan isi analisis. Coba ulangi proses.');
     let raw: unknown;
     try { raw = JSON.parse(generated); } catch { throw new Error('Format hasil OpenAI bukan JSON valid. Hasil tidak disimpan.'); }
 
@@ -366,25 +361,25 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     const { data: saved, error: saveError } = await (context.supabase as any).from('tiktok_profile_analyses').insert({
       user_id: context.userId,
       dataset_id: dataset.id,
-      ai_provider: 'openai',
+      ai_provider: 'gemini',
       ai_model: model,
       analysis_json: parsed,
       post_count: posts.length,
       period_start: dataset.period_start,
       period_end: dataset.period_end,
     }).select('*').single();
-    if (saveError || !saved) throw new Error('OpenAI berhasil membuat analisis, tetapi penyimpanan ke database gagal: ' + String(saveError?.message ?? 'unknown database error').slice(0, 220));
+    if (saveError || !saved) throw new Error('Gemini berhasil membuat analisis, tetapi penyimpanan ke database gagal: ' + String(saveError?.message ?? 'unknown database error').slice(0, 220));
 
     await finishRequestActivity(context.supabase as any, context.userId, activity, {
       status: 'completed',
       httpStatus,
-      inputTokens: Number(response.usage?.input_tokens ?? 0) || null,
-      outputTokens: Number(response.usage?.output_tokens ?? 0) || null,
+      inputTokens: Number(response.usageMetadata?.promptTokenCount ?? 0) || null,
+      outputTokens: Number(response.usageMetadata?.candidatesTokenCount ?? 0) || null,
       resultCount: posts.length,
-      metadata: { dataset_id: dataset.id, model, response_id: response.id ?? null, analysis_id: saved.id },
+      metadata: { dataset_id: dataset.id, model, response_id: response.responseId ?? null, analysis_id: saved.id },
     });
     finished = true;
-    return { analysis: saved, usage: response.usage ?? null, analyzedPostCount: posts.length, model };
+    return { analysis: saved, usage: response.usageMetadata ?? null, analyzedPostCount: posts.length, model };
   } catch (error) {
     if (!finished) {
       const message = error instanceof Error ? error.message : 'Unknown OpenAI analysis error';
@@ -396,7 +391,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
         metadata: { dataset_id: dataset.id, model },
       });
     }
-    if (error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) throw new Error('OpenAI melewati batas waktu 120 detik. Dataset tetap aman; silakan coba ulang.');
+    if (error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) throw new Error('Gemini melewati batas waktu 120 detik. Dataset tetap aman; silakan coba ulang.');
     throw error;
   }
 });

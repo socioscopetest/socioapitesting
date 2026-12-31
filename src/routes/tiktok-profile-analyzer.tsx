@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { ArrowLeft, Loader2, RefreshCw, Trash2, Sparkles, ExternalLink, Pencil, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Loader2, RefreshCw, Trash2, Sparkles, ExternalLink, Pencil } from 'lucide-react';
 import { listTikTokDatasets, startTikTokDataset, collectTikTokJob, getTikTokDataset, deleteTikTokDataset, deleteTikTokPost, updateTikTokPost, analyzeTikTokDataset } from '@/features/monitoring/tiktok-profile-analyzer.functions';
 
 export const Route = createFileRoute('/tiktok-profile-analyzer')({ head: () => ({ meta: [{ title: 'Social Media Profile Content Analyzer | SocioScope' }] }), component: TikTokProfileAnalyzerPage });

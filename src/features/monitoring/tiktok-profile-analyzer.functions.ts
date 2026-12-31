@@ -308,7 +308,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       : '';
     if (!generated) throw new Error('Gemini tidak mengembalikan isi analisis. Coba ulangi proses.');
     let raw: unknown;
-    try { raw = JSON.parse(generated); } catch { throw new Error('Format hasil OpenAI bukan JSON valid. Hasil tidak disimpan.'); }
+    try { raw = JSON.parse(generated); } catch { throw new Error('Format hasil Gemini bukan JSON valid. Hasil tidak disimpan.'); }
 
     const textArray = z.array(z.string().min(1)).default([]);
     const evidenceArray = z.array(z.string().uuid()).default([]);
@@ -382,11 +382,11 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     return { analysis: saved, usage: response.usageMetadata ?? null, analyzedPostCount: posts.length, model };
   } catch (error) {
     if (!finished) {
-      const message = error instanceof Error ? error.message : 'Unknown OpenAI analysis error';
+      const message = error instanceof Error ? error.message : 'Unknown Gemini analysis error';
       await finishRequestActivity(context.supabase as any, context.userId, activity, {
         status: error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name) ? 'timeout' : 'failed',
         httpStatus,
-        errorCode: error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name) ? 'OPENAI_TIMEOUT' : 'ANALYSIS_FAILED',
+        errorCode: error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name) ? 'GEMINI_TIMEOUT' : 'ANALYSIS_FAILED',
         errorMessage: message,
         metadata: { dataset_id: dataset.id, model },
       });

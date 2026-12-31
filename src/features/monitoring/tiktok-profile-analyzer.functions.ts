@@ -315,6 +315,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     // Gemini occasionally omits the required classification field even when asked for it.
     // Recover it with a focused second pass instead of discarding an otherwise valid analysis.
     if (!raw || typeof raw !== 'object' || !Array.isArray((raw as Record<string, unknown>).content_points)) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
       const classificationPrompt = [
         'Buat hanya klasifikasi ide pokok untuk seluruh postingan berikut.',
         'Setiap postingan wajib dimasukkan tepat satu kali ke satu ide pokok utama. Kelompokkan berdasarkan substansi pesan, bukan kata yang sama.',

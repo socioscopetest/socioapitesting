@@ -299,7 +299,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     'Gunakan hanya bukti yang diberikan. Bahasa Indonesia profesional dan ringkas. Pisahkan fakta terukur, interpretasi, dan rekomendasi.',
     'Jangan mengarang angka, kutipan, tautan, dampak, konteks, atau motif pemilik akun. Views bukan bukti perubahan sikap. Jika bukti tidak cukup, nyatakan keterbatasannya.',
     'Untuk setiap representative_post_ids dan evidence_post_ids, gunakan nilai field id persis seperti pada data. Jangan gunakan platform_post_id sebagai pengganti id.',
-    'TUGAS UTAMA: ekstrak ide pokok/content point dari setiap postingan. Setiap post WAJIB masuk tepat ke SATU ide pokok utama (Opsi A); jangan menggandakan satu post ke dua kelompok. Kelompokkan postingan yang substansinya sama meskipun pilihan kata/hashtag berbeda. Bedakan ide berdasarkan inti pesan, bukan sekadar kemiripan kata. Gunakan judul ide yang spesifik, ringkas, netral, dan mudah dipahami. Jangan membuat kelompok terlalu granular untuk variasi redaksional yang sebenarnya sama. Jika konten tidak cukup jelas, masukkan ke kelompok eksplisit seperti “Konten tidak cukup jelas/di luar topik” dan jelaskan keterbatasannya. Setiap post_id harus merupakan UUID field id dari input.',
+    'TUGAS UTAMA: ekstrak ide pokok/content point dari setiap postingan. Terapkan PENGGABUNGAN SEMANTIK secara agresif namun akurat: jika dua atau lebih postingan membahas isu, objek, peristiwa, kebijakan, klaim, atau pesan inti yang sama/berkaitan erat, gabungkan ke SATU ide pokok utama walaupun redaksi, hashtag, format, contoh, atau sudut penyampaian sedikit berbeda. Jangan membuat baris terpisah hanya karena pilihan kata berbeda. Setelah menemukan kandidat ide, lakukan pemeriksaan lintas-kelompok: bandingkan semua judul dan core_point, lalu gabungkan kelompok yang sebenarnya membahas substansi yang sama. Pertahankan kelompok terpisah hanya bila inti isu/pesan atau posisi substansinya memang berbeda secara bermakna (misalnya dukungan vs penolakan, atau isu yang berbeda). Setiap post WAJIB masuk tepat ke SATU ide pokok utama (Opsi A); jangan menggandakan atau menghilangkan post. Gunakan judul payung yang spesifik, ringkas, netral, dan mudah dipahami. Jika konten tidak cukup jelas, masukkan ke kelompok eksplisit seperti “Konten tidak cukup jelas/di luar topik”. Setiap post_id harus merupakan UUID field id dari input.',
     'Kembalikan content_points sebagai array objek {"idea_title":"...","core_point":"...","post_ids":["uuid"]}. Setiap post dari input harus muncul tepat satu kali di seluruh post_ids content_points. Jangan mengirim post_count; server akan menghitung jumlah unik secara deterministik. Total jumlah post semua kelompok harus sama dengan jumlah postingan input.',
     'Kembalikan JSON dengan struktur: {"executive_summary":"...","themes":[{"theme":"...","core_idea":"...","recurring_messages":["..."],"highlights":["..."],"representative_post_ids":["uuid"],"evidence_note":"..."}],"communication_patterns":[{"format":"...","hook":"...","narrative":"...","cta":"...","recurring_devices":["..."],"evidence_post_ids":["uuid"]}],"impact_assessment":{"observed_metrics":"...","likely_distribution_signals":"...","limitations":"..."},"content_opportunities":{"similar":[{"idea":"...","rationale":"...","evidence_post_ids":["uuid"]}],"alternative":[{"idea":"...","rationale":"...","evidence_post_ids":["uuid"]}],"counter_content":[{"idea":"...","rationale":"...","evidence_post_ids":["uuid"]}]},"limitations":["..."],"confidence":"Tinggi|Sedang|Rendah"}.',
     'DATASET: @' + dataset.profile_username + ' (' + (dataset.platform ?? 'tiktok') + '); periode ' + (dataset.period_start ?? 'semua') + ' s.d. ' + (dataset.period_end ?? 'semua') + '; dianalisis ' + posts.length + ' postingan terbaru.',
@@ -355,6 +355,30 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       }
       (raw as Record<string, unknown>).content_points = repairRaw.content_points;
     }
+
+    // Always run a semantic consolidation pass so near-duplicate idea groups are merged.
+    const consolidationPrompt = [
+      'Anda bertugas MERAPIKAN dan MENGGABUNGKAN kelompok ide pokok dari hasil analisis awal.',
+      'Bandingkan semua kelompok. Gabungkan ke satu kelompok jika membahas substansi/isu/pesan inti yang sama atau sangat berkaitan, meskipun judul, redaksi, hashtag, contoh, atau sudut penyampaiannya berbeda.',
+      'Jangan memisahkan kelompok hanya karena sinonim atau variasi redaksi. Pertahankan terpisah hanya jika inti isu atau posisi substansinya benar-benar berbeda.',
+      'Buat judul payung yang jelas dan core_point yang merangkum substansi bersama. Setiap UUID dari seluruh input harus muncul tepat satu kali.',
+      'Jangan membuat atau mengubah UUID. Gunakan persis UUID dari data postingan. Jangan menambah atau mengurangi postingan.',
+      'HASIL KELOMPOK AWAL: ' + JSON.stringify((raw as any).content_points),
+      'DAFTAR UUID POSTINGAN VALID: ' + JSON.stringify(inputPosts.map((post: any) => post.id)),
+      'Kembalikan hanya JSON: {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]}',
+    ].join('\\n');
+    const { payload: consolidatedResponse } = await geminiGenerateContent(model, key, {
+      systemInstruction: { parts: [{ text: 'Anda melakukan deduplikasi semantik secara teliti dan menjaga seluruh UUID tetap utuh. Output hanya JSON valid.' }] },
+      contents: [{ role: 'user', parts: [{ text: consolidationPrompt }] }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 6000, responseMimeType: 'application/json' },
+    });
+    const consolidatedText = consolidatedResponse.candidates?.[0]?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+    let consolidatedRaw: any = null;
+    try { consolidatedRaw = JSON.parse(consolidatedText); } catch { /* schema/partition validation below will reject */ }
+    if (!Array.isArray(consolidatedRaw?.content_points)) {
+      throw new Error('Gemini gagal menyelesaikan penggabungan semantik ide pokok. Analisis tidak disimpan agar jumlah postingan tetap akurat; silakan coba ulang.');
+    }
+    (raw as Record<string, unknown>).content_points = consolidatedRaw.content_points;
 
     const textArray = z.array(z.string().min(1)).default([]);
     const evidenceArray = z.array(z.string().uuid()).default([]);

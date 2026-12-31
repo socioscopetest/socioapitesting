@@ -51,6 +51,42 @@ function normalizePost(event: Record<string, any>, username: string, userId: str
     raw_payload: event,
   };
 }
+async function geminiGenerateContent(model: string, key: string, body: Record<string, unknown>) {
+  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
+  const retryable = new Set([429, 500, 502, 503, 504]);
+  let lastStatus = 0;
+  let lastMessage = 'Gemini request gagal.';
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(120000),
+      });
+    } catch (error) {
+      lastMessage = error instanceof Error ? error.message : 'Gangguan jaringan saat menghubungi Gemini.';
+      if (attempt === 3) throw new Error('Gemini tidak dapat dihubungi setelah 4 percobaan: ' + lastMessage.slice(0, 250));
+      await new Promise(resolve => setTimeout(resolve, 1000 * (2 ** attempt) + Math.floor(Math.random() * 500)));
+      continue;
+    }
+    lastStatus = response.status;
+    const payload = await response.json().catch(() => ({})) as Record<string, any>;
+    if (response.ok) return { response, payload };
+    lastMessage = String(payload.error?.message ?? payload.message ?? 'Gemini request gagal.');
+    if (!retryable.has(response.status) || attempt === 3) {
+      throw new Error('Gemini HTTP ' + response.status + ': ' + lastMessage.slice(0, 350));
+    }
+    const retryAfter = Number(response.headers.get('retry-after'));
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter * 1000, 30000)
+      : Math.min(1000 * (2 ** attempt), 8000) + Math.floor(Math.random() * 500);
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  throw new Error('Gemini HTTP ' + lastStatus + ': ' + lastMessage.slice(0, 350));
+}
+
 async function apiRequest(path: string, init?: RequestInit) {
   const key = process.env['SOCIOAPI_API_KEY']?.trim();
   if (!key) throw new Error('SOCIOAPI_API_KEY belum dikonfigurasi pada server.');
@@ -273,36 +309,18 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
   let finished = false;
   let httpStatus: number | null = null;
   try {
-    const request = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: 'Anda analis intelijen media sosial yang teliti, netral, dan berbasis bukti. Kembalikan hanya JSON valid sesuai struktur yang diminta.' }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 12000, responseMimeType: 'application/json' },
-      }),
-      signal: AbortSignal.timeout(120000),
+    const { response, payload: responsePayload } = await geminiGenerateContent(model, key, {
+      systemInstruction: { parts: [{ text: 'Anda analis intelijen media sosial yang teliti, netral, dan berbasis bukti. Kembalikan hanya JSON valid sesuai struktur yang diminta.' }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 12000, responseMimeType: 'application/json' },
     });
-    httpStatus = request.status;
-    const response = await request.json().catch(() => ({})) as Record<string, any>;
-    if (!request.ok) {
-      const providerMessage = String(response.error?.message ?? response.message ?? 'Gemini request gagal.');
-      const providerCode = String(response.error?.status ?? response.error?.code ?? 'GEMINI_REQUEST_FAILED');
-      await finishRequestActivity(context.supabase as any, context.userId, activity, {
-        status: 'failed',
-        httpStatus: request.status,
-        errorCode: providerCode,
-        errorMessage: providerMessage,
-        metadata: { dataset_id: dataset.id, model },
-      });
-      finished = true;
-      throw new Error('Gemini HTTP ' + request.status + ': ' + providerMessage.slice(0, 350));
-    }
-    const candidate = response.candidates?.[0];
+    httpStatus = response.status;
+    const responseBody = responsePayload;
+    const candidate = responseBody.candidates?.[0];
     const finishReason = String(candidate?.finishReason ?? '');
     if (finishReason === 'MAX_TOKENS') throw new Error('Respons Gemini mencapai batas token dan belum lengkap. Kurangi jumlah postingan atau ringkas caption lalu coba lagi.');
     if (finishReason === 'SAFETY' || !candidate) {
-      const blockReason = response.promptFeedback?.blockReason ?? finishReason ?? 'unknown';
+      const blockReason = responseBody.promptFeedback?.blockReason ?? finishReason ?? 'unknown';
       throw new Error('Gemini tidak menghasilkan analisis (alasan: ' + String(blockReason) + '). Periksa isi dataset atau coba lagi.');
     }
     const generated = Array.isArray(candidate.content?.parts)
@@ -324,22 +342,16 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
         'Jangan membuat UUID. Gunakan persis field id dari input. Jangan menghilangkan atau menggandakan ID.',
         'POSTS JSON: ' + JSON.stringify(inputPosts),
       ].join('\n');
-      const repairRequest = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: 'Anda mengklasifikasikan postingan secara teliti. Output hanya JSON sesuai struktur yang diminta.' }] },
-          contents: [{ role: 'user', parts: [{ text: classificationPrompt }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 6000, responseMimeType: 'application/json' },
-        }),
-        signal: AbortSignal.timeout(120000),
+      const { payload: repairResponse } = await geminiGenerateContent(model, key, {
+        systemInstruction: { parts: [{ text: 'Anda mengklasifikasikan postingan secara teliti. Output hanya JSON sesuai struktur yang diminta.' }] },
+        contents: [{ role: 'user', parts: [{ text: classificationPrompt }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 6000, responseMimeType: 'application/json' },
       });
-      const repairResponse = await repairRequest.json().catch(() => ({})) as Record<string, any>;
       const repairText = repairResponse.candidates?.[0]?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
       let repairRaw: any = null;
       try { repairRaw = JSON.parse(repairText); } catch { /* reported by schema validation below */ }
-      if (!repairRequest.ok || !Array.isArray(repairRaw?.content_points)) {
-        throw new Error('Gemini tidak menyertakan content_points pada analisis utama dan proses pemulihan klasifikasi juga gagal. ' + String(repairResponse.error?.message ?? 'Coba jalankan ulang analisis.').slice(0, 220));
+      if (!Array.isArray(repairRaw?.content_points)) {
+        throw new Error('Gemini tidak menyertakan content_points pada analisis utama dan proses pemulihan klasifikasi juga gagal. Coba jalankan ulang analisis.');
       }
       (raw as Record<string, unknown>).content_points = repairRaw.content_points;
     }
@@ -415,13 +427,13 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     await finishRequestActivity(context.supabase as any, context.userId, activity, {
       status: 'completed',
       httpStatus,
-      inputTokens: Number(response.usageMetadata?.promptTokenCount ?? 0) || null,
-      outputTokens: Number(response.usageMetadata?.candidatesTokenCount ?? 0) || null,
+      inputTokens: Number(responseBody.usageMetadata?.promptTokenCount ?? 0) || null,
+      outputTokens: Number(responseBody.usageMetadata?.candidatesTokenCount ?? 0) || null,
       resultCount: posts.length,
-      metadata: { dataset_id: dataset.id, model, response_id: response.responseId ?? null, analysis_id: saved.id },
+      metadata: { dataset_id: dataset.id, model, response_id: responseBody.responseId ?? null, analysis_id: saved.id },
     });
     finished = true;
-    return { analysis: saved, usage: response.usageMetadata ?? null, analyzedPostCount: posts.length, model };
+    return { analysis: saved, usage: responseBody.usageMetadata ?? null, analyzedPostCount: posts.length, model };
   } catch (error) {
     if (!finished) {
       const message = error instanceof Error ? error.message : 'Unknown Gemini analysis error';

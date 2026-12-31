@@ -100,6 +100,26 @@ function parseGeminiJson(text: string): unknown {
   }
   throw new Error('Objek JSON tidak lengkap atau rusak.');
 }
+function hasExactContentPointPartition(value: unknown, expectedIds: string[]): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const points = (value as Record<string, unknown>).content_points;
+  if (!Array.isArray(points) || points.length === 0) return false;
+  const expected = new Set(expectedIds);
+  const assigned: string[] = [];
+  for (const point of points) {
+    if (!point || typeof point !== 'object' || Array.isArray(point)) return false;
+    const item = point as Record<string, unknown>;
+    if (typeof item.idea_title !== 'string' || !item.idea_title.trim()) return false;
+    if (typeof item.core_point !== 'string' || !item.core_point.trim()) return false;
+    if (!Array.isArray(item.post_ids) || item.post_ids.length === 0) return false;
+    if (item.post_ids.some((id: unknown) => typeof id !== 'string' || !uuid.safeParse(id).success)) return false;
+    assigned.push(...item.post_ids as string[]);
+  }
+  return assigned.length === expected.size
+    && new Set(assigned).size === expected.size
+    && assigned.every(id => expected.has(id));
+}
+
 async function apiRequest(path: string, init?: RequestInit) {
   const key = process.env['SOCIOAPI_API_KEY']?.trim();
   if (!key) throw new Error('SOCIOAPI_API_KEY belum dikonfigurasi pada server.');
@@ -385,52 +405,65 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       (raw as Record<string, unknown>).content_points = repairRaw.content_points;
     }
 
-    // Always run a semantic consolidation pass so near-duplicate idea groups are merged.
-    const consolidationPrompt = [
-      'Anda bertugas MERAPIKAN dan MENGGABUNGKAN kelompok ide pokok dari hasil analisis awal.',
-      'Bandingkan semua kelompok. Gabungkan ke satu kelompok jika membahas substansi/isu/pesan inti yang sama atau sangat berkaitan, meskipun judul, redaksi, hashtag, contoh, atau sudut penyampaiannya berbeda.',
-      'Jangan memisahkan kelompok hanya karena sinonim atau variasi redaksi. Pertahankan terpisah hanya jika inti isu atau posisi substansinya benar-benar berbeda.',
-      'Buat judul payung yang jelas dan core_point yang merangkum substansi bersama. Setiap UUID dari seluruh input harus muncul tepat satu kali.',
-      'Jangan membuat atau mengubah UUID. Gunakan persis UUID dari data postingan. Jangan menambah atau mengurangi postingan.',
-      'HASIL KELOMPOK AWAL: ' + JSON.stringify((raw as any).content_points),
-      'DAFTAR UUID POSTINGAN VALID: ' + JSON.stringify(inputPosts.map((post: any) => post.id)),
-      'Kembalikan hanya JSON: {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]}',
-    ].join('\n');
-    const { payload: consolidatedResponse } = await geminiGenerateContent(model, key, {
-      systemInstruction: { parts: [{ text: 'Anda melakukan deduplikasi semantik secara teliti dan menjaga seluruh UUID tetap utuh. Output hanya JSON valid.' }] },
-      contents: [{ role: 'user', parts: [{ text: consolidationPrompt }] }],
-      generationConfig: { temperature: 0.1, maxOutputTokens: 12000, responseMimeType: 'application/json' },
-    });
-    const consolidatedCandidate = consolidatedResponse.candidates?.[0];
-    const consolidatedFinishReason = String(consolidatedCandidate?.finishReason ?? '');
-    const consolidatedText = consolidatedCandidate?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
-    if (consolidatedFinishReason === 'MAX_TOKENS') throw new Error('Respons penggabungan semantik Gemini terpotong karena batas token. Hasil tidak disimpan; silakan ulangi analisis.');
-    if (!consolidatedText) throw new Error('Gemini tidak mengembalikan hasil penggabungan semantik (alasan: ' + (consolidatedFinishReason || 'respons kosong') + '). Hasil tidak disimpan; silakan ulangi analisis.');
-    let consolidatedRaw: any;
+    // Semantic consolidation is an enhancement, not a reason to discard a valid primary classification.
+    // Accept its result only when the response has the expected shape and is an exact one-to-one UUID partition.
+    const originalContentPoints = (raw as Record<string, unknown>).content_points;
+    const expectedPostIds = inputPosts.map((post: any) => post.id);
+    let consolidatedRaw: any = null;
+    let consolidationFailure = '';
     try {
-      consolidatedRaw = parseGeminiJson(consolidatedText);
-    } catch {
-      const consolidationRepairPrompt = [
-        'Perbaiki hanya sintaks teks berikut menjadi satu objek JSON valid.',
-        'Jangan mengubah judul, substansi, jumlah kelompok, atau UUID. Jangan menambah/menghapus UUID.',
-        'Output hanya {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]} tanpa Markdown.',
-        'TEKS:', consolidatedText,
-      ].join('\\n');
-      const { payload: repairedConsolidation } = await geminiGenerateContent(model, key, {
-        systemInstruction: { parts: [{ text: 'Pulihkan sintaks JSON saja. Jangan mengubah data atau UUID.' }] },
-        contents: [{ role: 'user', parts: [{ text: consolidationRepairPrompt }] }],
-        generationConfig: { temperature: 0, maxOutputTokens: 12000, responseMimeType: 'application/json' },
+      const consolidationPrompt = [
+        'Anda bertugas MERAPIKAN dan MENGGABUNGKAN kelompok ide pokok dari hasil analisis awal.',
+        'Bandingkan semua kelompok. Gabungkan ke satu kelompok jika membahas substansi/isu/pesan inti yang sama atau sangat berkaitan, meskipun judul, redaksi, hashtag, contoh, atau sudut penyampaiannya berbeda.',
+        'Jangan memisahkan kelompok hanya karena sinonim atau variasi redaksi. Pertahankan terpisah hanya jika inti isu atau posisi substansinya benar-benar berbeda.',
+        'Buat judul payung yang jelas dan core_point yang merangkum substansi bersama. Setiap UUID dari seluruh input harus muncul tepat satu kali.',
+        'Jangan membuat atau mengubah UUID. Gunakan persis UUID dari data postingan. Jangan menambah atau mengurangi postingan.',
+        'HASIL KELOMPOK AWAL: ' + JSON.stringify(originalContentPoints),
+        'DAFTAR UUID POSTINGAN VALID: ' + JSON.stringify(expectedPostIds),
+        'Kembalikan hanya JSON: {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]}',
+      ].join('\n');
+      const { payload: consolidatedResponse } = await geminiGenerateContent(model, key, {
+        systemInstruction: { parts: [{ text: 'Anda melakukan deduplikasi semantik secara teliti dan menjaga seluruh UUID tetap utuh. Output hanya JSON valid.' }] },
+        contents: [{ role: 'user', parts: [{ text: consolidationPrompt }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 16000, responseMimeType: 'application/json' },
       });
-      const repairedCandidate = repairedConsolidation.candidates?.[0];
-      const repairedText = repairedCandidate?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+      const consolidatedCandidate = consolidatedResponse.candidates?.[0];
+      const consolidatedFinishReason = String(consolidatedCandidate?.finishReason ?? '');
+      const consolidatedText = consolidatedCandidate?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+      if (consolidatedFinishReason === 'MAX_TOKENS') throw new Error('respons konsolidasi terpotong (MAX_TOKENS)');
+      if (!consolidatedText) throw new Error('respons konsolidasi kosong (' + (consolidatedFinishReason || 'unknown') + ')');
       try {
-        if (String(repairedCandidate?.finishReason ?? '') === 'MAX_TOKENS' || !repairedText) throw new Error('empty or truncated');
-        consolidatedRaw = parseGeminiJson(repairedText);
+        consolidatedRaw = parseGeminiJson(consolidatedText);
       } catch {
-        throw new Error('Gemini gagal menyelesaikan penggabungan semantik setelah pemulihan format. Hasil tidak disimpan agar jumlah postingan tetap akurat; silakan coba ulang.');
+        const consolidationRepairPrompt = [
+          'Perbaiki hanya sintaks teks berikut menjadi satu objek JSON valid.',
+          'Jangan mengubah judul, substansi, jumlah kelompok, atau UUID. Jangan menambah/menghapus UUID.',
+          'Output hanya {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]} tanpa Markdown.',
+          'TEKS:', consolidatedText,
+        ].join('\n');
+        const { payload: repairedConsolidation } = await geminiGenerateContent(model, key, {
+          systemInstruction: { parts: [{ text: 'Pulihkan sintaks JSON saja. Jangan mengubah data atau UUID.' }] },
+          contents: [{ role: 'user', parts: [{ text: consolidationRepairPrompt }] }],
+          generationConfig: { temperature: 0, maxOutputTokens: 16000, responseMimeType: 'application/json' },
+        });
+        const repairedCandidate = repairedConsolidation.candidates?.[0];
+        const repairedText = repairedCandidate?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+        if (String(repairedCandidate?.finishReason ?? '') === 'MAX_TOKENS' || !repairedText) {
+          throw new Error('respons perbaikan JSON konsolidasi kosong atau terpotong');
+        }
+        consolidatedRaw = parseGeminiJson(repairedText);
       }
+      if (!hasExactContentPointPartition(consolidatedRaw, expectedPostIds)) {
+        throw new Error('struktur konsolidasi tidak valid atau UUID tidak membentuk partisi satu-ke-satu');
+      }
+    } catch (error) {
+      consolidationFailure = error instanceof Error ? error.message : 'kegagalan konsolidasi tidak diketahui';
+      console.warn('Gemini semantic consolidation fallback:', consolidationFailure);
+      if (!hasExactContentPointPartition({ content_points: originalContentPoints }, expectedPostIds)) {
+        throw new Error('Konsolidasi semantik gagal dan klasifikasi awal juga tidak memenuhi validasi UUID. Hasil tidak disimpan agar jumlah postingan tetap akurat. Detail: ' + consolidationFailure.slice(0, 220));
+      }
+      consolidatedRaw = { content_points: originalContentPoints };
     }
-    if (!consolidatedRaw || !Array.isArray(consolidatedRaw.content_points)) throw new Error('Gemini gagal menyelesaikan penggabungan semantik ide pokok. Analisis tidak disimpan agar jumlah postingan tetap akurat; silakan coba ulang.');
     (raw as Record<string, unknown>).content_points = consolidatedRaw.content_points;
 
     const textArray = z.array(z.string().min(1)).default([]);

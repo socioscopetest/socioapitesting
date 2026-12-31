@@ -312,6 +312,37 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     let raw: unknown;
     try { raw = JSON.parse(generated); } catch { throw new Error('Format hasil Gemini bukan JSON valid. Hasil tidak disimpan.'); }
 
+    // Gemini occasionally omits the required classification field even when asked for it.
+    // Recover it with a focused second pass instead of discarding an otherwise valid analysis.
+    if (!raw || typeof raw !== 'object' || !Array.isArray((raw as Record<string, unknown>).content_points)) {
+      const classificationPrompt = [
+        'Buat hanya klasifikasi ide pokok untuk seluruh postingan berikut.',
+        'Setiap postingan wajib dimasukkan tepat satu kali ke satu ide pokok utama. Kelompokkan berdasarkan substansi pesan, bukan kata yang sama.',
+        'Jika caption kosong/tidak jelas, masukkan ke kelompok "Konten tidak cukup jelas/di luar topik".',
+        'Kembalikan hanya JSON valid dengan bentuk {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]}',
+        'Jangan membuat UUID. Gunakan persis field id dari input. Jangan menghilangkan atau menggandakan ID.',
+        'POSTS JSON: ' + JSON.stringify(inputPosts),
+      ].join('\\n');
+      const repairRequest = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: 'Anda mengklasifikasikan postingan secara teliti. Output hanya JSON sesuai struktur yang diminta.' }] },
+          contents: [{ role: 'user', parts: [{ text: classificationPrompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 6000, responseMimeType: 'application/json' },
+        }),
+        signal: AbortSignal.timeout(120000),
+      });
+      const repairResponse = await repairRequest.json().catch(() => ({})) as Record<string, any>;
+      const repairText = repairResponse.candidates?.[0]?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+      let repairRaw: any = null;
+      try { repairRaw = JSON.parse(repairText); } catch { /* reported by schema validation below */ }
+      if (!repairRequest.ok || !Array.isArray(repairRaw?.content_points)) {
+        throw new Error('Gemini tidak menyertakan content_points pada analisis utama dan proses pemulihan klasifikasi juga gagal. ' + String(repairResponse.error?.message ?? 'Coba jalankan ulang analisis.').slice(0, 220));
+      }
+      (raw as Record<string, unknown>).content_points = repairRaw.content_points;
+    }
+
     const textArray = z.array(z.string().min(1)).default([]);
     const evidenceArray = z.array(z.string().uuid()).default([]);
     const itemWithEvidence = z.object({ idea: z.string().default(''), rationale: z.string().default(''), evidence_post_ids: evidenceArray }).passthrough();

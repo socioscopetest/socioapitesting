@@ -87,6 +87,19 @@ async function geminiGenerateContent(model: string, key: string, body: Record<st
   throw new Error('Gemini HTTP ' + lastStatus + ': ' + lastMessage.slice(0, 350));
 }
 
+function parseGeminiJson(text: string): unknown {
+  const cleaned = text.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();
+  try { return JSON.parse(cleaned); } catch { /* isolate a JSON object below */ }
+  const start = cleaned.indexOf('{');
+  if (start < 0) throw new Error('Objek JSON tidak ditemukan.');
+  let depth = 0; let inString = false; let escaped = false;
+  for (let i = start; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (inString) { if (escaped) escaped = false; else if (ch === '\\\\') escaped = true; else if (ch === '"') inString = false; continue; }
+    if (ch === '"') inString = true; else if (ch === '{') depth++; else if (ch === '}' && --depth === 0) return JSON.parse(cleaned.slice(start, i + 1));
+  }
+  throw new Error('Objek JSON tidak lengkap atau rusak.');
+}
 async function apiRequest(path: string, init?: RequestInit) {
   const key = process.env['SOCIOAPI_API_KEY']?.trim();
   if (!key) throw new Error('SOCIOAPI_API_KEY belum dikonfigurasi pada server.');
@@ -328,7 +341,23 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       : '';
     if (!generated) throw new Error('Gemini tidak mengembalikan isi analisis. Coba ulangi proses.');
     let raw: unknown;
-    try { raw = JSON.parse(generated); } catch { throw new Error('Format hasil Gemini bukan JSON valid. Hasil tidak disimpan.'); }
+    try { raw = parseGeminiJson(generated); } catch {
+      const jsonRepairPrompt = [
+        'Perbaiki teks berikut menjadi SATU objek JSON valid sesuai schema analisis yang diminta.',
+        'Jangan meringkas, mengubah makna, menghapus field, membuat UUID, atau mengubah UUID yang sudah ada.',
+        'Pertahankan seluruh isi dan nilai; perbaiki hanya sintaks/format JSON. Jangan gunakan Markdown atau code fence.',
+        'TEKS YANG HARUS DIPERBAIKI:', generated,
+      ].join('\\n');
+      const { payload: jsonRepairResponse } = await geminiGenerateContent(model, key, {
+        systemInstruction: { parts: [{ text: 'Anda adalah pemulih sintaks JSON. Keluarkan hanya satu objek JSON valid, tanpa teks tambahan.' }] },
+        contents: [{ role: 'user', parts: [{ text: jsonRepairPrompt }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 12000, responseMimeType: 'application/json' },
+      });
+      const repairedText = jsonRepairResponse.candidates?.[0]?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+      try { raw = parseGeminiJson(repairedText); } catch {
+        throw new Error('Gemini mengembalikan JSON yang tidak valid dan pemulihan format otomatis juga gagal. Hasil tidak disimpan; analisis sebelumnya tetap aman.');
+      }
+    }
 
     // Gemini occasionally omits the required classification field even when asked for it.
     // Recover it with a focused second pass instead of discarding an otherwise valid analysis.

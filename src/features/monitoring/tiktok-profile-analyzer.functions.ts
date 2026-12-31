@@ -366,7 +366,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       'HASIL KELOMPOK AWAL: ' + JSON.stringify((raw as any).content_points),
       'DAFTAR UUID POSTINGAN VALID: ' + JSON.stringify(inputPosts.map((post: any) => post.id)),
       'Kembalikan hanya JSON: {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]}',
-    ].join('\\n');
+    ].join('\n');
     const { payload: consolidatedResponse } = await geminiGenerateContent(model, key, {
       systemInstruction: { parts: [{ text: 'Anda melakukan deduplikasi semantik secara teliti dan menjaga seluruh UUID tetap utuh. Output hanya JSON valid.' }] },
       contents: [{ role: 'user', parts: [{ text: consolidationPrompt }] }],

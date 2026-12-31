@@ -263,6 +263,8 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     'Gunakan hanya bukti yang diberikan. Bahasa Indonesia profesional dan ringkas. Pisahkan fakta terukur, interpretasi, dan rekomendasi.',
     'Jangan mengarang angka, kutipan, tautan, dampak, konteks, atau motif pemilik akun. Views bukan bukti perubahan sikap. Jika bukti tidak cukup, nyatakan keterbatasannya.',
     'Untuk setiap representative_post_ids dan evidence_post_ids, gunakan nilai field id persis seperti pada data. Jangan gunakan platform_post_id sebagai pengganti id.',
+    'TUGAS UTAMA: ekstrak ide pokok/content point dari setiap postingan. Setiap post WAJIB masuk tepat ke SATU ide pokok utama (Opsi A); jangan menggandakan satu post ke dua kelompok. Kelompokkan postingan yang substansinya sama meskipun pilihan kata/hashtag berbeda. Bedakan ide berdasarkan inti pesan, bukan sekadar kemiripan kata. Gunakan judul ide yang spesifik, ringkas, netral, dan mudah dipahami. Jangan membuat kelompok terlalu granular untuk variasi redaksional yang sebenarnya sama. Jika konten tidak cukup jelas, masukkan ke kelompok eksplisit seperti “Konten tidak cukup jelas/di luar topik” dan jelaskan keterbatasannya. Setiap post_id harus merupakan UUID field id dari input.',
+    'Kembalikan content_points sebagai array objek {"idea_title":"...","core_point":"...","post_ids":["uuid"]}. Setiap post dari input harus muncul tepat satu kali di seluruh post_ids content_points. Jangan mengirim post_count; server akan menghitung jumlah unik secara deterministik. Total jumlah post semua kelompok harus sama dengan jumlah postingan input.',
     'Kembalikan JSON dengan struktur: {"executive_summary":"...","themes":[{"theme":"...","core_idea":"...","recurring_messages":["..."],"highlights":["..."],"representative_post_ids":["uuid"],"evidence_note":"..."}],"communication_patterns":[{"format":"...","hook":"...","narrative":"...","cta":"...","recurring_devices":["..."],"evidence_post_ids":["uuid"]}],"impact_assessment":{"observed_metrics":"...","likely_distribution_signals":"...","limitations":"..."},"content_opportunities":{"similar":[{"idea":"...","rationale":"...","evidence_post_ids":["uuid"]}],"alternative":[{"idea":"...","rationale":"...","evidence_post_ids":["uuid"]}],"counter_content":[{"idea":"...","rationale":"...","evidence_post_ids":["uuid"]}]},"limitations":["..."],"confidence":"Tinggi|Sedang|Rendah"}.',
     'DATASET: @' + dataset.profile_username + ' (' + (dataset.platform ?? 'tiktok') + '); periode ' + (dataset.period_start ?? 'semua') + ' s.d. ' + (dataset.period_end ?? 'semua') + '; dianalisis ' + posts.length + ' postingan terbaru.',
     'POSTS JSON: ' + JSON.stringify(inputPosts),
@@ -315,6 +317,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     const itemWithEvidence = z.object({ idea: z.string().default(''), rationale: z.string().default(''), evidence_post_ids: evidenceArray }).passthrough();
     const schema = z.object({
       executive_summary: z.string().min(1),
+      content_points: z.array(z.object({ idea_title: z.string().min(1), core_point: z.string().min(1), post_ids: evidenceArray }).passthrough()).min(1),
       themes: z.array(z.object({
         theme: z.string().default(''),
         core_idea: z.string().default(''),
@@ -348,7 +351,14 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     if (!parsedResult.success) throw new Error('Struktur hasil AI tidak lengkap. Analisis tidak disimpan agar data tetap konsisten.');
     const parsed = parsedResult.data;
     const validIds = new Set(posts.map((post: any) => post.id));
+    const assignedIds = parsed.content_points.flatMap(point => point.post_ids);
+    if (assignedIds.length !== posts.length || new Set(assignedIds).size !== posts.length || assignedIds.some(id => !validIds.has(id)) || [...validIds].some(id => !assignedIds.includes(id))) {
+      throw new Error('Klasifikasi ide pokok tidak valid: setiap postingan wajib masuk tepat satu ide pokok. Hasil tidak disimpan; silakan ulangi analisis.');
+    }
+    const contentPoints = parsed.content_points.map(point => ({ ...point, post_count: point.post_ids.length })).sort((a,b) => b.post_count-a.post_count || a.idea_title.localeCompare(b.idea_title, 'id'));
+    const analysisOutput = { ...parsed, content_points: contentPoints, content_point_summary: { total_posts: posts.length, total_ideas: contentPoints.length, assignment_rule: 'one_post_one_primary_idea' } };
     const evidenceGroups: unknown[] = [];
+    for (const point of contentPoints) evidenceGroups.push(point.post_ids);
     for (const theme of parsed.themes) evidenceGroups.push(theme.representative_post_ids);
     for (const pattern of parsed.communication_patterns) evidenceGroups.push(pattern.evidence_post_ids);
     for (const group of [parsed.content_opportunities.similar, parsed.content_opportunities.alternative, parsed.content_opportunities.counter_content]) {
@@ -363,7 +373,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       dataset_id: dataset.id,
       ai_provider: 'gemini',
       ai_model: model,
-      analysis_json: parsed,
+      analysis_json: analysisOutput,
       post_count: posts.length,
       period_start: dataset.period_start,
       period_end: dataset.period_end,

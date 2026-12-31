@@ -88,14 +88,14 @@ async function geminiGenerateContent(model: string, key: string, body: Record<st
 }
 
 function parseGeminiJson(text: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   try { return JSON.parse(cleaned); } catch { /* isolate a JSON object below */ }
   const start = cleaned.indexOf('{');
   if (start < 0) throw new Error('Objek JSON tidak ditemukan.');
   let depth = 0; let inString = false; let escaped = false;
   for (let i = start; i < cleaned.length; i++) {
     const ch = cleaned[i];
-    if (inString) { if (escaped) escaped = false; else if (ch === '\\\\') escaped = true; else if (ch === '"') inString = false; continue; }
+    if (inString) { if (escaped) escaped = false; else if (ch === '\\') escaped = true; else if (ch === '"') inString = false; continue; }
     if (ch === '"') inString = true; else if (ch === '{') depth++; else if (ch === '}' && --depth === 0) return JSON.parse(cleaned.slice(start, i + 1));
   }
   throw new Error('Objek JSON tidak lengkap atau rusak.');

@@ -218,7 +218,6 @@ export const deleteTikTokDataset = createServerFn({ method: 'POST' }).middleware
 
 export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid, model: z.string().min(1).max(100).optional() }).parse(v)).handler(async ({ data, context }) => {
   const key = process.env['OPENAI_API_KEY']?.trim();
-  if (!key) throw new Error('OPENAI_API_KEY belum dikonfigurasi pada server Vercel.');
   const [{ data: dataset, error }, { data: posts, error: postsError }] = await Promise.all([
     (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('id', data.datasetId).eq('user_id', context.userId).single(),
     (context.supabase as any).from('tiktok_profile_posts').select('id,platform_post_id,post_url,published_at,caption,hashtags,views,likes,comments,shares,saves,engagement_rate').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('published_at', { ascending: false }).order('id', { ascending: false }).limit(300),
@@ -235,6 +234,15 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     post_count: posts.length,
   });
   const model = data.model ?? process.env['OPENAI_MODEL'] ?? 'gpt-6.3-astra';
+  if (!key) {
+    await finishRequestActivity(context.supabase as any, context.userId, activity, {
+      status: 'failed',
+      errorCode: 'OPENAI_KEY_MISSING',
+      errorMessage: 'OPENAI_API_KEY belum dikonfigurasi pada server Vercel.',
+      metadata: { dataset_id: dataset.id, model },
+    });
+    throw new Error('OPENAI_API_KEY belum dikonfigurasi pada server Vercel.');
+  }
   const inputPosts = posts.map((post: any) => ({
     id: post.id,
     platform_post_id: post.platform_post_id,

@@ -283,7 +283,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       const providerMessage = String(response.error?.message ?? response.message ?? 'OpenAI request gagal.');
       const providerCode = String(response.error?.code ?? response.error?.type ?? 'OPENAI_REQUEST_FAILED');
       await finishRequestActivity(context.supabase as any, context.userId, activity, {
-        status: request.status === 429 ? 'timeout' : 'failed',
+        status: 'failed',
         httpStatus: request.status,
         errorCode: providerCode,
         errorMessage: providerMessage,
@@ -381,14 +381,14 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     if (!finished) {
       const message = error instanceof Error ? error.message : 'Unknown OpenAI analysis error';
       await finishRequestActivity(context.supabase as any, context.userId, activity, {
-        status: error instanceof Error && error.name === 'AbortError' ? 'timeout' : 'failed',
+        status: error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name) ? 'timeout' : 'failed',
         httpStatus,
-        errorCode: error instanceof Error && error.name === 'AbortError' ? 'OPENAI_TIMEOUT' : 'ANALYSIS_FAILED',
+        errorCode: error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name) ? 'OPENAI_TIMEOUT' : 'ANALYSIS_FAILED',
         errorMessage: message,
         metadata: { dataset_id: dataset.id, model },
       });
     }
-    if (error instanceof Error && error.name === 'AbortError') throw new Error('OpenAI melewati batas waktu 120 detik. Dataset tetap aman; silakan coba ulang.');
+    if (error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) throw new Error('OpenAI melewati batas waktu 120 detik. Dataset tetap aman; silakan coba ulang.');
     throw error;
   }
 });

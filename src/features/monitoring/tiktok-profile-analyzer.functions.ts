@@ -88,14 +88,14 @@ async function geminiGenerateContent(model: string, key: string, body: Record<st
 }
 
 function parseGeminiJson(text: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   try { return JSON.parse(cleaned); } catch { /* isolate a JSON object below */ }
   const start = cleaned.indexOf('{');
   if (start < 0) throw new Error('Objek JSON tidak ditemukan.');
   let depth = 0; let inString = false; let escaped = false;
   for (let i = start; i < cleaned.length; i++) {
     const ch = cleaned[i];
-    if (inString) { if (escaped) escaped = false; else if (ch === '\\\\') escaped = true; else if (ch === '"') inString = false; continue; }
+    if (inString) { if (escaped) escaped = false; else if (ch === '\\') escaped = true; else if (ch === '"') inString = false; continue; }
     if (ch === '"') inString = true; else if (ch === '{') depth++; else if (ch === '}' && --depth === 0) return JSON.parse(cleaned.slice(start, i + 1));
   }
   throw new Error('Objek JSON tidak lengkap atau rusak.');
@@ -399,14 +399,38 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
     const { payload: consolidatedResponse } = await geminiGenerateContent(model, key, {
       systemInstruction: { parts: [{ text: 'Anda melakukan deduplikasi semantik secara teliti dan menjaga seluruh UUID tetap utuh. Output hanya JSON valid.' }] },
       contents: [{ role: 'user', parts: [{ text: consolidationPrompt }] }],
-      generationConfig: { temperature: 0.1, maxOutputTokens: 6000, responseMimeType: 'application/json' },
+      generationConfig: { temperature: 0.1, maxOutputTokens: 12000, responseMimeType: 'application/json' },
     });
-    const consolidatedText = consolidatedResponse.candidates?.[0]?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
-    let consolidatedRaw: any = null;
-    try { consolidatedRaw = JSON.parse(consolidatedText); } catch { /* schema/partition validation below will reject */ }
-    if (!Array.isArray(consolidatedRaw?.content_points)) {
-      throw new Error('Gemini gagal menyelesaikan penggabungan semantik ide pokok. Analisis tidak disimpan agar jumlah postingan tetap akurat; silakan coba ulang.');
+    const consolidatedCandidate = consolidatedResponse.candidates?.[0];
+    const consolidatedFinishReason = String(consolidatedCandidate?.finishReason ?? '');
+    const consolidatedText = consolidatedCandidate?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+    if (consolidatedFinishReason === 'MAX_TOKENS') throw new Error('Respons penggabungan semantik Gemini terpotong karena batas token. Hasil tidak disimpan; silakan ulangi analisis.');
+    if (!consolidatedText) throw new Error('Gemini tidak mengembalikan hasil penggabungan semantik (alasan: ' + (consolidatedFinishReason || 'respons kosong') + '). Hasil tidak disimpan; silakan ulangi analisis.');
+    let consolidatedRaw: any;
+    try {
+      consolidatedRaw = parseGeminiJson(consolidatedText);
+    } catch {
+      const consolidationRepairPrompt = [
+        'Perbaiki hanya sintaks teks berikut menjadi satu objek JSON valid.',
+        'Jangan mengubah judul, substansi, jumlah kelompok, atau UUID. Jangan menambah/menghapus UUID.',
+        'Output hanya {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]} tanpa Markdown.',
+        'TEKS:', consolidatedText,
+      ].join('\\n');
+      const { payload: repairedConsolidation } = await geminiGenerateContent(model, key, {
+        systemInstruction: { parts: [{ text: 'Pulihkan sintaks JSON saja. Jangan mengubah data atau UUID.' }] },
+        contents: [{ role: 'user', parts: [{ text: consolidationRepairPrompt }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 12000, responseMimeType: 'application/json' },
+      });
+      const repairedCandidate = repairedConsolidation.candidates?.[0];
+      const repairedText = repairedCandidate?.content?.parts?.map((part: any) => typeof part.text === 'string' ? part.text : '').join('').trim() ?? '';
+      try {
+        if (String(repairedCandidate?.finishReason ?? '') === 'MAX_TOKENS' || !repairedText) throw new Error('empty or truncated');
+        consolidatedRaw = parseGeminiJson(repairedText);
+      } catch {
+        throw new Error('Gemini gagal menyelesaikan penggabungan semantik setelah pemulihan format. Hasil tidak disimpan agar jumlah postingan tetap akurat; silakan coba ulang.');
+      }
     }
+    if (!consolidatedRaw || !Array.isArray(consolidatedRaw.content_points)) throw new Error('Gemini gagal menyelesaikan penggabungan semantik ide pokok. Analisis tidak disimpan agar jumlah postingan tetap akurat; silakan coba ulang.');
     (raw as Record<string, unknown>).content_points = consolidatedRaw.content_points;
 
     const textArray = z.array(z.string().min(1)).default([]);

@@ -86,7 +86,7 @@ export const getTikTokDataset = createServerFn({ method: 'POST' }).middleware([r
   if (posts.length === displayLimit && Number(dataset.fetched_count ?? 0) > displayLimit) {
     dataset.display_limit = displayLimit;
   }
-  const { data: analyses } = await (context.supabase as any).from('tiktok_profile_analyses').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('created_at', { ascending: false }).limit(10);
+  const { data: analyses } = await (context.supabase as any).from('tiktok_profile_analyses').select('*').eq('dataset_id', data.datasetId).eq('user_id', context.userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(10);
   return { dataset, posts: posts ?? [], analyses: analyses ?? [] };
 });
 
@@ -348,7 +348,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
       confidence: z.enum(['Tinggi', 'Sedang', 'Rendah']),
     }).passthrough();
     const parsedResult = schema.safeParse(raw);
-    if (!parsedResult.success) throw new Error('Struktur hasil AI tidak lengkap. Analisis tidak disimpan agar data tetap konsisten.');
+    if (!parsedResult.success) { const details = parsedResult.error.issues.slice(0, 8).map(issue => `${issue.path.join('.') || 'root'}: ${issue.message}`).join('; '); throw new Error('Struktur hasil Gemini tidak lengkap atau tidak sesuai. ' + details + '. Analisis tidak disimpan agar data tetap konsisten.'); }
     const parsed = parsedResult.data;
     const validIds = new Set(posts.map((post: any) => post.id));
     const assignedIds = parsed.content_points.flatMap(point => point.post_ids);

@@ -323,7 +323,7 @@ export const analyzeTikTokDataset = createServerFn({ method: 'POST' }).middlewar
         'Kembalikan hanya JSON valid dengan bentuk {"content_points":[{"idea_title":"...","core_point":"...","post_ids":["UUID"]}]}',
         'Jangan membuat UUID. Gunakan persis field id dari input. Jangan menghilangkan atau menggandakan ID.',
         'POSTS JSON: ' + JSON.stringify(inputPosts),
-      ].join('\\n');
+      ].join('\n');
       const repairRequest = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

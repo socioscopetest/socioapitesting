@@ -21,6 +21,24 @@ const parseDate = (value: unknown): string | null => {
   if (typeof value === 'string') { const d = new Date(value); return Number.isNaN(d.getTime()) ? null : d.toISOString(); }
   return null;
 };
+function extractProfileAvatar(event: Record<string, any>): string | null {
+  const root = event.data && typeof event.data === 'object' ? event.data : event;
+  const candidates = [
+    root.users, root.user, root.author, root.profile, root.creator,
+    event.users, event.user, event.author, event.profile,
+  ].filter(value => value && typeof value === 'object') as Record<string, any>[];
+  const value = pick(
+    ...candidates.flatMap(item => [
+      item.avatar_url, item.avatar, item.profile_avatar_url, item.profile_picture_url,
+      item.profile_pic_url, item.profile_pic, item.avatar_medium, item.avatar_larger,
+      item.avatar_thumb, item.picture, item.profile_image_url, item.photo_url,
+    ]),
+  );
+  const url = typeof value === 'string' ? value : value && typeof value === 'object'
+    ? pick(value.url, value.uri, value.url_list?.[0], value.urls?.[0]) : null;
+  return typeof url === 'string' && /^https:\/\//i.test(url) && url.length <= 2000 ? url : null;
+}
+
 function normalizePost(event: Record<string, any>, username: string, userId: string, datasetId: string) {
   const data = event.data && typeof event.data === 'object' ? event.data : event;
   const users = data.users && typeof data.users === 'object' ? data.users : data.user && typeof data.user === 'object' ? data.user : event.users ?? event.user ?? {};
@@ -228,6 +246,12 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
     for (const event of events) {
       if (event.type === 'done') { done = true; continue; }
       if (event.type === 'error') { terminalError = String(event.data?.message ?? 'SocioAPI stream mengirim event error.'); continue; }
+      const avatarUrl = extractProfileAvatar(event.data);
+      if (!dataset.profile_avatar_url && avatarUrl) {
+        const { error: avatarError } = await (context.supabase as any).from('tiktok_profile_datasets')
+          .update({ profile_avatar_url: avatarUrl }).eq('id', dataset.id).eq('user_id', context.userId);
+        if (!avatarError) dataset.profile_avatar_url = avatarUrl;
+      }
       const post = normalizePost(event.data, dataset.profile_username, context.userId, dataset.id);
       if (!post) continue;
       const published = post.published_at ? new Date(post.published_at).toISOString().slice(0,10) : null;
@@ -250,6 +274,12 @@ export const collectTikTokJob = createServerFn({ method: 'POST' }).middleware([r
     if (error instanceof Error && error.name !== 'AbortError') throw error;
     for (const event of events) {
       if (event.type === 'done' || event.type === 'error') continue;
+      const avatarUrl = extractProfileAvatar(event.data);
+      if (!dataset.profile_avatar_url && avatarUrl) {
+        const { error: avatarError } = await (context.supabase as any).from('tiktok_profile_datasets')
+          .update({ profile_avatar_url: avatarUrl }).eq('id', dataset.id).eq('user_id', context.userId);
+        if (!avatarError) dataset.profile_avatar_url = avatarUrl;
+      }
       const post = normalizePost(event.data, dataset.profile_username, context.userId, dataset.id);
       if (!post) continue;
       const published = post.published_at ? new Date(post.published_at).toISOString().slice(0,10) : null;

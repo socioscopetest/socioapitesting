@@ -150,7 +150,21 @@ function profilePath(platform: 'tiktok' | 'instagram', username: string, count: 
 export const listTikTokDatasets = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await (context.supabase as any).from('tiktok_profile_datasets').select('*').eq('user_id', context.userId).order('created_at', { ascending: false }).limit(100);
   if (error) throw new Error('Dataset TikTok gagal dimuat. Terapkan migrasi analyzer terlebih dahulu.');
-  return { datasets: data ?? [] };
+  const datasets = data ?? [];
+  // Backfill older datasets from profile metadata embedded in previously collected post payloads.
+  for (const dataset of datasets) {
+    if (dataset.profile_avatar_url) continue;
+    const { data: sample } = await (context.supabase as any).from('tiktok_profile_posts')
+      .select('raw_payload').eq('dataset_id', dataset.id).eq('user_id', context.userId)
+      .not('raw_payload', 'is', null).limit(1).maybeSingle();
+    if (!sample?.raw_payload) continue;
+    const avatarUrl = extractProfileAvatar(sample.raw_payload);
+    if (!avatarUrl) continue;
+    const { error: updateError } = await (context.supabase as any).from('tiktok_profile_datasets')
+      .update({ profile_avatar_url: avatarUrl }).eq('id', dataset.id).eq('user_id', context.userId);
+    if (!updateError) dataset.profile_avatar_url = avatarUrl;
+  }
+  return { datasets };
 });
 
 export const getTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid }).parse(v)).handler(async ({ data, context }) => {

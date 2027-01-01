@@ -29,7 +29,7 @@ function extractProfileAvatar(event: Record<string, any>): string | null {
   ].filter(value => value && typeof value === 'object') as Record<string, any>[];
   const value = pick(
     ...candidates.flatMap(item => [
-      item.avatar_url, item.avatar, item.profile_avatar_url, item.profile_picture_url,
+      item.avatar_url, item.avatar, item.sender_avatar, item.sender_profile_avatar, item.profile_avatar_url, item.profile_picture_url,
       item.profile_pic_url, item.profile_pic, item.avatar_medium, item.avatar_larger,
       item.avatar_thumb, item.picture, item.profile_image_url, item.photo_url,
     ]),

@@ -279,6 +279,18 @@ export const deleteTikTokPost = createServerFn({ method: 'POST' }).middleware([r
   return { deleted: true };
 });
 
+export const renameTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid, name: z.string().trim().min(1, 'Nama dataset wajib diisi.').max(80, 'Nama dataset maksimal 80 karakter.') }).parse(v)).handler(async ({ data, context }) => {
+  const { data: updated, error } = await (context.supabase as any)
+    .from('tiktok_profile_datasets')
+    .update({ dataset_name: data.name })
+    .eq('id', data.datasetId)
+    .eq('user_id', context.userId)
+    .select('*')
+    .single();
+  if (error || !updated) throw new Error('Nama dataset gagal diperbarui. Pastikan migrasi rename dataset sudah diterapkan.');
+  return { dataset: updated };
+});
+
 export const deleteTikTokDataset = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ datasetId: uuid }).parse(v)).handler(async ({ data, context }) => {
   const { error } = await (context.supabase as any).from('tiktok_profile_datasets').delete().eq('id', data.datasetId).eq('user_id', context.userId);
   if (error) throw new Error('Dataset gagal dihapus.');
